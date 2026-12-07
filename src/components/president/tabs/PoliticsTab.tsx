@@ -80,7 +80,11 @@ export function PoliticsTab() {
             <li key={a.id} className={`flex flex-col rounded-3xl border border-line bg-card p-4 ${locked ? 'opacity-55' : ''}`}>
               <div className="flex flex-wrap items-center gap-1.5">
                 <Pill accent="gold">{POLITICS_CATEGORY_LABELS[a.category]}</Pill>
-                {a.scandalChance > 0 ? <Pill accent="crisis">Escândalo {scandalPct}%</Pill> : <Pill accent="money">Sem risco</Pill>}
+                {a.scandalChance > 0 ? (
+                  <Pill accent="crisis">Escândalo {scandalPct}%</Pill>
+                ) : (
+                  <Pill accent="money">Sem risco</Pill>
+                )}
               </div>
               <h3 className="mt-2 font-semibold">{a.name}</h3>
               <p className="mt-1 text-xs text-muted">{a.description}</p>
@@ -105,7 +109,12 @@ export function PoliticsTab() {
                   {a.cooldownRounds}r
                 </span>
               </div>
-              <ActionButton accent="gold" className="mt-3 w-full" disabled={reason !== null} onClick={() => notify(doPolitics(a.id), a.name)}>
+              <ActionButton
+                accent="gold"
+                className="mt-3 w-full"
+                disabled={reason !== null}
+                onClick={() => notify(doPolitics(a.id), a.name)}
+              >
                 {locked ? <Lock size={12} aria-hidden="true" /> : null}
                 {reason ?? 'Articular'}
               </ActionButton>

@@ -39,7 +39,22 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'mao-leve', name: 'Mão Leve', description: 'Desvie R$ 1 milhão do cofre do clube.', mode: 'president', check: ({ president }) => president.stats.diverted >= 1000000 },
   { id: 'saf', name: 'Vendi o Clube', description: 'Aceite a proposta de SAF e saia milionário.', mode: 'president', check: ({ president }) => president.gameOver === 'saf' },
 
+  {
+    id: 'contrato-gaveta',
+    name: 'Contrato de Gaveta',
+    description: 'Feche um contrato com retorno por fora para o presidente.',
+    mode: 'president',
+    check: ({ president }) => president.squad.some((p) => p.clauses.kickback > 0),
+  },
+
   // Cruzadas
+  {
+    id: 'conflito-interesses',
+    name: 'Conflito de Interesses',
+    description: 'Venda um atleta da sua agência para o clube que você preside.',
+    mode: 'cross',
+    check: ({ president }) => president.news.some((n) => n.headline.includes('o dono da agência é o presidente')),
+  },
   { id: 'dupla-jornada', name: 'Dupla Jornada', description: 'Tenha uma carreira ativa nos dois modos ao mesmo tempo.', mode: 'cross', check: ({ agent, president }) => agent.profile !== null && president.profile !== null },
   {
     id: 'magnata',

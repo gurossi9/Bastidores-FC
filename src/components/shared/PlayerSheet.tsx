@@ -45,7 +45,10 @@ export function PlayerSheet({ player, salaryUnit, value, subtitle, footer, onClo
   const persona = PERSONALITIES[player.personality]
   const form = formLabel(player.form)
   const c = player.clauses
-  const ordered = [...keys, ...ATTRIBUTE_KEYS.filter((k) => !keys.includes(k) && !(k === 'reflexos' && player.position !== 'GOL'))]
+  const ordered = [
+    ...keys,
+    ...ATTRIBUTE_KEYS.filter((k) => !keys.includes(k) && !(k === 'reflexos' && player.position !== 'GOL')),
+  ]
 
   return (
     <Modal open title={`Ficha de ${player.nickname}`} onClose={onClose}>

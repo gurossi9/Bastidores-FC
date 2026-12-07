@@ -3,6 +3,7 @@ import { chance, pick, randFloat, randInt, uid } from '../../lib/random'
 import type { Position } from '../../types/agent'
 import type { Coach, LeagueDivisionId, SquadPlayer } from '../../types/president'
 import { FIRST_NAMES, LAST_NAMES, NICKNAMES } from '../shared/names'
+import { RIVALS_BY_DIVISION } from './clubs'
 import { LEAGUE_RULES } from './divisions'
 import { first } from '../../lib/safe'
 
@@ -124,13 +125,14 @@ export const starToPlayer = (s: StarSeed): SquadPlayer => {
 export const generateMarket = (division: LeagueDivisionId, season: number, ownedStarNames: string[]): SquadPlayer[] => {
   const list: SquadPlayer[] = []
   const positions: Position[] = ['GOL', 'ZAG', 'LAT', 'VOL', 'MEI', 'PNT', 'ATA']
+  const clubs = RIVALS_BY_DIVISION[division].map((c) => c.name)
   for (let i = 0; i < 9; i++) {
     const p = generateSquadPlayer(division, pick(positions), randInt(0, 6))
-    list.push(p)
+    list.push({ ...p, fromClub: pick(clubs) })
   }
   for (let i = 0; i < 3; i++) {
     const p = generateSquadPlayer(division, pick(positions), -4)
-    list.push({ ...p, age: randInt(17, 20), fame: randInt(0, 10) })
+    list.push({ ...p, age: randInt(17, 20), fame: randInt(0, 10), fromClub: `Base do ${pick(clubs)}` })
   }
   const available = MEDALHOES.filter((m) => !ownedStarNames.includes(m.name))
   const starCount = division === 'serie-d' ? 1 : 2
@@ -138,10 +140,16 @@ export const generateMarket = (division: LeagueDivisionId, season: number, owned
     const idx = (season + i * 3) % available.length
     const star = available.splice(idx, 1)[0]
     if (!star) break
-    list.push(starToPlayer({ ...star, age: star.age + Math.floor(season / 2), overall: Math.max(60, star.overall - Math.floor(season / 2)) }))
+    list.push({
+      ...starToPlayer({ ...star, age: star.age + Math.floor(season / 2), overall: Math.max(60, star.overall - Math.floor(season / 2)) }),
+      fromClub: pick(STAR_CLUBS),
+    })
   }
   return list
 }
+
+/** Clubes fictícios de onde vêm os medalhões (aposentadoria dourada no exterior). */
+const STAR_CLUBS = ['Al-Riyad FC', 'Doha Stars', 'Shandong Dragões', 'Miami Palmeiras Beach', 'Yokohama Samurais']
 
 export const COACHES: Coach[] = [
   { id: 'interino', name: 'Zé Interino', style: 'Prata da casa', quality: 0, salary: 2000, hireCost: 0, moraleBonus: 0 },

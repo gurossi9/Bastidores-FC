@@ -72,6 +72,18 @@ export interface SquadPlayer extends FootballTraits {
   contractYears: number
   /** Rodadas de suspensão por cartão. */
   suspendedRounds: number
+  /** Clube de origem (atletas do mercado). */
+  fromClub?: string
+}
+
+/** Proposta de outro clube por um atleta do seu elenco. */
+export interface IncomingOffer {
+  id: string
+  playerId: string
+  club: string
+  fee: number
+  /** Rodada global em que a proposta expira. */
+  expiresAt: number
 }
 
 export interface Coach {

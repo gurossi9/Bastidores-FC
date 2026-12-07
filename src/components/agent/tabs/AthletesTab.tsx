@@ -1,4 +1,17 @@
-import { ArrowUpRight, Clock, Dumbbell, FileSignature, Flame, HandCoins, Search, Smile, UserMinus, Users, X } from 'lucide-react'
+import {
+  ArrowUpRight,
+  Clock,
+  Dumbbell,
+  FileSignature,
+  Flame,
+  HandCoins,
+  Inbox,
+  Search,
+  Smile,
+  UserMinus,
+  Users,
+  X,
+} from 'lucide-react'
 import { useState } from 'react'
 import { OWNERSHIP_OPTIONS, playerMarketSalary, playerMarketValue, POSITION_LABELS } from '../../../data/agent/players'
 import { getAgentRank } from '../../../data/agent/ranks'
@@ -12,7 +25,8 @@ import type { AgentPlayer } from '../../../types/agent'
 import { ConfirmModal } from '../../shared/ConfirmModal'
 import { PlayerSheet } from '../../shared/PlayerSheet'
 import { formLabel, PERSONALITIES, personalityFromId } from '../../../lib/football'
-import { agentToClubSession } from '../../../lib/contracts'
+import { agentSaleSession, agentToClubSession } from '../../../lib/contracts'
+import { acceptOwnClubOffer } from '../../../lib/crossMode'
 import { useNegotiationStore } from '../../../stores/negotiationStore'
 import { ActionButton, EmptyState, MiniBar, Pill, Section } from '../../shared/ui'
 
@@ -35,7 +49,11 @@ function PlayerHeader({ player, potential, onOpen }: { player: AgentPlayer; pote
         <span className="text-[9px] text-muted">OVR</span>
       </div>
       <div className="min-w-0 flex-1">
-        <button type="button" onClick={onOpen} className="max-w-full truncate text-left font-semibold underline decoration-line underline-offset-4 hover:decoration-money">
+        <button
+          type="button"
+          onClick={onOpen}
+          className="max-w-full truncate text-left font-semibold underline decoration-line underline-offset-4 hover:decoration-money"
+        >
           {player.nickname}
         </button>
         <div className="truncate text-[11px] text-muted">
@@ -68,6 +86,64 @@ export function AthletesTab({ windowOpen }: { windowOpen: boolean }) {
   const [sheet, setSheet] = useState<AgentPlayer | null>(null)
   const openNegotiation = useNegotiationStore((s) => s.open)
 
+  const offers = useAgentStore((s) => s.offers)
+
+  /** Venda em duas etapas: passe com o clube comprador, depois o contrato do atleta no clube novo. */
+  const negotiateOffer = (offerId: string) => {
+    const offer = store().offers.find((o) => o.id === offerId)
+    const player = offer ? store().roster.find((p) => p.id === offer.playerId) : undefined
+    if (!offer || !player) return
+    const started = store().startTalks(player.id)
+    if (!started.ok) {
+      notify(started)
+      return
+    }
+    const director = personalityFromId(`${offer.club}:diretor`)
+    openNegotiation(
+      agentSaleSession({
+        player,
+        buyerClub: offer.club,
+        offerFee: offer.fee,
+        ownership: player.ownership,
+        directorPersonality: director,
+        labia: attrs.labia,
+      }),
+      (sale) => {
+        if (sale.status !== 'accepted') {
+          if (sale.status !== 'cancelled') {
+            store().rejectOffer(offer.id)
+            store().negotiationFailed(player.id, sale.status)
+          }
+          return
+        }
+        notify({ ok: true, message: 'Passe acertado. Agora o contrato do atleta no clube novo.' }, 'Etapa 1 de 2')
+        window.setTimeout(() => {
+          const moved = { ...player, region: offer.region }
+          openNegotiation(
+            agentToClubSession({
+              player,
+              clubName: offer.club,
+              marketSalary: playerMarketSalary(player.overall, offer.region),
+              marketValue: playerMarketValue(moved),
+              renewal: false,
+              directorPersonality: director,
+              labia: attrs.labia,
+            }),
+            (contract) => {
+              if (contract.status === 'accepted')
+                notify(store().acceptOffer(offer.id, sale.values, contract.values), 'Transferência')
+              else if (contract.status !== 'cancelled') {
+                store().rejectOffer(offer.id)
+                store().negotiationFailed(player.id, contract.status)
+                notify({ ok: false, message: `O contrato não saiu e o ${offer.club} desistiu.` })
+              }
+            },
+          )
+        }, 350)
+      },
+    )
+  }
+
   const openRenewal = (p: AgentPlayer) => {
     const started = store().startTalks(p.id)
     if (!started.ok) {
@@ -97,6 +173,65 @@ export function AthletesTab({ windowOpen }: { windowOpen: boolean }) {
 
   return (
     <div className="space-y-4">
+      {offers.length > 0 ? (
+        <Section
+          title={`Propostas na mesa (${offers.length})`}
+          icon={<Inbox size={14} className="text-money" aria-hidden="true" />}
+        >
+          <ul className="space-y-2">
+            {offers.map((o) => {
+              const player = roster.find((p) => p.id === o.playerId)
+              if (!player) return null
+              const share = Math.round((o.fee * player.ownership) / 100)
+              return (
+                <li
+                  key={o.id}
+                  className={`rounded-2xl border p-3 ${o.fromUserClub ? 'border-crisis/40 bg-crisis/5' : 'border-money/30 bg-money/5'}`}
+                >
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <div className="text-sm">
+                      <span className="font-semibold">{o.club}</span> ({getRegion(o.region).short}) quer{' '}
+                      <span className="font-semibold">{player.nickname}</span>
+                    </div>
+                    <div className="font-display text-2xl leading-none text-money tabular-nums">{formatCompactMoney(o.fee)}</div>
+                  </div>
+                  <div className="mt-1 text-[11px] text-muted">
+                    Sua parte ({player.ownership}%): {formatCompactMoney(share)} · multa rescisória{' '}
+                    {formatCompactMoney(player.clauses.releaseClause)} · expira em {formatDuration((o.expiresAt - now) / 1000)}
+                  </div>
+                  {o.fromUserClub ? (
+                    <p className="mt-1 text-[11px] text-crisis">
+                      É o clube que você preside no Cartola. Fechar sobe o risco e a investigação.
+                    </p>
+                  ) : null}
+                  <div className="mt-2 grid grid-cols-3 gap-1.5">
+                    <ActionButton
+                      size="sm"
+                      disabled={suspended}
+                      onClick={() => notify(o.fromUserClub ? acceptOwnClubOffer(o.id) : store().acceptOffer(o.id), 'Venda')}
+                    >
+                      Aceitar
+                    </ActionButton>
+                    <ActionButton
+                      size="sm"
+                      accent="gold"
+                      variant="outline"
+                      disabled={suspended || o.fromUserClub}
+                      onClick={() => negotiateOffer(o.id)}
+                    >
+                      Negociar
+                    </ActionButton>
+                    <ActionButton size="sm" variant="ghost" onClick={() => notify(store().rejectOffer(o.id))}>
+                      Recusar
+                    </ActionButton>
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+        </Section>
+      ) : null}
+
       <Section
         title={`Na mira (${scouted.length})`}
         icon={<Search size={14} className="text-vip" aria-hidden="true" />}
@@ -252,7 +387,12 @@ export function AthletesTab({ windowOpen }: { windowOpen: boolean }) {
                         <ActionButton size="sm" onClick={() => notify(store().sellPlayer(p.id, false))}>
                           <HandCoins size={12} aria-hidden="true" /> Vender {formatCompactMoney(offer)}
                         </ActionButton>
-                        <ActionButton size="sm" accent="crisis" variant="outline" onClick={() => notify(store().sellPlayer(p.id, true))}>
+                        <ActionButton
+                          size="sm"
+                          accent="crisis"
+                          variant="outline"
+                          onClick={() => notify(store().sellPlayer(p.id, true))}
+                        >
                           Com parte por fora
                         </ActionButton>
                       </div>
@@ -294,14 +434,22 @@ export function AthletesTab({ windowOpen }: { windowOpen: boolean }) {
         player={sheet}
         salaryUnit="/mês"
         value={sheet ? playerMarketValue(sheet) : undefined}
-        subtitle={sheet ? `${sheet.club} · ${getRegion(sheet.region).short} · potencial ${potentialLabel(sheet, attrs.olhoClinico)}` : undefined}
+        subtitle={
+          sheet
+            ? `${sheet.club} · ${getRegion(sheet.region).short} · potencial ${potentialLabel(sheet, attrs.olhoClinico)}`
+            : undefined
+        }
         onClose={() => setSheet(null)}
       />
 
       <ConfirmModal
         open={releasing !== null}
         title="Liberar atleta?"
-        body={releasing ? `${releasing.nickname} deixa a agência e você perde os ${releasing.ownership}% do passe sem receber nada.` : ''}
+        body={
+          releasing
+            ? `${releasing.nickname} deixa a agência e você perde os ${releasing.ownership}% do passe sem receber nada.`
+            : ''
+        }
         confirmLabel="Liberar"
         onConfirm={() => {
           if (releasing) notify(store().releasePlayer(releasing.id))

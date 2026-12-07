@@ -54,7 +54,12 @@ export function StadiumTab() {
               <p className="mt-3 text-xs text-zinc-300">
                 Próxima obra: <strong>{nextStadium.name}</strong> ({nextStadium.capacity.toLocaleString('pt-BR')} lugares).
               </p>
-              <ActionButton accent="gold" className="mt-2 w-full" disabled={res.clubVault < nextStadium.cost} onClick={() => notify(st().upgradeStadium())}>
+              <ActionButton
+                accent="gold"
+                className="mt-2 w-full"
+                disabled={res.clubVault < nextStadium.cost}
+                onClick={() => notify(st().upgradeStadium())}
+              >
                 Iniciar obra · {formatCompactMoney(nextStadium.cost)}
               </ActionButton>
             </>
@@ -77,7 +82,12 @@ export function StadiumTab() {
               <p className="mt-3 text-xs text-zinc-300">
                 Próximo: <strong>{nextCt.name}</strong> ({Math.round(nextCt.growthChance * 100)}% de evolução).
               </p>
-              <ActionButton accent="vip" className="mt-2 w-full" disabled={res.clubVault < nextCt.cost} onClick={() => notify(st().upgradeCT())}>
+              <ActionButton
+                accent="vip"
+                className="mt-2 w-full"
+                disabled={res.clubVault < nextCt.cost}
+                onClick={() => notify(st().upgradeCT())}
+              >
                 Construir · {formatCompactMoney(nextCt.cost)}
               </ActionButton>
             </>
@@ -100,7 +110,11 @@ export function StadiumTab() {
               <p className="mt-3 text-xs text-zinc-300">
                 Próximo: <strong>{nextMembership.name}</strong> (R$ {nextMembership.monthlyFee}/mês).
               </p>
-              <ActionButton className="mt-2 w-full" disabled={res.clubVault < nextMembership.cost} onClick={() => notify(st().upgradeMembership())}>
+              <ActionButton
+                className="mt-2 w-full"
+                disabled={res.clubVault < nextMembership.cost}
+                onClick={() => notify(st().upgradeMembership())}
+              >
                 Lançar · {formatCompactMoney(nextMembership.cost)}
               </ActionButton>
             </>

@@ -208,10 +208,7 @@ export const submitOffer = (session: NegotiationSession): NegotiationSession => 
   }
   const demands = unmet.slice(0, 3).map((f) => describeDemand(s, f))
   const opener = insulting ? pick(REJECT_LINES) : pick(COUNTER_LINES)
-  s.messages = [
-    ...s.messages,
-    msg('them', demands.length ? `${opener} ${demands.join('; ')}.` : opener),
-  ]
+  s.messages = [...s.messages, msg('them', demands.length ? `${opener} ${demands.join('; ')}.` : opener)]
   return s
 }
 
@@ -222,8 +219,10 @@ export const fieldValue = (values: Record<string, number>, key: string): number 
 
 /** Arredonda um valor monetário para um passo "redondo" proporcional à grandeza. */
 export const moneyStep = (reference: number): number => {
-  const mag = Math.pow(10, Math.max(2, Math.floor(Math.log10(Math.max(100, reference))) - 1))
-  return mag
+  const ref = Math.max(100, reference)
+  const mag = Math.pow(10, Math.max(2, Math.floor(Math.log10(ref)) - 1))
+  // Passos de ~2% a 10% do valor de referência: poucos toques para mexer na proposta.
+  return ref / mag > 50 ? mag * 5 : mag
 }
 
 export const roundTo = (value: number, step: number): number => Math.max(0, Math.round(value / step) * step)
@@ -246,7 +245,7 @@ export interface SessionInit {
 /** Abertura padrão: um pouco abaixo do que o outro lado quer (ilegais começam zerados). */
 const openingValue = (f: Omit<NegotiationField, 'value'>): number => {
   if (f.illegal) return 0
-  const raw = f.wants === 'more' ? f.ideal * 0.8 : f.ideal * 1.25
+  const raw = f.wants === 'more' ? f.ideal * 0.85 : f.ideal * 1.2
   const stepped = f.unit === 'money' ? roundTo(raw, f.step) : Math.round(raw)
   return clamp(stepped, f.min, f.max)
 }

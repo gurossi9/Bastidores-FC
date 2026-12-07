@@ -30,7 +30,9 @@ export function VaultTab() {
           <div className="flex items-center gap-2 text-xs font-semibold tracking-widest text-money uppercase">
             <Landmark size={14} aria-hidden="true" /> Cofre do clube
           </div>
-          <div className={`mt-1 font-display text-4xl leading-none tracking-wide tabular-nums ${res.clubVault < 0 ? 'text-crisis' : 'text-money'}`}>
+          <div
+            className={`mt-1 font-display text-4xl leading-none tracking-wide tabular-nums ${res.clubVault < 0 ? 'text-crisis' : 'text-money'}`}
+          >
             {formatMoney(res.clubVault)}
           </div>
           <p className="mt-1 text-xs text-muted">Paga folha, obras e reforços. Negativo = salário atrasado.</p>
@@ -39,7 +41,9 @@ export function VaultTab() {
           <div className="flex items-center gap-2 text-xs font-semibold tracking-widest text-gold uppercase">
             <PiggyBank size={14} aria-hidden="true" /> Patrimônio pessoal
           </div>
-          <div className="mt-1 font-display text-4xl leading-none tracking-wide text-gold tabular-nums">{formatMoney(res.personalWealth)}</div>
+          <div className="mt-1 font-display text-4xl leading-none tracking-wide text-gold tabular-nums">
+            {formatMoney(res.personalWealth)}
+          </div>
           <p className="mt-1 text-xs text-muted">Seu dinheiro. Fica com você mesmo depois de um impeachment.</p>
         </section>
       </div>
@@ -93,8 +97,15 @@ export function VaultTab() {
             <div className="flex items-center gap-2 font-semibold">
               <PiggyBank size={16} className="text-gold" aria-hidden="true" /> Aporte do próprio bolso
             </div>
-            <p className="mt-1 flex-1 text-xs text-muted">Coloca metade do seu patrimônio no clube. A torcida adora (+5% aprovação).</p>
-            <ActionButton accent="gold" className="mt-3" disabled={res.personalWealth < 2000} onClick={() => notify(st().injectPersonal())}>
+            <p className="mt-1 flex-1 text-xs text-muted">
+              Coloca metade do seu patrimônio no clube. A torcida adora (+5% aprovação).
+            </p>
+            <ActionButton
+              accent="gold"
+              className="mt-3"
+              disabled={res.personalWealth < 2000}
+              onClick={() => notify(st().injectPersonal())}
+            >
               Aportar {formatCompactMoney(res.personalWealth * 0.5)}
             </ActionButton>
           </li>
@@ -103,7 +114,8 @@ export function VaultTab() {
               <ShieldAlert size={16} aria-hidden="true" /> Desviar verba
             </div>
             <p className="mt-1 flex-1 text-xs text-muted">
-              Leva 10% do cofre para uma "consultoria" sua. {caughtPct}% de chance de a auditoria descobrir (−14% aprovação, +22% pressão).
+              Leva 10% do cofre para uma "consultoria" sua. {caughtPct}% de chance de a auditoria descobrir (−14% aprovação, +22%
+              pressão).
             </p>
             <ActionButton accent="crisis" className="mt-3" disabled={divertAmount <= 0} onClick={() => setConfirmDivert(true)}>
               Desviar {formatCompactMoney(divertAmount)}

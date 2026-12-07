@@ -1,7 +1,12 @@
 import { getAgentRank } from '../data/agent/ranks'
 import { getDivision } from '../data/president/divisions'
 import { AGENT_DEFAULTS, selectAgentPersisted, useAgentStore, type AgentPersistedState } from '../stores/agentStore'
-import { PRESIDENT_DEFAULTS, selectPresidentPersisted, usePresidentStore, type PresidentPersistedState } from '../stores/presidentStore'
+import {
+  PRESIDENT_DEFAULTS,
+  selectPresidentPersisted,
+  usePresidentStore,
+  type PresidentPersistedState,
+} from '../stores/presidentStore'
 import { SHARED_DEFAULTS, useSharedStore, type SharedPersistedState } from '../stores/sharedStore'
 import type { SaveFile } from '../types/game'
 

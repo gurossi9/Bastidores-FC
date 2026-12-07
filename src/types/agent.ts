@@ -204,3 +204,16 @@ export interface AgentStats {
   windowSales: number
   suspensions: number
 }
+
+/** Proposta de um clube pelo passe de um atleta da agência. */
+export interface AgentOffer {
+  id: string
+  playerId: string
+  club: string
+  region: RegionId
+  /** Valor pelo passe inteiro (100%). */
+  fee: number
+  expiresAt: number
+  /** Proposta do clube que você preside no Modo Cartola. */
+  fromUserClub?: boolean
+}

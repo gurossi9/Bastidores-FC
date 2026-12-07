@@ -1,12 +1,27 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Activity, ArrowDownUp, Crown, ShoppingCart, Star, Trophy, UserCog, Wand2 } from 'lucide-react'
 import { POSITION_LABELS } from '../../../data/agent/players'
 import { getDivision, LEAGUE_RULES } from '../../../data/president/divisions'
 import { COACHES, getCoach, salaryFor, transferValue } from '../../../data/president/squadPool'
-import { clubToPlayerSession } from '../../../lib/contracts'
+import { clubToPlayerSession, transferFeeSession } from '../../../lib/contracts'
+import { agencyAskingPrice, agencyListings, buyFromOwnAgency } from '../../../lib/crossMode'
+import { PERSONALITIES, personalityFromId } from '../../../lib/football'
+import { useAgentStore } from '../../../stores/agentStore'
+import type { AgentPlayer } from '../../../types/agent'
+import { ConfirmModal } from '../../shared/ConfirmModal'
 import { useNegotiationStore } from '../../../stores/negotiationStore'
 import { formatCompactMoney } from '../../../lib/format'
-import { BONUS_BASE, BONUS_LABELS, isAvailable, LIBERTADORES_STAGES, sortTable, teamStrength, USER_CLUB_ID } from '../../../lib/presidentEngine'
+import {
+  BONUS_BASE,
+  BONUS_LABELS,
+  isAvailable,
+  isWindowOpen,
+  LIBERTADORES_STAGES,
+  nextWindowRound,
+  sortTable,
+  teamStrength,
+  USER_CLUB_ID,
+} from '../../../lib/presidentEngine'
 import { usePresidentStore } from '../../../stores/presidentStore'
 import { notify } from '../../../stores/toastStore'
 import type { Position } from '../../../types/agent'
@@ -25,7 +40,17 @@ const STAGE_LABEL: Record<(typeof LIBERTADORES_STAGES)[number], string> = {
   final: 'Final',
 }
 
-function PlayerRow({ p, onToggle, onSell, onOpen }: { p: SquadPlayer; onToggle: () => void; onSell: () => void; onOpen: () => void }) {
+function PlayerRow({
+  p,
+  onToggle,
+  onSell,
+  onOpen,
+}: {
+  p: SquadPlayer
+  onToggle: () => void
+  onSell: () => void
+  onOpen: () => void
+}) {
   return (
     <li
       className={`flex items-center gap-2 rounded-xl border px-2.5 py-2 ${
@@ -46,7 +71,11 @@ function PlayerRow({ p, onToggle, onSell, onOpen }: { p: SquadPlayer; onToggle: 
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1 truncate text-sm font-semibold">
           {p.isStar ? <Star size={12} className="shrink-0 text-gold" aria-label="Medalhão" /> : null}
-          <button type="button" onClick={onOpen} className="truncate underline decoration-line underline-offset-4 hover:decoration-gold">
+          <button
+            type="button"
+            onClick={onOpen}
+            className="truncate underline decoration-line underline-offset-4 hover:decoration-gold"
+          >
             {p.nickname}
           </button>
           {p.injuredRounds > 0 ? <span className="text-[10px] font-normal text-crisis">🚑 {p.injuredRounds}r</span> : null}
@@ -90,6 +119,54 @@ export function FootballTab() {
   const openNegotiation = useNegotiationStore((s) => s.open)
   const talksBlocked = usePresidentStore((s) => s.talksBlocked)
   const totalRounds = usePresidentStore((s) => s.totalRounds)
+  const round = usePresidentStore((s) => s.round)
+  const windowOpen = isWindowOpen(round)
+  const windowNext = nextWindowRound(round)
+  const agentRoster = useAgentStore((s) => s.roster)
+  const agencyPlayers = useMemo(() => agencyListings(), [agentRoster, division])
+  const [crossBuy, setCrossBuy] = useState<AgentPlayer | null>(null)
+
+  /** Compra em duas etapas: passe com o clube vendedor, depois contrato com o atleta. */
+  const startPurchase = (p: SquadPlayer) => {
+    const club = p.fromClub ?? 'clube vendedor'
+    openNegotiation(
+      transferFeeSession({
+        player: p,
+        sellerClub: club,
+        marketValue: transferValue(p),
+        directorPersonality: personalityFromId(`${club}:diretor`),
+      }),
+      (fee) => {
+        if (fee.status !== 'accepted') {
+          if (fee.status !== 'cancelled') st().negotiationFailed(p.id, fee.status, (fee.values.bribe ?? 0) > 0)
+          return
+        }
+        notify({ ok: true, message: `Passe acertado com o ${club}. Agora é com o atleta.` }, 'Etapa 1 de 2')
+        window.setTimeout(() => {
+          openNegotiation(
+            clubToPlayerSession({
+              player: p,
+              baseSalary: Math.max(p.salary, salaryFor(p.overall, p.isStar)),
+              marketValue: transferValue(p),
+              renewal: false,
+              clubName: profile?.clubName ?? 'clube',
+            }),
+            (contract) => {
+              if (contract.status === 'accepted') notify(st().signFromMarket(p.id, fee.values, contract.values), 'Contratação')
+              else if (contract.status !== 'cancelled') {
+                st().negotiationFailed(
+                  p.id,
+                  contract.status,
+                  (contract.values.underTable ?? 0) + (contract.values.kickback ?? 0) > 0,
+                )
+                notify({ ok: false, message: `${p.nickname} não fechou o contrato. O acordo com o ${club} caiu.` })
+              }
+            },
+          )
+        }, 350)
+      },
+    )
+  }
 
   if (!profile) return null
   const strength = teamStrength(squad, coachId, bonusLevel)
@@ -111,9 +188,14 @@ export function FootballTab() {
             title={`Elenco (${squad.length}) · titulares ${starters}/11`}
             icon={<Activity size={14} className="text-money" aria-hidden="true" />}
             action={
-              <ActionButton size="sm" variant="ghost" onClick={() => st().autoPick()}>
-                <Wand2 size={12} aria-hidden="true" /> Autoescalar
-              </ActionButton>
+              <div className="flex gap-1.5">
+                <ActionButton size="sm" variant="ghost" onClick={() => notify(st().promoteYouth(), 'Base')}>
+                  Subir da base
+                </ActionButton>
+                <ActionButton size="sm" variant="ghost" onClick={() => st().autoPick()}>
+                  <Wand2 size={12} aria-hidden="true" /> Autoescalar
+                </ActionButton>
+              </div>
             }
           >
             <div className="mb-3 grid grid-cols-4 gap-1.5 text-center text-[11px]">
@@ -131,12 +213,16 @@ export function FootballTab() {
               </div>
               <div className="rounded-xl border border-line p-1.5">
                 <div className="text-muted">Moral/forma</div>
-                <div className={`font-semibold ${strength.morale + strength.effort + strength.form < 0 ? 'text-crisis' : 'text-money'}`}>
+                <div
+                  className={`font-semibold ${strength.morale + strength.effort + strength.form < 0 ? 'text-crisis' : 'text-money'}`}
+                >
                   {(strength.morale + strength.effort + strength.form).toFixed(1)}
                 </div>
               </div>
             </div>
-            <p className="mb-2 text-[11px] text-muted">Toque na posição para escalar ou tirar do time. Medalhões vendem ingresso, mas nem sempre correm.</p>
+            <p className="mb-2 text-[11px] text-muted">
+              Toque na posição para escalar ou tirar do time. Medalhões vendem ingresso, mas nem sempre correm.
+            </p>
             <ul className="space-y-1.5">
               {bySquadOrder.map((p) => (
                 <PlayerRow
@@ -153,36 +239,94 @@ export function FootballTab() {
             </ul>
           </Section>
 
-          <Section title="Mercado da temporada" icon={<ShoppingCart size={14} className="text-gold" aria-hidden="true" />}>
+          <Section
+            title="Mercado da temporada"
+            icon={<ShoppingCart size={14} className="text-gold" aria-hidden="true" />}
+            action={
+              <span className={`text-[11px] font-semibold ${windowOpen ? 'text-money' : 'text-muted'}`}>
+                {windowOpen
+                  ? 'Janela aberta'
+                  : windowNext
+                    ? `Janela abre na rodada ${windowNext}`
+                    : 'Janela só na próxima temporada'}
+              </span>
+            }
+          >
+            {agencyPlayers.length > 0 ? (
+              <div className="mb-4 rounded-2xl border border-crisis/30 bg-crisis/5 p-3">
+                <div className="text-xs font-semibold text-crisis">Atletas da sua agência · conflito de interesses</div>
+                <p className="mt-0.5 text-[11px] text-muted">
+                  Você vende para você mesmo: a agência fatura, o clube paga e a investigação sobe nos dois modos.
+                </p>
+                <ul className="mt-2 space-y-1.5">
+                  {agencyPlayers.map((p) => {
+                    const price = agencyAskingPrice(p)
+                    return (
+                      <li key={p.id} className="flex items-center gap-2 rounded-xl border border-line bg-card p-2">
+                        <span className="font-display text-2xl leading-none tabular-nums">{p.overall}</span>
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate text-sm font-semibold">{p.nickname}</div>
+                          <div className="text-[10px] text-muted">
+                            {POSITION_LABELS[p.position]} · {Math.floor(p.age)} anos · {p.ownership}% do passe é seu
+                          </div>
+                        </div>
+                        <ActionButton
+                          size="sm"
+                          accent="crisis"
+                          variant="outline"
+                          disabled={!windowOpen || vault < price}
+                          onClick={() => setCrossBuy(p)}
+                        >
+                          {formatCompactMoney(price)}
+                        </ActionButton>
+                      </li>
+                    )
+                  })}
+                </ul>
+              </div>
+            ) : null}
             <ul className="grid gap-2 sm:grid-cols-2">
               {market.map((p) => {
                 const fee = transferValue(p)
                 return (
-                  <li key={p.id} className={`rounded-2xl border p-3 ${p.isStar ? 'border-gold/50 bg-gold/5' : 'border-line bg-bg/40'}`}>
+                  <li
+                    key={p.id}
+                    className={`rounded-2xl border p-3 ${p.isStar ? 'border-gold/50 bg-gold/5' : 'border-line bg-bg/40'}`}
+                  >
                     <div className="flex items-start gap-2">
                       <span className="font-display text-3xl leading-none tabular-nums">{p.overall}</span>
                       <div className="min-w-0 flex-1">
-                        <button type="button" onClick={() => setSheet(p)} className="flex max-w-full items-center gap-1 truncate text-left font-semibold underline decoration-line underline-offset-4 hover:decoration-gold">
+                        <button
+                          type="button"
+                          onClick={() => setSheet(p)}
+                          className="flex max-w-full items-center gap-1 truncate text-left font-semibold underline decoration-line underline-offset-4 hover:decoration-gold"
+                        >
                           {p.isStar ? <Crown size={12} className="text-gold" aria-label="Medalhão" /> : null}
                           {p.nickname}
                         </button>
                         <div className="text-[11px] text-muted">
-                          {POSITION_LABELS[p.position]} · {p.age} anos · entrega {Math.round(p.workRate * 100)}%
+                          {POSITION_LABELS[p.position]} · {p.age} anos · {PERSONALITIES[p.personality].label}
                         </div>
+                        {p.fromClub ? <div className="truncate text-[11px] text-muted">{p.fromClub}</div> : null}
                       </div>
                     </div>
                     <div className="mt-2 flex flex-wrap gap-1">
-                      <Pill accent="crisis">Salário {formatCompactMoney(p.salary)}/rod.</Pill>
+                      <Pill>Valor {formatCompactMoney(fee)}</Pill>
+                      <Pill accent="crisis">Pede ~{formatCompactMoney(p.salary)}/rod.</Pill>
                       {p.isStar ? <Pill accent="gold">Fama {p.fame}</Pill> : null}
                     </div>
                     <ActionButton
                       size="sm"
                       accent="gold"
                       className="mt-2 w-full"
-                      disabled={vault < fee}
-                      onClick={() => notify(st().buyPlayer(p.id))}
+                      disabled={!windowOpen || vault < fee * 0.5 || (talksBlocked[p.id] ?? 0) > totalRounds}
+                      onClick={() => startPurchase(p)}
                     >
-                      Contratar · {formatCompactMoney(fee)}
+                      {!windowOpen
+                        ? 'Janela fechada'
+                        : (talksBlocked[p.id] ?? 0) > totalRounds
+                          ? 'Não quer conversa'
+                          : 'Negociar contratação'}
                     </ActionButton>
                   </li>
                 )
@@ -192,7 +336,10 @@ export function FootballTab() {
         </div>
 
         <div className="space-y-4">
-          <Section title={`Tabela · ${getDivision(division).short}`} icon={<Trophy size={14} className="text-gold" aria-hidden="true" />}>
+          <Section
+            title={`Tabela · ${getDivision(division).short}`}
+            icon={<Trophy size={14} className="text-gold" aria-hidden="true" />}
+          >
             <div className="overflow-x-auto">
               <table className="w-full text-xs">
                 <thead>
@@ -251,9 +398,21 @@ export function FootballTab() {
               </table>
             </div>
             <div className="mt-2 flex flex-wrap gap-2 text-[10px] text-muted">
-              {rules.promote > 0 ? <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-money" /> Acesso</span> : null}
-              {rules.libertadoresSpots > 0 ? <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-gold" /> Libertadores</span> : null}
-              {rules.relegate > 0 ? <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-crisis" /> Rebaixamento</span> : null}
+              {rules.promote > 0 ? (
+                <span className="flex items-center gap-1">
+                  <span className="h-2 w-2 rounded-full bg-money" /> Acesso
+                </span>
+              ) : null}
+              {rules.libertadoresSpots > 0 ? (
+                <span className="flex items-center gap-1">
+                  <span className="h-2 w-2 rounded-full bg-gold" /> Libertadores
+                </span>
+              ) : null}
+              {rules.relegate > 0 ? (
+                <span className="flex items-center gap-1">
+                  <span className="h-2 w-2 rounded-full bg-crisis" /> Rebaixamento
+                </span>
+              ) : null}
             </div>
           </Section>
 
@@ -266,7 +425,13 @@ export function FootballTab() {
                     <li
                       key={stage}
                       className={`rounded-xl border p-1.5 ${
-                        result ? (result.won ? 'border-money/50 text-money' : 'border-crisis/50 text-crisis') : i === libertadores.stageIndex && !libertadores.eliminated ? 'border-gold text-gold' : 'border-line text-muted'
+                        result
+                          ? result.won
+                            ? 'border-money/50 text-money'
+                            : 'border-crisis/50 text-crisis'
+                          : i === libertadores.stageIndex && !libertadores.eliminated
+                            ? 'border-gold text-gold'
+                            : 'border-line text-muted'
                       }`}
                     >
                       <div className="font-semibold">{STAGE_LABEL[stage]}</div>
@@ -298,7 +463,9 @@ export function FootballTab() {
                   }`}
                 >
                   <div className="font-semibold">{BONUS_LABELS[lvl]}</div>
-                  <div className="text-[10px]">{lvl === 0 ? 'Grátis' : `${formatCompactMoney(lvl * BONUS_BASE[division] * 11)} por vitória`}</div>
+                  <div className="text-[10px]">
+                    {lvl === 0 ? 'Grátis' : `${formatCompactMoney(lvl * BONUS_BASE[division] * 11)} por vitória`}
+                  </div>
                 </button>
               ))}
             </div>
@@ -320,7 +487,13 @@ export function FootballTab() {
                       {c.style} · +{c.quality} · {formatCompactMoney(c.salary)}/rod.
                     </div>
                   </div>
-                  <ActionButton size="sm" accent="vip" variant="outline" disabled={vault < c.hireCost} onClick={() => notify(st().hireCoach(c.id))}>
+                  <ActionButton
+                    size="sm"
+                    accent="vip"
+                    variant="outline"
+                    disabled={vault < c.hireCost}
+                    onClick={() => notify(st().hireCoach(c.id))}
+                  >
                     {c.hireCost > 0 ? formatCompactMoney(c.hireCost) : 'Grátis'}
                   </ActionButton>
                 </li>
@@ -329,6 +502,22 @@ export function FootballTab() {
           </Section>
         </div>
       </div>
+      <ConfirmModal
+        open={crossBuy !== null}
+        title="Comprar da sua agência?"
+        danger
+        body={
+          crossBuy
+            ? `${crossBuy.nickname} sai da sua agência por ${formatCompactMoney(agencyAskingPrice(crossBuy))}. O cofre paga, a agência recebe a parte dela e a investigação sobe nos dois modos.`
+            : ''
+        }
+        confirmLabel="Fechar negócio"
+        onConfirm={() => {
+          if (crossBuy) notify(buyFromOwnAgency(crossBuy.id), 'Conflito de interesses')
+          setCrossBuy(null)
+        }}
+        onClose={() => setCrossBuy(null)}
+      />
       <PlayerSheet
         player={sheet}
         salaryUnit="/rod."
@@ -353,12 +542,19 @@ export function FootballTab() {
                   }),
                   (result) => {
                     if (result.status === 'accepted') notify(st().renewContract(target.id, result.values), 'Renovação assinada')
-                    else if (result.status !== 'cancelled') st().negotiationFailed(target.id, result.status, (result.values.underTable ?? 0) + (result.values.kickback ?? 0) > 0)
+                    else if (result.status !== 'cancelled')
+                      st().negotiationFailed(
+                        target.id,
+                        result.status,
+                        (result.values.underTable ?? 0) + (result.values.kickback ?? 0) > 0,
+                      )
                   },
                 )
               }}
             >
-              {(talksBlocked[sheet.id] ?? 0) > totalRounds ? 'Não quer conversar agora' : `Negociar renovação (contrato: ${sheet.contractYears} temp.)`}
+              {(talksBlocked[sheet.id] ?? 0) > totalRounds
+                ? 'Não quer conversar agora'
+                : `Negociar renovação (contrato: ${sheet.contractYears} temp.)`}
             </ActionButton>
           ) : null
         }

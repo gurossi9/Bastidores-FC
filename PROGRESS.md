@@ -4,8 +4,8 @@ Arquivo de rastreio entre execuções. Leia antes de começar qualquer ciclo e a
 
 ## Estado atual
 
-- **Último ciclo concluído:** Ciclo 13 — Mesa de negociação estilo Football Manager (2026-12-07)
-- **Próximo ciclo:** **Ciclo 14 — Mercado real e modos conectados**
+- **Último ciclo concluído:** Ciclo 14 — Mercado real e modos conectados (2026-12-07)
+- **Próximo ciclo:** **Ciclo 15 — Partida ao vivo**
 - **Build:** `npm run build` passando sem erros de TypeScript
 
 ## Roadmap
@@ -23,7 +23,7 @@ Arquivo de rastreio entre execuções. Leia antes de começar qualquer ciclo e a
 - [x] Ciclo 11 — Polimento, Balanceamento & Responsividade
 - [x] Ciclo 12 — Atletas detalhados (atributos, personalidade, forma, contrato)
 - [x] Ciclo 13 — Mesa de negociação estilo Football Manager
-- [ ] Ciclo 14 — Mercado real e modos conectados
+- [x] Ciclo 14 — Mercado real e modos conectados
 - [ ] Ciclo 15 — Partida ao vivo
 - [ ] Ciclo 16 — Copas (Estadual, Copa do Brasil, Libertadores)
 - [ ] Ciclo 17 — Crime fora de campo e consequências
@@ -253,3 +253,15 @@ O usuário pediu "mais futebol" com crime: negociação de contratos no estilo F
 - Balanceamento validado por simulação das 7 personalidades nas 3 mesas.
 
 **Próximo passo exato (Ciclo 14):** compra de jogador no Cartola em duas etapas (passe com o clube + contrato com o atleta), propostas recebidas na janela (multa rescisória libera o atleta), venda negociada no Empresário com propostas de clubes, e mercado cruzado entre os dois modos (atletas da agência no mercado do Cartola e propostas do seu clube no Empresário).
+
+### Ciclo 14 — 2026-12-07
+**Construído:** mercado de verdade nos dois modos e ligação entre eles.
+- **Cartola:** janelas de transferência nas rodadas 1–4 e 9–12 (`isWindowOpen`, `nextWindowRound`); mercado com clube de origem (rivais, base, clubes fictícios do exterior para medalhões); contratação em duas etapas pela mesa — passe com o diretor do clube vendedor (valor, % de revenda, agrado ilegal) e depois contrato com o atleta — via `signFromMarket` (cofre paga passe + luvas; bolso paga por fora; retorno vai para o bolso; investigação sobe por crime); venda direta só com a janela aberta.
+- **Propostas recebidas (Cartola):** a cada rodada de janela, 50% de chance de um clube de divisão igual ou maior fazer proposta por um destaque; se a oferta bate a multa rescisória, o atleta sai na hora e o clube recebe a multa; caixa no Gabinete com aceitar, negociar (mesa `clubSaleSession`, com retorno ilegal para o presidente) e recusar (moral cai, mais para mercenário).
+- **Empresário:** propostas de clubes a cada abertura de janela (`offers`), com chance por hype, forma e potencial, inclusive da região seguinte; multa rescisória paga transfere sozinha; caixa "Propostas na mesa" com aceitar, negociar em duas etapas (passe com `agentSaleSession` — valor, % que a agência mantém, luvas em dinheiro vivo — e contrato do atleta no clube novo com `agentToClubSession`) e recusar. Após a venda, a agência continua representando o atleta (com a % mantida).
+- **Modos conectados (`src/lib/crossMode.ts`):** o mercado do Cartola lista atletas da sua agência compatíveis com a divisão (compra com confirmação: agência recebe a parte + 5%, risco e investigação sobem); na abertura da janela do Empresário, o seu clube pode fazer proposta por um atleta da agência (`fromUserClub`). Conquistas novas: Conflito de Interesses e Contrato de Gaveta.
+- **Calibragem:** propostas de abertura entre 70% e 86% de satisfação (firmes, sem ofender); passos dos valores entre 2% e 10%.
+- **Correção de trava:** sem 11 atletas aptos ou abaixo de 14 no elenco, o clube sobe garotos da base automaticamente; botão "Subir da base" no Futebol.
+- **Verificação:** build e checagem estrita sem erros; testes Playwright (contratação em duas etapas, compra da própria agência, propostas no Gabinete, venda em duas etapas no Empresário) e regressão completa sem erros nem avisos; 4 simulações de 6 temporadas sem trava.
+
+**Próximo passo exato (Ciclo 15):** partida ao vivo no Cartola: motor lance a lance (`matchEngine.ts`), mentalidade, substituições, cartões e lesões em campo, notas por atleta e intervalo para mexer no time.

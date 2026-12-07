@@ -13,7 +13,12 @@ export const LIBERTADORES_ROUNDS = [4, 8, 12, 16]
 export const LIBERTADORES_STAGES = ['oitavas', 'quartas', 'semi', 'final'] as const
 export const LIBERTADORES_PRIZES = [2000000, 4000000, 9000000, 25000000]
 
-export const BONUS_LABELS: Record<BonusLevel, string> = { 0: 'Sem bicho', 1: 'Bicho modesto', 2: 'Bicho gordo', 3: 'Bicho de final' }
+export const BONUS_LABELS: Record<BonusLevel, string> = {
+  0: 'Sem bicho',
+  1: 'Bicho modesto',
+  2: 'Bicho gordo',
+  3: 'Bicho de final',
+}
 /** Bicho por vitória por atleta titular, em R$, por divisão. */
 export const BONUS_BASE: Record<LeagueDivisionId, number> = {
   'serie-d': 800,
@@ -192,8 +197,7 @@ export const membershipRevenuePerRound = (fanBase: number, membershipLevel: numb
 
 export const ticketPrice = (division: LeagueDivisionId): number => LEAGUE_RULES[division].ticketPrice
 
-export const formPoints = (form: ('W' | 'D' | 'L')[]): number =>
-  form.reduce((s, r) => s + (r === 'W' ? 3 : r === 'D' ? 1 : 0), 0)
+export const formPoints = (form: ('W' | 'D' | 'L')[]): number => form.reduce((s, r) => s + (r === 'W' ? 3 : r === 'D' ? 1 : 0), 0)
 
 /** Base de torcida cresce com divisão e títulos; usada para público e sócios. */
 export const fanBaseFor = (tier: number, titles: number): number =>
@@ -209,4 +213,19 @@ export const matchRating = (p: SquadPlayer, result: 'W' | 'D' | 'L', goals: numb
   if (bigGame && p.personality === 'racudo') r += 0.4
   if (p.personality === 'baladeiro') r += (Math.random() - 0.5) * 1.6
   return clamp(Math.round(r * 10) / 10, 3, 10)
+}
+
+/** Janelas de transferência do Cartola (rodadas, inclusive). */
+export const TRANSFER_WINDOWS: [number, number][] = [
+  [1, 4],
+  [9, 12],
+]
+
+export const isWindowOpen = (round: number): boolean => TRANSFER_WINDOWS.some(([a, b]) => round >= a && round <= b)
+
+/** Próxima rodada em que a janela abre (ou a atual, se já estiver aberta). */
+export const nextWindowRound = (round: number): number | null => {
+  if (isWindowOpen(round)) return round
+  const next = TRANSFER_WINDOWS.find(([a]) => a > round)
+  return next ? next[0] : null
 }

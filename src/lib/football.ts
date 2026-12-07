@@ -142,7 +142,15 @@ export const PERSONALITIES: Record<Personality, PersonalityDef> = {
 }
 
 const PERSONALITY_POOL: Personality[] = [
-  'profissional', 'profissional', 'baladeiro', 'mercenario', 'lider', 'pipoqueiro', 'racudo', 'racudo', 'vaidoso',
+  'profissional',
+  'profissional',
+  'baladeiro',
+  'mercenario',
+  'lider',
+  'pipoqueiro',
+  'racudo',
+  'racudo',
+  'vaidoso',
 ]
 
 /** Personalidade estável derivada do id (usada em atletas sem personalidade salva). */

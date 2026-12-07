@@ -1,4 +1,4 @@
-import { AlertOctagon, Newspaper, Receipt, Scale, Zap } from 'lucide-react'
+import { AlertOctagon, Inbox, Newspaper, Receipt, Scale, Zap } from 'lucide-react'
 import { getCrisis } from '../../../data/president/crises'
 import { getSponsor } from '../../../data/president/infrastructure'
 import { formatCompactMoney, formatMoney } from '../../../lib/format'
@@ -6,7 +6,11 @@ import { membershipRevenuePerRound, wagesPerRound } from '../../../lib/president
 import { usePresidentStore } from '../../../stores/presidentStore'
 import { notify } from '../../../stores/toastStore'
 import type { PresidentNews } from '../../../types/president'
-import { EmptyState, Pill, Section } from '../../shared/ui'
+import { ActionButton, EmptyState, Pill, Section } from '../../shared/ui'
+import { transferValue } from '../../../data/president/squadPool'
+import { clubSaleSession } from '../../../lib/contracts'
+import { personalityFromId } from '../../../lib/football'
+import { useNegotiationStore } from '../../../stores/negotiationStore'
 import { PlayRoundButton } from '../PlayRoundButton'
 
 const TONE: Record<PresidentNews['tone'], string> = {
@@ -30,6 +34,12 @@ export function CabinetTab() {
   const membershipLevel = usePresidentStore((s) => s.membershipLevel)
   const stats = usePresidentStore((s) => s.stats)
   const resolveCrisis = usePresidentStore((s) => s.resolveCrisis)
+  const offers = usePresidentStore((s) => s.offers)
+  const totalRounds = usePresidentStore((s) => s.totalRounds)
+  const acceptOffer = usePresidentStore((s) => s.acceptOffer)
+  const rejectOffer = usePresidentStore((s) => s.rejectOffer)
+  const negotiationFailed = usePresidentStore((s) => s.negotiationFailed)
+  const openNegotiation = useNegotiationStore((s) => s.open)
 
   const last = finances[0]
   const sponsor = sponsorId ? getSponsor(sponsorId) : undefined
@@ -51,12 +61,81 @@ export function CabinetTab() {
     <div className="space-y-4">
       <PlayRoundButton />
 
+      {offers.length > 0 ? (
+        <Section
+          title={`Propostas recebidas (${offers.length})`}
+          icon={<Inbox size={14} className="text-money" aria-hidden="true" />}
+        >
+          <ul className="space-y-2">
+            {offers.map((o) => {
+              const player = squad.find((p) => p.id === o.playerId)
+              if (!player) return null
+              const value = transferValue(player)
+              return (
+                <li key={o.id} className="rounded-2xl border border-money/30 bg-money/5 p-3">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <div className="text-sm">
+                      <span className="font-semibold">{o.club}</span> quer{' '}
+                      <span className="font-semibold">{player.nickname}</span>
+                    </div>
+                    <div className="font-display text-2xl leading-none text-money tabular-nums">{formatCompactMoney(o.fee)}</div>
+                  </div>
+                  <div className="mt-1 text-[11px] text-muted">
+                    Valor de mercado {formatCompactMoney(value)} · multa rescisória{' '}
+                    {formatCompactMoney(player.clauses.releaseClause)} · expira em {Math.max(0, o.expiresAt - totalRounds)}{' '}
+                    rodada(s)
+                  </div>
+                  <div className="mt-2 grid grid-cols-3 gap-1.5">
+                    <ActionButton size="sm" onClick={() => notify(acceptOffer(o.id), 'Venda')}>
+                      Aceitar
+                    </ActionButton>
+                    <ActionButton
+                      size="sm"
+                      accent="gold"
+                      variant="outline"
+                      onClick={() =>
+                        openNegotiation(
+                          clubSaleSession({
+                            player,
+                            buyerClub: o.club,
+                            offerFee: o.fee,
+                            marketValue: value,
+                            directorPersonality: personalityFromId(`${o.club}:diretor`),
+                          }),
+                          (r) => {
+                            if (r.status === 'accepted') notify(acceptOffer(o.id, r.values.fee, r.values.kickback ?? 0), 'Venda')
+                            else if (r.status !== 'cancelled') {
+                              rejectOffer(o.id)
+                              negotiationFailed(player.id, r.status, (r.values.kickback ?? 0) > 0)
+                              notify({ ok: false, message: `O ${o.club} desistiu de ${player.nickname}.` })
+                            }
+                          },
+                        )
+                      }
+                    >
+                      Negociar
+                    </ActionButton>
+                    <ActionButton size="sm" variant="ghost" onClick={() => notify(rejectOffer(o.id))}>
+                      Recusar
+                    </ActionButton>
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+        </Section>
+      ) : null}
+
       <Section
         title={`Crises no gabinete (${crises.length})`}
         icon={<AlertOctagon size={14} className="text-crisis" aria-hidden="true" />}
       >
         {crises.length === 0 ? (
-          <EmptyState icon={<Scale size={22} />} title="Gabinete em paz" text="Nenhuma crise aberta. Aproveite antes que o telefone toque." />
+          <EmptyState
+            icon={<Scale size={22} />}
+            title="Gabinete em paz"
+            text="Nenhuma crise aberta. Aproveite antes que o telefone toque."
+          />
         ) : (
           <ul className="space-y-3">
             {crises.map((c) => {

@@ -41,7 +41,15 @@ const noiseBuffer = (ac: AudioContext, seconds: number): AudioBuffer => {
   return buffer
 }
 
-const noise = (ac: AudioContext, out: AudioNode, start: number, dur: number, filterFreq: number, peak: number, type: BiquadFilterType = 'bandpass') => {
+const noise = (
+  ac: AudioContext,
+  out: AudioNode,
+  start: number,
+  dur: number,
+  filterFreq: number,
+  peak: number,
+  type: BiquadFilterType = 'bandpass',
+) => {
   const src = ac.createBufferSource()
   src.buffer = noiseBuffer(ac, dur)
   const filter = ac.createBiquadFilter()

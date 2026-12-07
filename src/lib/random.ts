@@ -9,8 +9,7 @@ export const pick = <T>(list: readonly T[]): T => {
 
 export const chance = (probability: number): boolean => Math.random() < probability
 
-export const uid = (prefix = 'id'): string =>
-  `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
+export const uid = (prefix = 'id'): string => `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
 
 /** Sorteia um item ponderado por `weight`. */
 export const weightedPick = <T extends { weight: number }>(list: readonly T[]): T => {

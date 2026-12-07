@@ -3,7 +3,7 @@ import { fieldValue, type NegotiationStatus } from '../lib/negotiation'
 import { arrayOr, at, finiteOr, intInRange, mergeNumbers, recordOr } from '../lib/safe'
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
-import { buildRivals, isDerby, LIBERTADORES_CLUBS, LIBERTADORES_STRENGTH } from '../data/president/clubs'
+import { buildRivals, isDerby, LIBERTADORES_CLUBS, LIBERTADORES_STRENGTH, RIVALS_BY_DIVISION } from '../data/president/clubs'
 import { CRISES, getCrisis } from '../data/president/crises'
 import {
   DEBT_INTEREST_PER_ROUND,
@@ -17,10 +17,32 @@ import {
   ROUNDS_PER_SEASON,
   STARTING_DEBT,
 } from '../data/president/divisions'
-import { getSponsor, LOAN_BASE, LOAN_OPTIONS, MEMBERSHIP_LEVELS, STADIUM_LEVELS, TRAINING_CENTER_LEVELS } from '../data/president/infrastructure'
-import { FLAVOR_EVENTS, fillPresidentTemplate, MATCH_HEADLINES, STAR_SIGNING_HEADLINES, type MatchOutcome } from '../data/president/headlines'
+import {
+  getSponsor,
+  LOAN_BASE,
+  LOAN_OPTIONS,
+  MEMBERSHIP_LEVELS,
+  STADIUM_LEVELS,
+  TRAINING_CENTER_LEVELS,
+} from '../data/president/infrastructure'
+import {
+  FLAVOR_EVENTS,
+  fillPresidentTemplate,
+  MATCH_HEADLINES,
+  STAR_SIGNING_HEADLINES,
+  type MatchOutcome,
+} from '../data/president/headlines'
 import { getPoliticalAction } from '../data/president/politics'
-import { COACHES, generateMarket, generateStartingSquad, getCoach, MAX_SQUAD, MIN_SQUAD, transferValue } from '../data/president/squadPool'
+import {
+  COACHES,
+  generateMarket,
+  generateSquadPlayer,
+  generateStartingSquad,
+  getCoach,
+  MAX_SQUAD,
+  MIN_SQUAD,
+  transferValue,
+} from '../data/president/squadPool'
 import { clamp, formatMoney } from '../lib/format'
 import {
   applyResult,
@@ -30,6 +52,8 @@ import {
   emptyRow,
   expectedAttendance,
   matchRating,
+  isAvailable,
+  isWindowOpen,
   repairLineup,
   fanBaseFor,
   formPoints,
@@ -50,6 +74,7 @@ import {
 import { chance, pick, randInt, uid, weightedPick } from '../lib/random'
 import type {
   ActiveCrisis,
+  IncomingOffer,
   BonusLevel,
   ClubColors,
   CrisisDef,
@@ -115,6 +140,8 @@ export interface PresidentPersistedState {
   bonusClaimedSeason: number
   /** Atletas que não aceitam conversar até a rodada global indicada. */
   talksBlocked: Record<string, number>
+  /** Propostas de outros clubes pelos seus atletas. */
+  offers: IncomingOffer[]
   nearImpeachment: boolean
   libertadores: LibertadoresState | null
   qualifiedLibertadores: boolean
@@ -127,13 +154,21 @@ export interface PresidentPersistedState {
 }
 
 interface PresidentState extends PresidentPersistedState {
-  startCareer: (input: { presidentName: string; clubName: string; clubShort: string; colors: ClubColors }, keepWealth?: number) => void
+  startCareer: (
+    input: { presidentName: string; clubName: string; clubShort: string; colors: ClubColors },
+    keepWealth?: number,
+  ) => void
   resetCareer: () => void
   hydratePresident: (data: PresidentPersistedState) => void
   playRound: () => OpResult
   toggleStarter: (playerId: string) => OpResult
   autoPick: () => void
-  buyPlayer: (playerId: string) => OpResult
+  signFromMarket: (playerId: string, fee: Record<string, number>, contract: Record<string, number>) => OpResult
+  acceptOffer: (offerId: string, fee?: number, kickback?: number) => OpResult
+  rejectOffer: (offerId: string) => OpResult
+  promoteYouth: () => OpResult
+  /** Recebe um atleta comprado da sua própria agência (modo Empresário). */
+  receiveFromAgency: (player: SquadPlayer, fee: number, agencyName: string) => OpResult
   sellPlayer: (playerId: string) => OpResult
   hireCoach: (coachId: string) => OpResult
   setBonusLevel: (level: BonusLevel) => void
@@ -210,6 +245,7 @@ const blankState = (): PresidentPersistedState => ({
   safOfferedSeason: 0,
   bonusClaimedSeason: 0,
   talksBlocked: {},
+  offers: [],
   nearImpeachment: false,
   libertadores: null,
   qualifiedLibertadores: false,
@@ -260,6 +296,7 @@ export const sanitizePresident = (raw: unknown): PresidentPersistedState => {
     news: arrayOr(data.news),
     politicsCooldowns: recordOr(data.politicsCooldowns),
     talksBlocked: recordOr(data.talksBlocked),
+    offers: arrayOr<IncomingOffer>(data.offers),
     resources: mergeNumbers(base.resources, data.resources),
     stats: mergeNumbers(base.stats, data.stats),
     season: intInRange(data.season, 1, 9999, 1),
@@ -318,6 +355,19 @@ const pickCrisis = (trigger: CrisisTrigger, tier: number, active: ActiveCrisis[]
   const activeIds = new Set(active.map((c) => c.crisisId))
   const pool = CRISES.filter((c) => c.trigger === trigger && tier <= c.minTier && !activeIds.has(c.id))
   return pool.length ? weightedPick(pool) : null
+}
+
+/** Garoto da base: barato, cru e com contrato curto. */
+const youthPlayer = (division: LeagueDivisionId): SquadPlayer => {
+  const base = generateSquadPlayer(division, pick(['ZAG', 'LAT', 'VOL', 'MEI', 'PNT', 'ATA'] as const), -6)
+  return {
+    ...base,
+    age: randInt(17, 19),
+    contractYears: 2,
+    fame: 0,
+    fromClub: 'Base do clube',
+    salary: Math.round(base.salary * 0.5),
+  }
 }
 
 /** O jogo desta rodada é clássico? (pipoqueiros sentem, raçudos crescem) */
@@ -381,8 +431,25 @@ export const usePresidentStore = create<PresidentState>()(
         if (!s.profile) return fail('Nenhuma gestão em andamento.')
         if (s.gameOver) return fail('Sua gestão terminou.')
         if (s.crises.length > 0) return fail('Resolva as crises do gabinete antes da próxima rodada.')
-        const fit = s.squad.filter((p) => p.injuredRounds === 0)
-        if (fit.length < 11) return fail('Você não tem 11 atletas aptos. Contrate reforços.')
+        // Faltando gente apta, o clube sobe garotos da base para completar o time (nunca trava a temporada).
+        const fitCount = s.squad.filter(isAvailable).length
+        if (fitCount < 11 || s.squad.length < MIN_SQUAD) {
+          const needed = Math.max(11 - fitCount, MIN_SQUAD - s.squad.length)
+          const youth = Array.from({ length: needed }, () => youthPlayer(s.division))
+          const promoted = { ...s, squad: autoLineup([...s.squad, ...youth]) }
+          set({
+            squad: promoted.squad,
+            news: [
+              makeNews(
+                s,
+                `Sem gente para escalar, o ${s.profile.clubName} sobe ${needed} garoto(s) da base. As mães já estão no grupo da família.`,
+                'neutral',
+              ),
+              ...s.news,
+            ].slice(0, 50),
+          })
+          return get().playRound()
+        }
 
         const rules = LEAGUE_RULES[s.division]
         const tier = tierOf(s.division)
@@ -461,7 +528,9 @@ export const usePresidentStore = create<PresidentState>()(
               competition: 'libertadores',
               attendance: 0,
               revenue: libertadoresPrize,
-              highlights: [a === b ? (won ? 'Classificado nos pênaltis!' : 'Eliminado nos pênaltis.') : won ? 'Classificado!' : 'Eliminado.'],
+              highlights: [
+                a === b ? (won ? 'Classificado nos pênaltis!' : 'Eliminado nos pênaltis.') : won ? 'Classificado!' : 'Eliminado.',
+              ],
             }
             news.push(
               makeNews(
@@ -505,8 +574,15 @@ export const usePresidentStore = create<PresidentState>()(
           net: 0,
         }
         finance.net =
-          finance.tickets + finance.members + finance.tv + finance.sponsor + finance.other -
-          finance.wages - finance.maintenance - finance.interest - finance.bonuses
+          finance.tickets +
+          finance.members +
+          finance.tv +
+          finance.sponsor +
+          finance.other -
+          finance.wages -
+          finance.maintenance -
+          finance.interest -
+          finance.bonuses
 
         const res = { ...s.resources }
         res.clubVault += finance.net
@@ -544,7 +620,13 @@ export const usePresidentStore = create<PresidentState>()(
           moraleDelta -= 8
           res.mediaPressure += 8
           res.approval -= 3
-          news.push(makeNews(ctx, `Salários atrasados no ${s.profile.clubName}. Elenco posta foto de braços cruzados com a legenda "foco".`, 'bad'))
+          news.push(
+            makeNews(
+              ctx,
+              `Salários atrasados no ${s.profile.clubName}. Elenco posta foto de braços cruzados com a legenda "foco".`,
+              'bad',
+            ),
+          )
         }
 
         // ── Elenco: moral, evolução no CT, lesões
@@ -631,6 +713,41 @@ export const usePresidentStore = create<PresidentState>()(
           }
         }
 
+        // ── Mercado: propostas por atletas do seu elenco (só com a janela aberta)
+        let offers = s.offers.filter((o) => o.expiresAt > s.totalRounds && squad.some((p) => p.id === o.playerId))
+        if (isWindowOpen(round) && chance(0.5) && squad.length > MIN_SQUAD) {
+          const idx = LEAGUE_ORDER.indexOf(s.division)
+          const buyerDivision = at(LEAGUE_ORDER, idx + (chance(0.6) ? 1 : 0))
+          const buyerPool = s.division === 'serie-a' && chance(0.5) ? LIBERTADORES_CLUBS : RIVALS_BY_DIVISION[buyerDivision]
+          const buyer = pick(buyerPool).name
+          const candidates = squad
+            .filter((p) => !offers.some((o) => o.playerId === p.id))
+            .map((p) => ({ p, weight: Math.pow(Math.max(1, p.overall - 35), 2) * (p.form / 6.5) * (p.age <= 27 ? 1.4 : 0.8) }))
+          const target = candidates.length > 0 ? weightedPick(candidates).p : null
+          if (target) {
+            const fee = Math.round((transferValue(target) * (0.8 + Math.random() * 0.7) * (target.form / 6.5)) / 1000) * 1000
+            if (fee >= target.clauses.releaseClause) {
+              // Multa rescisória paga: o atleta sai e você só recebe a multa.
+              squad = repairLineup(squad.filter((p) => p.id !== target.id))
+              offers = offers.filter((o) => o.playerId !== target.id)
+              res.clubVault += target.clauses.releaseClause
+              res.approval = clamp(res.approval - (target.isStar ? 6 : 3), 0, 100)
+              news.push(
+                makeNews(
+                  ctx,
+                  `MULTA PAGA: o ${buyer} deposita ${formatMoney(target.clauses.releaseClause)} e leva ${target.nickname}. Ninguém leu a cláusula na assinatura.`,
+                  'bad',
+                ),
+              )
+            } else {
+              offers = [...offers, { id: uid('offer'), playerId: target.id, club: buyer, fee, expiresAt: s.totalRounds + 3 }]
+              news.push(
+                makeNews(ctx, `Proposta na mesa: ${buyer} oferece ${formatMoney(fee)} por ${target.nickname}.`, 'neutral'),
+              )
+            }
+          }
+        }
+
         // ── Crises
         const crises = [...s.crises]
         const addCrisis = (def: CrisisDef | null) => {
@@ -640,9 +757,7 @@ export const usePresidentStore = create<PresidentState>()(
         }
         if (late && res.clubVault < -wagesPerRound(squad, s.coachId)) addCrisis(pickCrisis('salary-late', tier, crises))
         if (losingStreak >= 3 && losingStreak % 3 === 0) addCrisis(pickCrisis('losing-streak', tier, crises))
-        const nextFixture = fixtures.find(
-          (f) => f.round === round + 1 && (f.home === USER_CLUB_ID || f.away === USER_CLUB_ID),
-        )
+        const nextFixture = fixtures.find((f) => f.round === round + 1 && (f.home === USER_CLUB_ID || f.away === USER_CLUB_ID))
         if (nextFixture && isDerby(nextFixture.home === USER_CLUB_ID ? nextFixture.away : nextFixture.home) && chance(0.4)) {
           addCrisis(pickCrisis('derby', tier, crises))
         }
@@ -660,12 +775,24 @@ export const usePresidentStore = create<PresidentState>()(
         if (nearImpeachment && res.approval >= 45) {
           nearImpeachment = false
           stats.impeachmentsSurvived += 1
-          news.push(makeNews(ctx, `${s.profile.presidentName} sobrevive ao impeachment por 3 votos e comemora com churrasco para os 3.`, 'good'))
+          news.push(
+            makeNews(
+              ctx,
+              `${s.profile.presidentName} sobrevive ao impeachment por 3 votos e comemora com churrasco para os 3.`,
+              'good',
+            ),
+          )
         }
         let gameOver: GameOverReason | null = null
         if (res.approval < IMPEACHMENT_THRESHOLD) {
           gameOver = 'impeachment'
-          news.push(makeNews(ctx, `IMPEACHMENT: conselho afasta ${s.profile.presidentName}, que sai dizendo deixar o clube "melhor do que encontrou".`, 'scandal'))
+          news.push(
+            makeNews(
+              ctx,
+              `IMPEACHMENT: conselho afasta ${s.profile.presidentName}, que sai dizendo deixar o clube "melhor do que encontrou".`,
+              'scandal',
+            ),
+          )
         }
 
         const report: MatchReport = {
@@ -677,7 +804,12 @@ export const usePresidentStore = create<PresidentState>()(
           competition: 'liga',
           attendance,
           revenue: finance.net,
-          highlights: libReport ? [...highlights, `🏆 Libertadores (${libReport.opponent}): ${libReport.goalsFor} × ${libReport.goalsAgainst} · ${libReport.highlights[0]}`] : highlights,
+          highlights: libReport
+            ? [
+                ...highlights,
+                `🏆 Libertadores (${libReport.opponent}): ${libReport.goalsFor} × ${libReport.goalsAgainst} · ${libReport.highlights[0]}`,
+              ]
+            : highlights,
         }
 
         // ── Fim de temporada
@@ -714,14 +846,28 @@ export const usePresidentStore = create<PresidentState>()(
           res.approval = clamp(res.approval, 0, 100)
           res.mediaPressure = clamp(res.mediaPressure, 0, 100)
           stats.seasonsCompleted += 1
-          seasonSummary = { season: s.season, division: s.division, position, outcome, nextDivision, prize, libertadoresQualified: qualified }
+          seasonSummary = {
+            season: s.season,
+            division: s.division,
+            position,
+            outcome,
+            nextDivision,
+            prize,
+            libertadoresQualified: qualified,
+          }
           const newSeason = buildSeason(nextDivision, s.season + 1)
           const leaving = squad.filter((p) => p.contractYears <= 1)
           const staying = squad.filter((p) => p.contractYears > 1)
           // Se a saída deixaria o elenco abaixo do mínimo, os mais baratos ficam com contrato de 1 ano (tampão).
-          const keepers = staying.length < MIN_SQUAD ? [...leaving].sort((a, b) => a.salary - b.salary).slice(0, MIN_SQUAD - staying.length) : []
+          const keepers =
+            staying.length < MIN_SQUAD
+              ? [...leaving].sort((a, b) => a.salary - b.salary).slice(0, MIN_SQUAD - staying.length)
+              : []
           const gone = leaving.filter((p) => !keepers.includes(p))
-          for (const p of gone) news.push(makeNews(ctx, `${p.nickname} chega ao fim do contrato e sai de graça. Já postou foto com outra camisa.`, 'bad'))
+          for (const p of gone)
+            news.push(
+              makeNews(ctx, `${p.nickname} chega ao fim do contrato e sai de graça. Já postou foto com outra camisa.`, 'bad'),
+            )
           squad = autoLineup(
             [...staying, ...keepers.map((p) => ({ ...p, contractYears: 2 }))].map((p) => ({
               ...p,
@@ -737,8 +883,13 @@ export const usePresidentStore = create<PresidentState>()(
             division: nextDivision,
             season: s.season + 1,
             round: 1,
-            market: generateMarket(nextDivision, s.season + 1, squad.filter((p) => p.isStar).map((p) => p.name)),
+            market: generateMarket(
+              nextDivision,
+              s.season + 1,
+              squad.filter((p) => p.isStar).map((p) => p.name),
+            ),
             fanBase: fanBaseFor(tierOf(nextDivision), stats.titles + stats.libertadores),
+            offers: [],
             libertadores: qualified ? { active: true, stageIndex: 0, eliminated: false, champion: false, results: [] } : null,
             qualifiedLibertadores: qualified,
           }
@@ -769,6 +920,7 @@ export const usePresidentStore = create<PresidentState>()(
           sponsorId,
           sponsorRoundsLeft,
           crises,
+          offers,
           safOfferedSeason,
           nearImpeachment,
           gameOver,
@@ -796,14 +948,24 @@ export const usePresidentStore = create<PresidentState>()(
 
       autoPick: () => set((s) => ({ squad: autoLineup(s.squad) })),
 
-      buyPlayer: (playerId) => {
+      signFromMarket: (playerId, feeValues, contract) => {
         const s = get()
         const player = s.market.find((p) => p.id === playerId)
         if (!player || !s.profile) return fail('Atleta não está mais disponível.')
+        if (!isWindowOpen(s.round)) return fail('A janela de transferências está fechada.')
         if (s.squad.length >= MAX_SQUAD) return fail(`Elenco cheio (${MAX_SQUAD}).`)
-        const fee = transferValue(player)
-        if (s.resources.clubVault < fee) return fail('Cofre insuficiente.')
-        const res = { ...s.resources, clubVault: s.resources.clubVault - fee }
+        const fee = fieldValue(feeValues, 'fee')
+        const bribe = fieldValue(feeValues, 'bribe')
+        const bonus = fieldValue(contract, 'signingBonus')
+        const underTable = fieldValue(contract, 'underTable')
+        const kickback = fieldValue(contract, 'kickback')
+        if (s.resources.clubVault < fee + bonus) return fail('O cofre não cobre passe e luvas.')
+        if (s.resources.personalWealth < bribe + underTable) return fail('Seu bolso não cobre os pagamentos por fora.')
+        const res = { ...s.resources }
+        res.clubVault -= fee + bonus
+        res.personalWealth = res.personalWealth - bribe - underTable + kickback
+        const crimes = [bribe, underTable, kickback].filter((v) => v > 0).length
+        if (crimes > 0) res.investigation = clamp(res.investigation + crimes * 7, 0, 100)
         const news: PresidentNews[] = []
         if (player.isStar) {
           res.approval = clamp(res.approval + 8, 0, 100)
@@ -811,31 +973,164 @@ export const usePresidentStore = create<PresidentState>()(
           news.push(
             makeNews(
               s,
-              fillPresidentTemplate(pick(STAR_SIGNING_HEADLINES), { club: s.profile.clubName, player: player.nickname, age: player.age }),
+              fillPresidentTemplate(pick(STAR_SIGNING_HEADLINES), {
+                club: s.profile.clubName,
+                player: player.nickname,
+                age: player.age,
+              }),
+              'good',
+            ),
+          )
+        } else {
+          news.push(
+            makeNews(
+              s,
+              `${player.nickname} chega do ${player.fromClub ?? 'mercado'} e diz que "sempre sonhou" com o ${s.profile.clubName}.`,
               'good',
             ),
           )
         }
+        const signed: SquadPlayer = {
+          ...player,
+          starter: false,
+          salary: fieldValue(contract, 'salary'),
+          contractYears: fieldValue(contract, 'years'),
+          morale: clamp(player.morale + 10, 0, 100),
+          clauses: {
+            ...player.clauses,
+            signingBonus: bonus,
+            releaseClause: fieldValue(contract, 'releaseClause'),
+            goalBonus: fieldValue(contract, 'goalBonus'),
+            imageRights: fieldValue(contract, 'imageRights'),
+            sellOnPercent: 0,
+            underTable,
+            kickback,
+          },
+        }
         set({
-          squad: [...s.squad, { ...player, starter: false }],
+          squad: [...s.squad, signed],
           market: s.market.filter((p) => p.id !== playerId),
           resources: res,
-          news: news.length ? [...news, ...s.news].slice(0, 50) : s.news,
+          news: [...news, ...s.news].slice(0, 50),
         })
-        return { ok: true, message: `${player.nickname} contratado por ${formatMoney(fee)}.` }
+        return { ok: true, message: `${player.nickname} assinou: ${formatMoney(fee)} de passe e ${formatMoney(bonus)} de luvas.` }
+      },
+
+      acceptOffer: (offerId, feeOverride, kickback = 0) => {
+        const s = get()
+        const offer = s.offers.find((o) => o.id === offerId)
+        const player = offer ? s.squad.find((p) => p.id === offer.playerId) : undefined
+        if (!offer || !player || !s.profile) return fail('A proposta não está mais de pé.')
+        if (s.squad.length <= MIN_SQUAD) return fail(`O elenco precisa de pelo menos ${MIN_SQUAD} atletas.`)
+        const fee = feeOverride ?? offer.fee
+        const res = {
+          ...s.resources,
+          clubVault: s.resources.clubVault + fee,
+          personalWealth: s.resources.personalWealth + kickback,
+        }
+        if (kickback > 0) res.investigation = clamp(res.investigation + 9, 0, 100)
+        const best = Math.max(...s.squad.map((p) => p.overall))
+        if (player.isStar || player.overall >= best) res.approval = clamp(res.approval - 6, 0, 100)
+        set({
+          squad: repairLineup(s.squad.filter((p) => p.id !== player.id)),
+          offers: s.offers.filter((o) => o.playerId !== player.id),
+          resources: res,
+          news: [
+            makeNews(
+              s,
+              `${player.nickname} é vendido ao ${offer.club} por ${formatMoney(fee)}. A torcida já desenhou a faixa "mercenário".`,
+              'neutral',
+            ),
+            ...s.news,
+          ].slice(0, 50),
+        })
+        return {
+          ok: true,
+          message: `${player.nickname} vendido por ${formatMoney(fee)}${kickback > 0 ? ` (+ ${formatMoney(kickback)} no seu bolso)` : ''}.`,
+        }
+      },
+
+      receiveFromAgency: (player, fee, agencyName) => {
+        const s = get()
+        if (!s.profile) return fail('Nenhuma gestão em andamento.')
+        if (s.squad.length >= MAX_SQUAD) return fail(`Elenco cheio (${MAX_SQUAD}).`)
+        if (s.resources.clubVault < fee) return fail('O cofre não cobre a compra.')
+        set({
+          squad: [...s.squad, player],
+          resources: {
+            ...s.resources,
+            clubVault: s.resources.clubVault - fee,
+            investigation: clamp(s.resources.investigation + 12, 0, 100),
+            mediaPressure: clamp(s.resources.mediaPressure + 6, 0, 100),
+          },
+          news: [
+            makeNews(
+              s,
+              `${player.nickname} chega da ${agencyName} por ${formatMoney(fee)}. Coincidência: o dono da agência é o presidente.`,
+              'scandal',
+            ),
+            ...s.news,
+          ].slice(0, 50),
+        })
+        return { ok: true, message: `${player.nickname} assinou com o ${s.profile.clubName}.` }
+      },
+
+      promoteYouth: () => {
+        const s = get()
+        if (!s.profile) return fail('Nenhuma gestão em andamento.')
+        if (s.squad.length >= MAX_SQUAD) return fail(`Elenco cheio (${MAX_SQUAD}).`)
+        const kid = youthPlayer(s.division)
+        set({
+          squad: [...s.squad, kid],
+          news: [
+            makeNews(
+              s,
+              `${kid.nickname}, ${kid.age} anos, sobe da base. Promete "honrar o manto" na primeira entrevista.`,
+              'good',
+            ),
+            ...s.news,
+          ].slice(0, 50),
+        })
+        return { ok: true, message: `${kid.nickname} (${kid.position}, overall ${kid.overall}) subiu da base.` }
+      },
+
+      rejectOffer: (offerId) => {
+        const s = get()
+        const offer = s.offers.find((o) => o.id === offerId)
+        const player = offer ? s.squad.find((p) => p.id === offer.playerId) : undefined
+        if (!offer || !player) return fail('A proposta não está mais de pé.')
+        const hit =
+          player.personality === 'mercenario' ? 18 : player.personality === 'racudo' || player.personality === 'lider' ? 3 : 8
+        set({
+          offers: s.offers.filter((o) => o.id !== offerId),
+          squad: s.squad.map((p) => (p.id === player.id ? { ...p, morale: clamp(p.morale - hit, 0, 100) } : p)),
+          resources: { ...s.resources, approval: clamp(s.resources.approval + (player.isStar ? 3 : 1), 0, 100) },
+        })
+        return {
+          ok: true,
+          message:
+            player.personality === 'mercenario'
+              ? `${player.nickname} recebeu a recusa e curtiu a foto do ${offer.club} no Instagram.`
+              : `Proposta recusada. ${player.nickname} segue no clube.`,
+        }
       },
 
       sellPlayer: (playerId) => {
         const s = get()
         const player = s.squad.find((p) => p.id === playerId)
         if (!player) return fail('Atleta não encontrado.')
+        if (!isWindowOpen(s.round)) return fail('A janela de transferências está fechada.')
         if (s.squad.length <= MIN_SQUAD) return fail(`O elenco precisa de pelo menos ${MIN_SQUAD} atletas.`)
         const fee = Math.round(transferValue(player) * 0.85)
         const res = { ...s.resources, clubVault: s.resources.clubVault + fee }
         if (player.isStar || player.overall >= Math.max(...s.squad.map((p) => p.overall))) {
           res.approval = clamp(res.approval - 5, 0, 100)
         }
-        set({ squad: s.squad.filter((p) => p.id !== playerId), resources: res })
+        set({
+          squad: repairLineup(s.squad.filter((p) => p.id !== playerId)),
+          offers: s.offers.filter((o) => o.playerId !== playerId),
+          resources: res,
+        })
         return { ok: true, message: `${player.nickname} vendido por ${formatMoney(fee)}.` }
       },
 
@@ -848,8 +1143,15 @@ export const usePresidentStore = create<PresidentState>()(
         if (s.resources.clubVault < cost) return fail('Cofre insuficiente para as luvas.')
         set({
           coachId,
-          resources: { ...s.resources, clubVault: s.resources.clubVault - cost, approval: clamp(s.resources.approval + Math.round(coach.quality / 2), 0, 100) },
-          news: [makeNews(s, `${coach.name} é o novo técnico do ${s.profile?.clubName ?? 'clube'}.`, 'neutral'), ...s.news].slice(0, 50),
+          resources: {
+            ...s.resources,
+            clubVault: s.resources.clubVault - cost,
+            approval: clamp(s.resources.approval + Math.round(coach.quality / 2), 0, 100),
+          },
+          news: [makeNews(s, `${coach.name} é o novo técnico do ${s.profile?.clubName ?? 'clube'}.`, 'neutral'), ...s.news].slice(
+            0,
+            50,
+          ),
         })
         return { ok: true, message: `${coach.name} assumiu o comando.` }
       },
@@ -889,7 +1191,14 @@ export const usePresidentStore = create<PresidentState>()(
           gameOver,
           refereeRounds: s.refereeRounds + (scandal ? 0 : action.refereeRounds),
           politicsCooldowns: { ...s.politicsCooldowns, [actionId]: s.totalRounds + action.cooldownRounds },
-          news: [makeNews(s, scandal ? `ESCÂNDALO: ${action.scandalText}` : `Bastidores: ${action.name.toLowerCase()}.`, scandal ? 'scandal' : 'neutral'), ...s.news].slice(0, 50),
+          news: [
+            makeNews(
+              s,
+              scandal ? `ESCÂNDALO: ${action.scandalText}` : `Bastidores: ${action.name.toLowerCase()}.`,
+              scandal ? 'scandal' : 'neutral',
+            ),
+            ...s.news,
+          ].slice(0, 50),
         })
         return { ok: !scandal, message: text }
       },
@@ -928,8 +1237,15 @@ export const usePresidentStore = create<PresidentState>()(
         if (s.resources.clubVault < next.cost) return fail('Cofre insuficiente.')
         set({
           stadiumLevel: next.level,
-          resources: { ...s.resources, clubVault: s.resources.clubVault - next.cost, approval: clamp(s.resources.approval + 6, 0, 100) },
-          news: [makeNews(s, `Obra entregue: ${next.name} (${next.capacity.toLocaleString('pt-BR')} lugares).`, 'good'), ...s.news].slice(0, 50),
+          resources: {
+            ...s.resources,
+            clubVault: s.resources.clubVault - next.cost,
+            approval: clamp(s.resources.approval + 6, 0, 100),
+          },
+          news: [
+            makeNews(s, `Obra entregue: ${next.name} (${next.capacity.toLocaleString('pt-BR')} lugares).`, 'good'),
+            ...s.news,
+          ].slice(0, 50),
         })
         return { ok: true, message: `${next.name} inaugurado.` }
       },
@@ -941,7 +1257,11 @@ export const usePresidentStore = create<PresidentState>()(
         if (s.resources.clubVault < next.cost) return fail('Cofre insuficiente.')
         set({
           ctLevel: next.level,
-          resources: { ...s.resources, clubVault: s.resources.clubVault - next.cost, approval: clamp(s.resources.approval + 3, 0, 100) },
+          resources: {
+            ...s.resources,
+            clubVault: s.resources.clubVault - next.cost,
+            approval: clamp(s.resources.approval + 3, 0, 100),
+          },
           squad: s.squad.map((p) => ({ ...p, morale: clamp(p.morale + 5, 0, 100) })),
         })
         return { ok: true, message: `${next.name} pronto.` }
@@ -954,7 +1274,11 @@ export const usePresidentStore = create<PresidentState>()(
         if (s.resources.clubVault < next.cost) return fail('Cofre insuficiente.')
         set({
           membershipLevel: next.level,
-          resources: { ...s.resources, clubVault: s.resources.clubVault - next.cost, approval: clamp(s.resources.approval + 4, 0, 100) },
+          resources: {
+            ...s.resources,
+            clubVault: s.resources.clubVault - next.cost,
+            approval: clamp(s.resources.approval + 4, 0, 100),
+          },
         })
         return { ok: true, message: `${next.name} lançado.` }
       },
@@ -974,7 +1298,10 @@ export const usePresidentStore = create<PresidentState>()(
             clubVault: s.resources.clubVault + offer.signingBonus,
             mediaPressure: clamp(s.resources.mediaPressure + offer.pressure, 0, 100),
           },
-          news: [makeNews(s, `${offer.name} fecha patrocínio com o ${s.profile?.clubName ?? 'clube'}.`, 'good'), ...s.news].slice(0, 50),
+          news: [makeNews(s, `${offer.name} fecha patrocínio com o ${s.profile?.clubName ?? 'clube'}.`, 'good'), ...s.news].slice(
+            0,
+            50,
+          ),
         })
         return { ok: true, message: `Contrato assinado. Luvas de ${formatMoney(offer.signingBonus)}.` }
       },
@@ -991,9 +1318,16 @@ export const usePresidentStore = create<PresidentState>()(
         set({
           debt: totalDebt,
           debtInterest: interest,
-          resources: { ...s.resources, clubVault: s.resources.clubVault + amount, mediaPressure: clamp(s.resources.mediaPressure + 3, 0, 100) },
+          resources: {
+            ...s.resources,
+            clubVault: s.resources.clubVault + amount,
+            mediaPressure: clamp(s.resources.mediaPressure + 3, 0, 100),
+          },
         })
-        return { ok: true, message: `${formatMoney(amount)} no cofre. Juros médios de ${(interest * 100).toFixed(1)}% por rodada.` }
+        return {
+          ok: true,
+          message: `${formatMoney(amount)} no cofre. Juros médios de ${(interest * 100).toFixed(1)}% por rodada.`,
+        }
       },
 
       payDebt: () => {
@@ -1004,7 +1338,11 @@ export const usePresidentStore = create<PresidentState>()(
         set({
           debt: s.debt - amount,
           debtInterest: s.debt - amount <= 0 ? DEBT_INTEREST_PER_ROUND : s.debtInterest,
-          resources: { ...s.resources, clubVault: s.resources.clubVault - amount, approval: clamp(s.resources.approval + 3, 0, 100) },
+          resources: {
+            ...s.resources,
+            clubVault: s.resources.clubVault - amount,
+            approval: clamp(s.resources.approval + 3, 0, 100),
+          },
         })
         return { ok: true, message: `${formatMoney(amount)} de dívida quitados.` }
       },
@@ -1014,7 +1352,11 @@ export const usePresidentStore = create<PresidentState>()(
         if (s.resources.clubVault <= 0) return fail('Não há o que desviar de um cofre vazio.')
         const amount = Math.round(s.resources.clubVault * 0.1)
         const caught = chance(0.18 + s.resources.mediaPressure / 250)
-        const res = { ...s.resources, clubVault: s.resources.clubVault - amount, personalWealth: s.resources.personalWealth + amount }
+        const res = {
+          ...s.resources,
+          clubVault: s.resources.clubVault - amount,
+          personalWealth: s.resources.personalWealth + amount,
+        }
         if (caught) {
           res.approval = clamp(res.approval - 14, 0, 100)
           res.mediaPressure = clamp(res.mediaPressure + 22, 0, 100)
@@ -1026,7 +1368,10 @@ export const usePresidentStore = create<PresidentState>()(
           stats: { ...s.stats, diverted: s.stats.diverted + amount },
           gameOver: res.approval < IMPEACHMENT_THRESHOLD ? 'impeachment' : s.gameOver,
           news: caught
-            ? [makeNews(s, 'ESCÂNDALO: auditoria encontra "consultorias" pagas a empresa ligada ao presidente.', 'scandal'), ...s.news].slice(0, 50)
+            ? [
+                makeNews(s, 'ESCÂNDALO: auditoria encontra "consultorias" pagas a empresa ligada ao presidente.', 'scandal'),
+                ...s.news,
+              ].slice(0, 50)
             : s.news,
         })
         return caught
@@ -1041,7 +1386,11 @@ export const usePresidentStore = create<PresidentState>()(
         const amount = 15000 * scaleOf(s.division) + s.stats.titles * 20000
         set({
           bonusClaimedSeason: s.season,
-          resources: { ...s.resources, clubVault: s.resources.clubVault - amount, personalWealth: s.resources.personalWealth + amount },
+          resources: {
+            ...s.resources,
+            clubVault: s.resources.clubVault - amount,
+            personalWealth: s.resources.personalWealth + amount,
+          },
         })
         return { ok: true, message: `Bônus de gestão de ${formatMoney(amount)} aprovado pelo conselho.` }
       },
@@ -1073,7 +1422,8 @@ export const usePresidentStore = create<PresidentState>()(
         res.clubVault -= bonus
         res.personalWealth = res.personalWealth - underTable + kickback
         const crime = underTable + kickback
-        if (crime > 0) res.investigation = clamp(res.investigation + 6 + Math.min(14, (crime / Math.max(1, player.salary)) * 0.8), 0, 100)
+        if (crime > 0)
+          res.investigation = clamp(res.investigation + 6 + Math.min(14, (crime / Math.max(1, player.salary)) * 0.8), 0, 100)
         set({
           resources: res,
           squad: s.squad.map((p) =>
@@ -1096,7 +1446,11 @@ export const usePresidentStore = create<PresidentState>()(
               : p,
           ),
           news: [
-            makeNews(s, `${player.nickname} renova com o ${s.profile.clubName} por ${fieldValue(v, 'years')} temporada(s) e posta "aqui é minha casa".`, 'good'),
+            makeNews(
+              s,
+              `${player.nickname} renova com o ${s.profile.clubName} por ${fieldValue(v, 'years')} temporada(s) e posta "aqui é minha casa".`,
+              'good',
+            ),
             ...s.news,
           ].slice(0, 50),
         })
@@ -1111,13 +1465,20 @@ export const usePresidentStore = create<PresidentState>()(
           res.investigation = clamp(res.investigation + 18, 0, 100)
           res.mediaPressure = clamp(res.mediaPressure + 12, 0, 100)
           res.approval = clamp(res.approval - 5, 0, 100)
-          news.push(makeNews(s, 'DENÚNCIA: staff de atleta acusa a diretoria de oferecer dinheiro por fora. O Ministério Público pediu cópia.', 'scandal'))
+          news.push(
+            makeNews(
+              s,
+              'DENÚNCIA: staff de atleta acusa a diretoria de oferecer dinheiro por fora. O Ministério Público pediu cópia.',
+              'scandal',
+            ),
+          )
         } else if (status === 'walked' && illegal) {
           res.investigation = clamp(res.investigation + 4, 0, 100)
         }
         set({
           resources: res,
-          talksBlocked: status === 'walked' || status === 'reported' ? { ...s.talksBlocked, [playerId]: s.totalRounds + 3 } : s.talksBlocked,
+          talksBlocked:
+            status === 'walked' || status === 'reported' ? { ...s.talksBlocked, [playerId]: s.totalRounds + 3 } : s.talksBlocked,
           news: news.length ? [...news, ...s.news].slice(0, 50) : s.news,
         })
       },
@@ -1136,8 +1497,18 @@ export const usePresidentStore = create<PresidentState>()(
           { name: 'Clube Atlético Segunda Chance', short: 'SCH' },
         ])
         const stats = s.stats
-        get().startCareer({ presidentName: s.profile.presidentName, clubName: club.name, clubShort: club.short, colors: s.profile.colors }, keep)
-        set({ stats: { ...get().stats, impeachmentsSurvived: stats.impeachmentsSurvived, titles: stats.titles, libertadores: stats.libertadores } })
+        get().startCareer(
+          { presidentName: s.profile.presidentName, clubName: club.name, clubShort: club.short, colors: s.profile.colors },
+          keep,
+        )
+        set({
+          stats: {
+            ...get().stats,
+            impeachmentsSurvived: stats.impeachmentsSurvived,
+            titles: stats.titles,
+            libertadores: stats.libertadores,
+          },
+        })
       },
     }),
     {
@@ -1181,6 +1552,7 @@ export function selectPresidentPersisted(s: PresidentPersistedState): PresidentP
     safOfferedSeason: s.safOfferedSeason,
     bonusClaimedSeason: s.bonusClaimedSeason,
     talksBlocked: s.talksBlocked,
+    offers: s.offers,
     nearImpeachment: s.nearImpeachment,
     libertadores: s.libertadores,
     qualifiedLibertadores: s.qualifiedLibertadores,
