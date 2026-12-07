@@ -4,8 +4,8 @@ Arquivo de rastreio entre execuções. Leia antes de começar qualquer ciclo e a
 
 ## Estado atual
 
-- **Último ciclo concluído:** Ciclo 9 — UI do Modo Cartola (Política, Estádio & Finanças) (2026-12-07)
-- **Próximo ciclo:** **Ciclo 10 — Saves, Conquistas & Áudio**
+- **Último ciclo concluído:** Ciclo 10 — Saves, Conquistas & Áudio (2026-12-07)
+- **Próximo ciclo:** **Ciclo 11 — Polimento, Balanceamento & Responsividade**
 - **Build:** `npm run build` passando sem erros de TypeScript
 
 ## Roadmap
@@ -19,7 +19,7 @@ Arquivo de rastreio entre execuções. Leia antes de começar qualquer ciclo e a
 - [x] Ciclo 7 — Engine do Modo Cartola (`presidentStore.ts`)
 - [x] Ciclo 8 — UI Modo Cartola (Parte 1: Gabinete & Futebol)
 - [x] Ciclo 9 — UI Modo Cartola (Parte 2: Política, Estádio & Finanças)
-- [ ] Ciclo 10 — Saves globais, Conquistas & Áudio
+- [x] Ciclo 10 — Saves globais, Conquistas & Áudio
 - [ ] Ciclo 11 — Polimento, Balanceamento & Responsividade
 - [ ] Ciclos 12+ — Expansão (Modos 3 e 4)
 
@@ -146,3 +146,14 @@ Chaves de LocalStorage: `bastidores-fc:shared`, `bastidores-fc:agent`, `bastidor
 - `PresidentMode`: 5 abas (Gabinete com badge de crises, Futebol, Política, Estádio, Cofre).
 
 **Próximo passo exato (Ciclo 10):** saves com 3 slots no LocalStorage + exportar/importar JSON, conquistas cruzadas entre os modos com toast e Web Audio sintetizado (apito, moedas, flash, torcida, vaia) com volume.
+
+### Ciclo 10 — 2026-12-07
+**Construído:** saves globais, conquistas e áudio.
+- `src/lib/saveSystem.ts` (save v2): 3 slots no LocalStorage (`bastidores-fc:slot:N`) com resumo e data, salvar/carregar/limpar; exportar/importar JSON com validação; save inclui conquistas; saves v1 sem calendário reiniciam só a gestão do presidente.
+- `src/data/shared/achievements.ts`: 20 conquistas (9 Empresário, 8 Cartola, 3 cruzadas), entre elas Rei da Janela, Campeão da América, Sobreviveu ao Impeachment, Vendi o Clube, Dupla Jornada, Magnata da Bola e Dono do Jogo.
+- `src/lib/gameEvents.ts`: assina as stores, desbloqueia conquistas (toast dourado + fanfarra) e toca sons nos eventos (corre: moedas/vaia; venda: moedas; assinatura/suspensão/crise: flash; jogo: apito + torcida/vaia; título/acesso: fanfarra).
+- `src/lib/audio.ts`: efeitos sintetizados com Web Audio API (apito com trinado, moedas, flash de câmera, torcida, vaia, fanfarra, clique), respeitando som ligado/desligado e volume.
+- `sharedStore` v2: `achievements`, `unlockAchievement`, volume padrão 50%.
+- Hub: painel de conquistas por modo e `SaveControls` novo (slots, exportar, importar, apagar tudo, controle de volume).
+
+**Próximo passo exato (Ciclo 11):** polimento e balanceamento: revisar fórmulas dos dois modos, testar fluxo completo mobile e desktop, corrigir bugs de UI/estado e otimizar.

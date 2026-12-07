@@ -8,6 +8,7 @@ import { useSharedStore } from '../../stores/sharedStore'
 import type { GameModeId } from '../../types/game'
 import { LockedPreviewModal } from './LockedPreviewModal'
 import { ModeCard } from './ModeCard'
+import { Achievements } from './Achievements'
 import { SaveControls } from './SaveControls'
 
 export function Hub() {
@@ -64,7 +65,8 @@ export function Hub() {
         ))}
       </main>
 
-      <div className="mt-6">
+      <div className="mt-6 space-y-4">
+        <Achievements />
         <SaveControls />
       </div>
 
