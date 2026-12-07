@@ -4,8 +4,8 @@ Arquivo de rastreio entre execuções. Leia antes de começar qualquer ciclo e a
 
 ## Estado atual
 
-- **Último ciclo concluído:** Ciclo 10 — Saves, Conquistas & Áudio (2026-12-07)
-- **Próximo ciclo:** **Ciclo 11 — Polimento, Balanceamento & Responsividade**
+- **Último ciclo concluído:** Ciclo 11 — Polimento, Balanceamento & Responsividade (2026-12-07)
+- **Próximo ciclo:** **Ciclo 12 — Modo 3: Da Várzea ao Topo (arquitetura e dados)**
 - **Build:** `npm run build` passando sem erros de TypeScript
 
 ## Roadmap
@@ -20,7 +20,7 @@ Arquivo de rastreio entre execuções. Leia antes de começar qualquer ciclo e a
 - [x] Ciclo 8 — UI Modo Cartola (Parte 1: Gabinete & Futebol)
 - [x] Ciclo 9 — UI Modo Cartola (Parte 2: Política, Estádio & Finanças)
 - [x] Ciclo 10 — Saves globais, Conquistas & Áudio
-- [ ] Ciclo 11 — Polimento, Balanceamento & Responsividade
+- [x] Ciclo 11 — Polimento, Balanceamento & Responsividade
 - [ ] Ciclos 12+ — Expansão (Modos 3 e 4)
 
 ## Stack
@@ -39,10 +39,15 @@ src/
   data/shared/modes.ts        definição dos 4 modos (disponível/bloqueado, mecânicas de prévia)
   data/agent/ranks.ts         patentes, recursos e atributos iniciais do Empresário
   data/president/divisions.ts divisões, recursos iniciais, cores e clubes sugeridos
-  stores/sharedStore.ts       tela atual, prévia aberta, som/volume, último acesso por modo
+  stores/sharedStore.ts       tela atual, prévia aberta, som/volume, último acesso, conquistas
+  stores/toastStore.ts        avisos na tela (notify)
   stores/agentStore.ts        perfil, recursos e atributos do Empresário
   stores/presidentStore.ts    perfil do clube, recursos, divisão e temporada
-  lib/saveSystem.ts           exportar/importar save JSON, apagar tudo
+  lib/saveSystem.ts           slots, exportar/importar save JSON, apagar tudo
+  lib/agentEngine.ts          fórmulas do Empresário
+  lib/presidentEngine.ts      fórmulas e simulação do Cartola
+  lib/gameEvents.ts           conquistas + sons ligados às stores
+  lib/audio.ts                efeitos sintetizados (Web Audio)
   lib/format.ts               moeda BRL, porcentagem, clamp
   components/shared/          Modal, StatBar/StatTile, ModeTopBar, ModeIcon, accent.ts
   components/hub/             Hub, ModeCard, LockedPreviewModal, SaveControls
@@ -157,3 +162,13 @@ Chaves de LocalStorage: `bastidores-fc:shared`, `bastidores-fc:agent`, `bastidor
 - Hub: painel de conquistas por modo e `SaveControls` novo (slots, exportar, importar, apagar tudo, controle de volume).
 
 **Próximo passo exato (Ciclo 11):** polimento e balanceamento: revisar fórmulas dos dois modos, testar fluxo completo mobile e desktop, corrigir bugs de UI/estado e otimizar.
+
+### Ciclo 11 — 2026-12-07
+**Construído:** polimento, balanceamento e responsividade.
+- **Balanceamento do Empresário** (simulação automática de 2 h de jogo ativo): evolução passiva dos jovens ×2,4; temporada de mercado agora vale 1/4 de ano (contratos e idade −/+0,25 por ciclo de 6 min, então um contrato de 3 anos dura ~72 min); overall mínimo para Estadual 52 e Série B 60; declínio após 31 anos menos agressivo; aviso de último ano de contrato no feed. Ritmo medido: Agente Local ~10 min, Série B ~40 min, Tubarão ~1h55, com vendas de até R$ 480 mil.
+- **Balanceamento do Cartola** (ciclo 7): validado de novo pela UI numa temporada completa com crises reais.
+- **UX**: aviso de progresso offline ao voltar ao Empresário; card do Hub mostra "gestão encerrada"; resumo de temporada mostra o último jogo; header do presidente em 2 linhas no mobile; tabela com colunas espaçadas; titulares lesionados substituídos automaticamente; gols ordenados por minuto.
+- **Limpeza**: removidos `StatBar.tsx`, helpers de formatação sem uso, `REGION_ORDER` e o estado `lastResolution` não utilizado.
+- **Testes**: regressão via Playwright em 390 px, 768 px e 1280 px (Hub, 5 abas do Empresário, 5 abas do Cartola, slots de save, conquistas, temporada completa) sem erros de console.
+
+**Próximo passo exato (Ciclo 12):** iniciar o Modo 3 (Da Várzea ao Topo): tipos em `src/types/player.ts`, dados em `src/data/player/` (treinos, baladas, contratos, marketing), `src/stores/playerStore.ts`, mudar o modo para `available` em `GAME_MODES`, adicionar `case` no `App.tsx` e campo `player` no `SaveFile`/`saveSystem`.

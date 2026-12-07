@@ -280,7 +280,7 @@ export const useAgentStore = create<AgentState>()(
             morale: clamp(p.morale + (70 - p.morale) * Math.min(1, 0.02 * minutes) + biz.morale * minutes, 0, 100),
           }
           if (player.age < 24) {
-            const result = applyXp(player, (0.6 + player.morale / 200) * minutes * (24 - player.age) * 0.25)
+            const result = applyXp(player, (0.6 + player.morale / 200) * minutes * (24 - player.age) * 0.6)
             if (result.levels > 0 && chance(0.5)) {
               news.push(makeNews(fillTemplate(pick(PROMOTION_HEADLINES), { player: player.nickname }), 'good', now))
             }
@@ -296,8 +296,11 @@ export const useAgentStore = create<AgentState>()(
           seasonIndex += 1
           const kept: AgentPlayer[] = []
           for (const p of roster) {
-            const aged: AgentPlayer = { ...p, age: p.age + 0.5, contractYears: p.contractYears - 0.5 }
-            if (aged.age >= 31 && chance(0.6)) aged.overall = Math.max(35, aged.overall - randInt(1, 2))
+            const aged: AgentPlayer = { ...p, age: p.age + 0.25, contractYears: p.contractYears - 0.25 }
+            if (aged.age >= 31 && chance(0.3)) aged.overall = Math.max(35, aged.overall - randInt(1, 2))
+            if (aged.contractYears === 1) {
+              news.push(makeNews(`Contrato de ${p.nickname} entra no último ano. Renove antes que outra agência leve.`, 'bad', now))
+            }
             if (aged.contractYears <= 0) {
               news.push(makeNews(`${p.nickname} ficou sem contrato e assinou com outra agência.`, 'bad', now))
               continue

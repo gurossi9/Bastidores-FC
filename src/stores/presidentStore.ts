@@ -80,12 +80,6 @@ export interface SeasonSummary {
   libertadoresQualified: boolean
 }
 
-export interface CrisisResolution {
-  title: string
-  text: string
-  success: boolean
-}
-
 export interface PresidentPersistedState {
   profile: PresidentProfile | null
   resources: PresidentResources
@@ -126,7 +120,6 @@ export interface PresidentPersistedState {
 }
 
 interface PresidentState extends PresidentPersistedState {
-  lastResolution: CrisisResolution | null
   startCareer: (input: { presidentName: string; clubName: string; clubShort: string; colors: ClubColors }, keepWealth?: number) => void
   resetCareer: () => void
   hydratePresident: (data: PresidentPersistedState) => void
@@ -139,7 +132,6 @@ interface PresidentState extends PresidentPersistedState {
   setBonusLevel: (level: BonusLevel) => void
   doPolitics: (actionId: string) => OpResult
   resolveCrisis: (crisisUid: string, optionIndex: number) => OpResult
-  clearResolution: () => void
   upgradeStadium: () => OpResult
   upgradeCT: () => OpResult
   upgradeMembership: () => OpResult
@@ -272,7 +264,6 @@ export const usePresidentStore = create<PresidentState>()(
   persist(
     (set, get) => ({
       ...blankState(),
-      lastResolution: null,
 
       startCareer: ({ presidentName, clubName: name, clubShort, colors }, keepWealth) => {
         const season = buildSeason('serie-d', 1)
@@ -303,11 +294,10 @@ export const usePresidentStore = create<PresidentState>()(
               'neutral',
             ),
           ],
-          lastResolution: null,
         })
       },
 
-      resetCareer: () => set({ ...blankState(), lastResolution: null }),
+      resetCareer: () => set({ ...blankState() }),
 
       hydratePresident: (data) => {
         const base = blankState()
@@ -316,7 +306,6 @@ export const usePresidentStore = create<PresidentState>()(
           ...data,
           resources: { ...base.resources, ...data.resources },
           stats: { ...base.stats, ...data.stats },
-          lastResolution: null,
         })
       },
 
@@ -795,13 +784,10 @@ export const usePresidentStore = create<PresidentState>()(
           crises: s.crises.filter((c) => c.uid !== crisisUid),
           stats: { ...s.stats, crisesSolved: s.stats.crisesSolved + 1 },
           gameOver,
-          lastResolution: { title: def.title, text, success },
           news: [makeNews(s, `${def.title}: ${text}`, success ? 'neutral' : 'bad'), ...s.news].slice(0, 50),
         })
         return { ok: success, message: text }
       },
-
-      clearResolution: () => set({ lastResolution: null }),
 
       upgradeStadium: () => {
         const s = get()

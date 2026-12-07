@@ -6,10 +6,6 @@ export const formatMoney = (value: number): string => brl.format(Math.round(valu
 export const formatCompactMoney = (value: number): string =>
   Math.abs(value) >= 100000 ? `R$ ${compact.format(value)}` : formatMoney(value)
 
-export const formatPercent = (value: number): string => `${Math.round(value)}%`
-
-export const formatNumber = (value: number): string => compact.format(value)
-
 export const clamp = (value: number, min: number, max: number): number => Math.min(max, Math.max(min, value))
 
 export const formatDuration = (totalSeconds: number): string => {
@@ -18,9 +14,6 @@ export const formatDuration = (totalSeconds: number): string => {
   const rest = s % 60
   return m > 0 ? `${m}:${rest.toString().padStart(2, '0')}` : `${rest}s`
 }
-
-export const formatSigned = (value: number, formatter: (v: number) => string = (v) => `${Math.round(v)}`): string =>
-  `${value >= 0 ? '+' : '−'}${formatter(Math.abs(value))}`
 
 export const timeAgo = (at: number, now: number): string => {
   const s = Math.max(0, Math.round((now - at) / 1000))

@@ -21,7 +21,7 @@ export const REGIONS: Region[] = [
     description: 'Clubes do interior, cartolas de bigode e gramados irregulares.',
     minRank: 1,
     valueMultiplier: 1.6,
-    minOverall: 54,
+    minOverall: 52,
     overallRange: [48, 58],
     ageRange: [17, 22],
     salaryBase: 6000,
@@ -34,7 +34,7 @@ export const REGIONS: Region[] = [
     description: 'Vitrine para o mercado nacional, viagens longas e salários atrasados.',
     minRank: 2,
     valueMultiplier: 2.8,
-    minOverall: 61,
+    minOverall: 60,
     overallRange: [55, 64],
     ageRange: [18, 24],
     salaryBase: 30000,
@@ -80,8 +80,6 @@ export const REGIONS: Region[] = [
     trainingCost: 150000,
   },
 ]
-
-export const REGION_ORDER: RegionId[] = REGIONS.map((r) => r.id)
 
 export const getRegion = (id: RegionId): Region => {
   const region = REGIONS.find((r) => r.id === id)

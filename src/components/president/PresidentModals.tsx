@@ -62,6 +62,7 @@ const OUTCOME_TEXT = {
 
 export function SeasonSummaryModal() {
   const summary = usePresidentStore((s) => s.seasonSummary)
+  const report = usePresidentStore((s) => s.lastReport)
   const dismiss = usePresidentStore((s) => s.dismissSeasonSummary)
   if (!summary) return null
   const o = OUTCOME_TEXT[summary.outcome]
@@ -80,7 +81,12 @@ export function SeasonSummaryModal() {
           {summary.prize > 0 ? <Pill accent="money">Prêmio {formatMoney(summary.prize)}</Pill> : null}
           {summary.libertadoresQualified ? <Pill accent="gold">Vaga na Libertadores</Pill> : null}
         </div>
-        <p className="mt-3 text-xs text-muted">Os atletas envelheceram um ano e o mercado foi renovado.</p>
+        {report ? (
+          <p className="mt-3 text-xs text-zinc-300">
+            Último jogo: {report.goalsFor} × {report.goalsAgainst} contra o {report.opponent}.
+          </p>
+        ) : null}
+        <p className="mt-2 text-xs text-muted">Os atletas envelheceram um ano e o mercado foi renovado.</p>
         <ActionButton accent="gold" className="mt-5 w-full" onClick={dismiss}>
           Começar a nova temporada
         </ActionButton>

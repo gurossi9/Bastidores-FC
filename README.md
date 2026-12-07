@@ -1,13 +1,38 @@
 # Bastidores FC
 
-Jogo web de estratégia sobre o poder e o submundo do futebol brasileiro, inspirado em Rei do Submundo, The Crims e Football Manager.
+Jogo web de estratégia sobre o poder e o submundo do futebol brasileiro, inspirado em Rei do Submundo, The Crims e Football Manager. Dark mode, mobile-first, salvo no navegador.
 
 ## Modos
 
-1. **Empresário da Bola** (disponível)
-2. **Cartola / Presidente** (disponível)
-3. **Da Várzea ao Topo** (em breve)
-4. **Rei da Arquibancada** (em breve)
+### 1. Empresário da Bola (disponível)
+Tempo real (tick de 1 s, progresso offline de até 2 h).
+- **Corres de bastidores**: 22 ações em 6 regiões (Várzea → Europa) e 5 categorias, com chance calculada por atributos, patente, equipe e risco.
+- **Carteira de atletas**: observe garotos, compre 20/50/80% do passe, treine, renove, venda na janela (limpo ou com parte por fora) ou leve para uma região maior recebendo comissão.
+- **Caixa 2 e lavagem**: 5 empresas de fachada esquentam o dinheiro sujo por minuto; o doleiro faz na hora, mais caro.
+- **Risco FIFA**: em 100%, suspensão com cronômetro e confisco; advogados derrubam a punição.
+- **Mercado VIP**: relógios, carros, imóveis e aviação com bônus de atributos; equipe com perks.
+- 5 patentes: Olheiro de Várzea → Superagente FIFA.
+
+### 2. Cartola / Presidente (disponível)
+Por rodadas (18 por temporada, 10 clubes).
+- Clube falido na Série D com dívida. Suba até a Série A e dispute a Libertadores.
+- **Futebol**: elenco com escalação 4-3-3, medalhões, mercado, técnicos, bicho por vitória, tabela ao vivo e simulação por Poisson.
+- **Gabinete**: finanças por rodada e 11 tipos de crise com escolhas (greve, balada, STJD, CPI, SAF…).
+- **Política**: 14 articulações com conselho, torcida, federação, imprensa e oposição, com risco de escândalo.
+- **Estádio & CT**: obras, CT, sócio-torcedor e patrocínio master.
+- **Cofre**: empréstimos, amortização, bônus legal, aporte pessoal e desvio de verba.
+- Impeachment abaixo de 15% de aprovação; a SAF pode encerrar a gestão com você milionário.
+
+### 3. Da Várzea ao Topo e 4. Rei da Arquibancada (em breve)
+Visíveis no Hub com prévia das mecânicas.
+
+### Sistemas globais
+- 3 slots de save + exportar/importar JSON.
+- 20 conquistas (inclusive cruzadas entre os modos).
+- Efeitos sonoros sintetizados (Web Audio) com volume.
+
+## Stack
+Vite + React + TypeScript + Tailwind CSS 4 + Lucide-React + Zustand (persistência em LocalStorage).
 
 ## Rodando
 

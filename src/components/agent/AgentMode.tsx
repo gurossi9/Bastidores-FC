@@ -1,8 +1,9 @@
 import { Briefcase, Building2, Crosshair, Gem, Home, RotateCcw, Users } from 'lucide-react'
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { useInterval, useNow } from '../../hooks/useGameClock'
 import { windowStatus } from '../../lib/agentEngine'
-import { formatMoney } from '../../lib/format'
+import { formatDuration, formatMoney } from '../../lib/format'
+import { useToastStore } from '../../stores/toastStore'
 import { useAgentStore } from '../../stores/agentStore'
 import { useSharedStore } from '../../stores/sharedStore'
 import { ConfirmModal } from '../shared/ConfirmModal'
@@ -131,6 +132,22 @@ export function AgentMode() {
   const goTo = useSharedStore((s) => s.goTo)
   const profile = useAgentStore((s) => s.profile)
   const tick = useAgentStore((s) => s.tick)
+
+  // Avisa quanto tempo de progresso offline foi processado ao voltar ao modo.
+  useEffect(() => {
+    const { profile: p, lastTick, resources } = useAgentStore.getState()
+    const away = (Date.now() - lastTick) / 1000
+    if (!p || away < 60) return
+    const before = resources.cleanCash
+    tick(Date.now())
+    const gained = useAgentStore.getState().resources.cleanCash - before
+    useToastStore.getState().push({
+      kind: 'info',
+      title: `Você ficou fora ${formatDuration(Math.min(away, 7200))}`,
+      message: `A agência seguiu rodando: ${gained >= 0 ? '+' : '−'}${formatMoney(Math.abs(gained))} no caixa limpo.`,
+    })
+  }, [tick])
+
   useInterval(tick, 1000, profile !== null)
 
   if (profile) return <AgentGame />

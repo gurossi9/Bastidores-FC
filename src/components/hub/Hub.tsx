@@ -21,6 +21,7 @@ export function Hub() {
   const presidentProfile = usePresidentStore((s) => s.profile)
   const division = usePresidentStore((s) => s.division)
   const season = usePresidentStore((s) => s.season)
+  const presidentOver = usePresidentStore((s) => s.gameOver)
 
   const statusFor = (id: GameModeId): string | null => {
     if (id === 'agent' && agentProfile) {
@@ -28,6 +29,7 @@ export function Hub() {
     }
     if (id === 'president' && presidentProfile) {
       const div = DIVISIONS.find((d) => d.id === division)
+      if (presidentOver) return `${presidentProfile.clubName} · gestão encerrada`
       return `${presidentProfile.clubName} · ${div?.short ?? ''} · Temporada ${season}`
     }
     return null
