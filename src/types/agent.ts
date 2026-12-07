@@ -1,3 +1,5 @@
+import type { FootballTraits } from './football'
+
 export type AgentRankId =
   | 'olheiro-varzea'
   | 'agente-local'
@@ -81,7 +83,7 @@ export interface AgentAction {
 
 export type Position = 'GOL' | 'ZAG' | 'LAT' | 'VOL' | 'MEI' | 'PNT' | 'ATA'
 
-export interface AgentPlayer {
+export interface AgentPlayer extends FootballTraits {
   id: string
   name: string
   nickname: string

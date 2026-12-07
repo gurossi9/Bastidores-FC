@@ -1,3 +1,4 @@
+import { normalizeTraits, updateForm } from '../lib/football'
 import { arrayOr, at, finiteOr, intInRange, mergeNumbers, recordOr } from '../lib/safe'
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
@@ -173,8 +174,10 @@ export const sanitizeAgent = (raw: unknown): AgentPersistedState => {
     resources,
     attributes,
     businesses,
-    roster: arrayOr(data.roster),
-    scouted: Array.isArray(data.scouted) ? data.scouted : createStartingScouted(now),
+    roster: arrayOr<AgentPlayer>(data.roster).map((pl) => normalizeTraits(pl, playerMarketValue(pl))),
+    scouted: Array.isArray(data.scouted)
+      ? arrayOr<ScoutedPlayer>(data.scouted).map((sp) => ({ ...sp, player: normalizeTraits(sp.player, playerMarketValue(sp.player)) }))
+      : createStartingScouted(now),
     items: arrayOr<string>(data.items).filter((id) => getItem(id) !== undefined),
     staff: arrayOr<string>(data.staff).filter((id) => getStaff(id) !== undefined),
     cooldowns: recordOr(data.cooldowns),
@@ -304,10 +307,12 @@ export const useAgentStore = create<AgentState>()(
 
         // Atletas: hype, moral e evolução natural dos jovens
         let roster = s.roster.map((p) => {
+          const hypeDecay = p.personality === 'vaidoso' ? 0.5 : 1
+          const swing = p.personality === 'baladeiro' ? (Math.random() - 0.5) * 3 * Math.min(1, minutes) : 0
           let player: AgentPlayer = {
             ...p,
-            hype: Math.max(0, p.hype - minutes),
-            morale: clamp(p.morale + (70 - p.morale) * Math.min(1, 0.02 * minutes) + biz.morale * minutes, 0, 100),
+            hype: Math.max(0, p.hype - minutes * hypeDecay),
+            morale: clamp(p.morale + (70 - p.morale) * Math.min(1, 0.02 * minutes) + biz.morale * minutes + swing, 0, 100),
           }
           if (player.age < 24) {
             const result = applyXp(player, (0.6 + player.morale / 200) * minutes * (24 - player.age) * 0.6)
@@ -326,7 +331,16 @@ export const useAgentStore = create<AgentState>()(
           seasonIndex += 1
           const kept: AgentPlayer[] = []
           for (const p of roster) {
-            const aged: AgentPlayer = { ...p, age: p.age + 0.25, contractYears: p.contractYears - 0.25 }
+            // Forma do trimestre: moral, personalidade e sorte nas rodadas que ele jogou
+            const quarterRating = 4.5 + p.morale / 40 + (Math.random() - 0.5) * 3 + (p.personality === 'profissional' ? 0.4 : 0)
+            const aged: AgentPlayer = {
+              ...p,
+              age: p.age + 0.25,
+              contractYears: p.contractYears - 0.25,
+              form: updateForm(p.form, quarterRating),
+            }
+            if (aged.form >= 8 && p.form < 8) news.push(makeNews(`${p.nickname} vive fase artilheira no ${p.club}. O telefone da agência não para.`, 'good', now))
+            if (aged.form < 4.5 && p.form >= 4.5) news.push(makeNews(`${p.nickname} vira alvo de vaia no ${p.club}. "Fase", diz a assessoria.`, 'bad', now))
             if (aged.age >= 31 && chance(0.3)) aged.overall = Math.max(35, aged.overall - randInt(1, 2))
             if (aged.contractYears === 1) {
               news.push(makeNews(`Contrato de ${p.nickname} entra no último ano. Renove antes que outra agência leve.`, 'bad', now))
@@ -446,7 +460,7 @@ export const useAgentStore = create<AgentState>()(
           }
           if (action.effect === 'hype-player') {
             const target = pick(s.roster)
-            roster = s.roster.map((p) => (p.id === target.id ? { ...p, hype: Math.min(100, p.hype + 30) } : p))
+            roster = s.roster.map((p) => (p.id === target.id ? { ...p, hype: Math.min(100, p.hype + (p.personality === 'vaidoso' ? 45 : 30)) } : p))
             text = `${action.successText} (${target.nickname} ganhou hype.)`
           }
           if (action.effect === 'morale-player') {

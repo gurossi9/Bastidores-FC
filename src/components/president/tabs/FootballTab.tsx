@@ -1,13 +1,15 @@
+import { useState } from 'react'
 import { Activity, ArrowDownUp, Crown, ShoppingCart, Star, Trophy, UserCog, Wand2 } from 'lucide-react'
 import { POSITION_LABELS } from '../../../data/agent/players'
 import { getDivision, LEAGUE_RULES } from '../../../data/president/divisions'
 import { COACHES, getCoach, transferValue } from '../../../data/president/squadPool'
 import { formatCompactMoney } from '../../../lib/format'
-import { BONUS_BASE, BONUS_LABELS, LIBERTADORES_STAGES, sortTable, teamStrength, USER_CLUB_ID } from '../../../lib/presidentEngine'
+import { BONUS_BASE, BONUS_LABELS, isAvailable, LIBERTADORES_STAGES, sortTable, teamStrength, USER_CLUB_ID } from '../../../lib/presidentEngine'
 import { usePresidentStore } from '../../../stores/presidentStore'
 import { notify } from '../../../stores/toastStore'
 import type { Position } from '../../../types/agent'
 import type { BonusLevel, SquadPlayer } from '../../../types/president'
+import { PlayerSheet } from '../../shared/PlayerSheet'
 import { ActionButton, MiniBar, Pill, Section } from '../../shared/ui'
 import { PlayRoundButton } from '../PlayRoundButton'
 import { ClubCrest, RivalBadge } from '../ClubCrest'
@@ -21,12 +23,12 @@ const STAGE_LABEL: Record<(typeof LIBERTADORES_STAGES)[number], string> = {
   final: 'Final',
 }
 
-function PlayerRow({ p, onToggle, onSell }: { p: SquadPlayer; onToggle: () => void; onSell: () => void }) {
+function PlayerRow({ p, onToggle, onSell, onOpen }: { p: SquadPlayer; onToggle: () => void; onSell: () => void; onOpen: () => void }) {
   return (
     <li
       className={`flex items-center gap-2 rounded-xl border px-2.5 py-2 ${
         p.starter ? 'border-money/40 bg-money/5' : 'border-line bg-bg/40'
-      } ${p.injuredRounds > 0 ? 'opacity-60' : ''}`}
+      } ${!isAvailable(p) ? 'opacity-60' : ''}`}
     >
       <button
         type="button"
@@ -42,15 +44,19 @@ function PlayerRow({ p, onToggle, onSell }: { p: SquadPlayer; onToggle: () => vo
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1 truncate text-sm font-semibold">
           {p.isStar ? <Star size={12} className="shrink-0 text-gold" aria-label="Medalhão" /> : null}
-          {p.nickname}
+          <button type="button" onClick={onOpen} className="truncate underline decoration-line underline-offset-4 hover:decoration-gold">
+            {p.nickname}
+          </button>
           {p.injuredRounds > 0 ? <span className="text-[10px] font-normal text-crisis">🚑 {p.injuredRounds}r</span> : null}
+          {p.suspendedRounds > 0 ? <span className="text-[10px] font-normal text-crisis">🟥 suspenso</span> : null}
         </div>
         <div className="flex items-center gap-2 text-[10px] text-muted">
           <span>{p.age} anos</span>
           <span className="w-14">
             <MiniBar value={p.morale} accent={p.morale < 40 ? 'crisis' : 'money'} />
           </span>
-          <span>Entrega {Math.round(p.workRate * 100)}%</span>
+          <span>Forma {p.form.toFixed(1)}</span>
+          <span className={p.contractYears <= 1 ? 'text-crisis' : ''}>Contrato {p.contractYears}a</span>
         </div>
       </div>
       <span className="font-display text-2xl text-white tabular-nums">{p.overall}</span>
@@ -78,6 +84,7 @@ export function FootballTab() {
   const vault = usePresidentStore((s) => s.resources.clubVault)
   const libertadores = usePresidentStore((s) => s.libertadores)
   const st = usePresidentStore.getState
+  const [sheet, setSheet] = useState<SquadPlayer | null>(null)
 
   if (!profile) return null
   const strength = teamStrength(squad, coachId, bonusLevel)
@@ -118,9 +125,9 @@ export function FootballTab() {
                 <div className="font-semibold">+{strength.coach}</div>
               </div>
               <div className="rounded-xl border border-line p-1.5">
-                <div className="text-muted">Moral/entrega</div>
-                <div className={`font-semibold ${strength.morale + strength.effort < 0 ? 'text-crisis' : 'text-money'}`}>
-                  {(strength.morale + strength.effort).toFixed(1)}
+                <div className="text-muted">Moral/forma</div>
+                <div className={`font-semibold ${strength.morale + strength.effort + strength.form < 0 ? 'text-crisis' : 'text-money'}`}>
+                  {(strength.morale + strength.effort + strength.form).toFixed(1)}
                 </div>
               </div>
             </div>
@@ -135,6 +142,7 @@ export function FootballTab() {
                     if (!r.ok) notify(r)
                   }}
                   onSell={() => notify(st().sellPlayer(p.id))}
+                  onOpen={() => setSheet(p)}
                 />
               ))}
             </ul>
@@ -149,10 +157,10 @@ export function FootballTab() {
                     <div className="flex items-start gap-2">
                       <span className="font-display text-3xl leading-none tabular-nums">{p.overall}</span>
                       <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1 truncate font-semibold">
+                        <button type="button" onClick={() => setSheet(p)} className="flex max-w-full items-center gap-1 truncate text-left font-semibold underline decoration-line underline-offset-4 hover:decoration-gold">
                           {p.isStar ? <Crown size={12} className="text-gold" aria-label="Medalhão" /> : null}
                           {p.nickname}
-                        </div>
+                        </button>
                         <div className="text-[11px] text-muted">
                           {POSITION_LABELS[p.position]} · {p.age} anos · entrega {Math.round(p.workRate * 100)}%
                         </div>
@@ -316,6 +324,12 @@ export function FootballTab() {
           </Section>
         </div>
       </div>
+      <PlayerSheet
+        player={sheet}
+        salaryUnit="/rod."
+        value={sheet ? transferValue(sheet) : undefined}
+        onClose={() => setSheet(null)}
+      />
     </div>
   )
 }

@@ -4,8 +4,8 @@ Arquivo de rastreio entre execuções. Leia antes de começar qualquer ciclo e a
 
 ## Estado atual
 
-- **Último ciclo concluído:** Ciclo 11 — Polimento, Balanceamento & Responsividade (2026-12-07)
-- **Próximo ciclo:** **Ciclo 12 — Modo 3: Da Várzea ao Topo (arquitetura e dados)**
+- **Último ciclo concluído:** Ciclo 12 — Atletas detalhados (2026-12-07)
+- **Próximo ciclo:** **Ciclo 13 — Mesa de negociação estilo Football Manager**
 - **Build:** `npm run build` passando sem erros de TypeScript
 
 ## Roadmap
@@ -21,7 +21,13 @@ Arquivo de rastreio entre execuções. Leia antes de começar qualquer ciclo e a
 - [x] Ciclo 9 — UI Modo Cartola (Parte 2: Política, Estádio & Finanças)
 - [x] Ciclo 10 — Saves globais, Conquistas & Áudio
 - [x] Ciclo 11 — Polimento, Balanceamento & Responsividade
-- [ ] Ciclos 12+ — Expansão (Modos 3 e 4)
+- [x] Ciclo 12 — Atletas detalhados (atributos, personalidade, forma, contrato)
+- [ ] Ciclo 13 — Mesa de negociação estilo Football Manager
+- [ ] Ciclo 14 — Mercado real e modos conectados
+- [ ] Ciclo 15 — Partida ao vivo
+- [ ] Ciclo 16 — Copas (Estadual, Copa do Brasil, Libertadores)
+- [ ] Ciclo 17 — Crime fora de campo e consequências
+- [ ] Ciclos 18+ — Expansão (Modos 3 e 4)
 
 ## Stack
 
@@ -221,3 +227,18 @@ Chaves de LocalStorage: `bastidores-fc:shared`, `bastidores-fc:agent`, `bastidor
 - Para novos deploys: `npx -y @netlify/mcp@latest --site-id 6248cc6c-5dab-4cf3-b56c-f5bfb833009b --proxy-path <url do proxy gerado pela ferramenta de deploy>` na raiz do repositório.
 - Senha de visitante pela Netlify recusada (erro 422, recurso de plano pago). Alternativa: `src/components/shared/AccessGate.tsx`, tela de senha no próprio jogo (SHA-256 da senha em `ACCESS_HASH`, acesso lembrado no LocalStorage). Segura visitantes casuais; não é proteção forte.
 - O login de equipe da Netlify continua ligado até o dono do projeto desligar em Visitor access.
+
+### Novo roadmap (pedido em 2026-12-07)
+O usuário pediu "mais futebol" com crime: negociação de contratos no estilo Football Manager nos dois modos e com o mercado conectado, partida mais viva, atletas mais detalhados, mercado e janela de verdade, Estadual e Copa do Brasil, e crime dentro do contrato, fora de campo e com consequência. Os ciclos 12–17 acima substituem o antigo "Ciclos 12+"; os Modos 3 e 4 passaram para 18+.
+
+### Ciclo 12 — 2026-12-07
+**Construído:** atletas detalhados nos dois modos.
+- `src/types/football.ts`: personalidade (profissional, baladeiro, mercenário, líder, pipoqueiro, raçudo, vaidoso), 8 atributos e cláusulas de contrato (luvas, multa rescisória, bônus por gol, direitos de imagem, % de revenda, pagamento por fora, retorno/gaveta).
+- `src/lib/football.ts`: atributos por posição derivados de forma estável do overall + id (acompanham a evolução, sem migração), personalidades com pesos de negociação, gosto por dinheiro por fora, chance de denúncia e paciência; forma (1–10) com rótulos; cláusulas padrão; `normalizeTraits` para saves antigos; `updateForm`.
+- `AgentPlayer` e `SquadPlayer` agora estendem `FootballTraits`; `SquadPlayer` ganhou `contractYears` e `suspendedRounds`. Geradores dos dois modos criam personalidade, forma e cláusulas; sanitizers completam saves antigos.
+- Cartola: força do time considera forma, líderes em campo e pipoqueiros em clássico; cada titular recebe nota por jogo (melhor em campo no relatório), forma atualizada; baladeiros oscilam a moral; atletas suspensos ficam fora (`isAvailable`).
+- Empresário: forma muda a cada trimestre e entra no valor de mercado; vaidoso ganha mais hype e perde mais devagar; baladeiro oscila a moral; notícias de fase artilheira e de vaia.
+- `PlayerSheet` (compartilhado): ficha com atributos (destaque da posição, cores relativas ao overall), personalidade, forma, moral, entrega e contrato completo, inclusive contrato de gaveta. Abre ao tocar no nome do atleta na carteira, nos observados, no elenco e no mercado.
+- `App.tsx`: os dois modos viraram pacotes carregados sob demanda (`React.lazy`), eliminando o aviso de pacote acima de 500 KB.
+
+**Próximo passo exato (Ciclo 13):** `src/lib/negotiation.ts` (sessão com campos, demandas ideais por personalidade, avaliação, contraproposta, paciência, campos ilegais e denúncia) + `negotiationStore` + `NegotiationModal` estilo formulário do FM.

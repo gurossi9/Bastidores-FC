@@ -87,7 +87,7 @@ export const applyResult = (rows: TableRow[], home: string, away: string, hg: nu
 
 /** Escalação automática no 4-3-3: melhores disponíveis por posição, completando com os melhores restantes. */
 export const autoLineup = (squad: SquadPlayer[]): SquadPlayer[] => {
-  const available = squad.filter((p) => p.injuredRounds === 0).sort((a, b) => b.overall * b.workRate - a.overall * a.workRate)
+  const available = squad.filter(isAvailable).sort((a, b) => b.overall * b.workRate - a.overall * a.workRate)
   const chosen = new Set<string>()
   for (const pos of Object.keys(FORMATION) as Position[]) {
     available
@@ -104,20 +104,23 @@ export const autoLineup = (squad: SquadPlayer[]): SquadPlayer[] => {
 
 /** Tira lesionados do time titular e completa com o melhor reserva apto, de preferência da mesma posição. */
 export const repairLineup = (squad: SquadPlayer[]): SquadPlayer[] => {
-  const result = squad.map((p) => (p.starter && p.injuredRounds > 0 ? { ...p, starter: false } : p))
-  const removed = squad.filter((p) => p.starter && p.injuredRounds > 0)
+  const result = squad.map((p) => (p.starter && !isAvailable(p) ? { ...p, starter: false } : p))
+  const removed = squad.filter((p) => p.starter && !isAvailable(p))
   for (const out of removed) {
     const bench = result
-      .filter((p) => !p.starter && p.injuredRounds === 0)
+      .filter((p) => !p.starter && isAvailable(p))
       .sort((a, b) => Number(b.position === out.position) - Number(a.position === out.position) || b.overall - a.overall)[0]
     if (bench) bench.starter = true
   }
   return result
 }
 
+/** Apto para jogar: sem lesão e sem suspensão. */
+export const isAvailable = (p: SquadPlayer): boolean => p.injuredRounds === 0 && (p.suspendedRounds ?? 0) === 0
+
 /** Titulares efetivos: os marcados e aptos; completa com os melhores aptos se faltar gente. */
 export const effectiveStarters = (squad: SquadPlayer[]): SquadPlayer[] => {
-  const fit = squad.filter((p) => p.injuredRounds === 0)
+  const fit = squad.filter(isAvailable)
   const marked = fit.filter((p) => p.starter).slice(0, 11)
   if (marked.length >= 11) return marked
   const rest = fit.filter((p) => !p.starter).sort((a, b) => b.overall - a.overall)
@@ -130,18 +133,28 @@ export interface StrengthBreakdown {
   coach: number
   morale: number
   effort: number
+  /** Forma recente, líderes em campo e pipoqueiros em jogo grande. */
+  form: number
 }
 
-export const teamStrength = (squad: SquadPlayer[], coachId: string, bonusLevel: BonusLevel): StrengthBreakdown => {
+export const teamStrength = (
+  squad: SquadPlayer[],
+  coachId: string,
+  bonusLevel: BonusLevel,
+  bigGame = false,
+): StrengthBreakdown => {
   const starters = effectiveStarters(squad)
-  if (starters.length === 0) return { total: 30, base: 30, coach: 0, morale: 0, effort: 0 }
+  if (starters.length === 0) return { total: 30, base: 30, coach: 0, morale: 0, effort: 0, form: 0 }
   const avg = (fn: (p: SquadPlayer) => number) => starters.reduce((s, p) => s + fn(p), 0) / starters.length
   const missing = Math.max(0, 11 - starters.length) * 3
   const base = avg((p) => p.overall) - missing
   const coach = getCoach(coachId).quality
   const morale = (avg((p) => p.morale) - 60) / 8 + bonusLevel * 0.6
   const effort = (avg((p) => p.workRate) - 0.85) * 12
-  return { total: base + coach + morale + effort, base, coach, morale, effort }
+  const leaders = Math.min(2, starters.filter((p) => p.personality === 'lider').length) * 0.6
+  const choke = bigGame ? starters.filter((p) => p.personality === 'pipoqueiro').length * -0.7 : 0
+  const form = (avg((p) => p.form) - 6.5) * 0.9 + leaders + choke
+  return { total: base + coach + morale + effort + form, base, coach, morale, effort, form }
 }
 
 /** Simula um placar. `edge` = força mandante − visitante (já com mando e arbitragem). */
@@ -188,3 +201,12 @@ export const fanBaseFor = (tier: number, titles: number): number =>
 
 export const wagesPerRound = (squad: SquadPlayer[], coachId: string): number =>
   squad.reduce((s, p) => s + p.salary, 0) + getCoach(coachId).salary
+
+/** Nota de 3 a 10 de um titular após o jogo (resultado, gols, personalidade e sorte). */
+export const matchRating = (p: SquadPlayer, result: 'W' | 'D' | 'L', goals: number, bigGame: boolean): number => {
+  let r = 6 + (result === 'W' ? 0.6 : result === 'L' ? -0.6 : 0) + goals * 0.9 + (Math.random() - 0.5) * 2
+  if (bigGame && p.personality === 'pipoqueiro') r -= 0.8
+  if (bigGame && p.personality === 'racudo') r += 0.4
+  if (p.personality === 'baladeiro') r += (Math.random() - 0.5) * 1.6
+  return clamp(Math.round(r * 10) / 10, 3, 10)
+}

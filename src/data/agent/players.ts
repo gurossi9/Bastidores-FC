@@ -1,3 +1,4 @@
+import { DEFAULT_FORM, defaultClauses, personalityFromId } from '../../lib/football'
 import { chance, pick, randInt, uid } from '../../lib/random'
 import type { AgentPlayer, Position, RegionId, ScoutedPlayer } from '../../types/agent'
 import {
@@ -44,15 +45,18 @@ const ageFactor = (age: number): number => {
 }
 
 /** Valor de mercado do atleta (100% do passe) em R$. */
-export const playerMarketValue = (p: Pick<AgentPlayer, 'overall' | 'potential' | 'age' | 'position' | 'region' | 'hype' | 'morale'>): number => {
+export const playerMarketValue = (
+  p: Pick<AgentPlayer, 'overall' | 'potential' | 'age' | 'position' | 'region' | 'hype' | 'morale'> & { form?: number },
+): number => {
   const region = getRegion(p.region)
   const base = 900 * Math.pow(1.17, p.overall - 40)
   const gap = Math.max(0, p.potential - p.overall)
   const potentialFactor = 1 + (gap / 30) * (p.age <= 23 ? 1 : 0.4)
   const hypeFactor = 1 + p.hype / 100
   const moraleFactor = 0.85 + p.morale / 400
+  const formFactor = 0.85 + (p.form ?? 6.5) / 43
   return Math.round(
-    base * potentialFactor * ageFactor(p.age) * POSITION_VALUE[p.position] * region.valueMultiplier * hypeFactor * moraleFactor,
+    base * potentialFactor * ageFactor(p.age) * POSITION_VALUE[p.position] * region.valueMultiplier * hypeFactor * moraleFactor * formFactor,
   )
 }
 
@@ -92,8 +96,10 @@ export const generateProspect = (region: RegionId, scoutBonus: number): AgentPla
   const potentialRoll = randInt(4, Math.round(youthRoom + 8 + scoutBonus))
   const isGem = chance(0.06 + scoutBonus / 200)
   const potential = Math.min(96, overall + potentialRoll + (isGem ? randInt(6, 12) : 0))
-  return {
-    id: uid('pl'),
+  const id = uid('pl')
+  const salary = playerMarketSalary(overall, region)
+  const draft = {
+    id,
     name,
     nickname,
     age,
@@ -102,14 +108,17 @@ export const generateProspect = (region: RegionId, scoutBonus: number): AgentPla
     potential,
     morale: randInt(55, 85),
     ownership: 0,
-    salary: playerMarketSalary(overall, region),
+    salary,
     contractYears: 3,
     club: pick(CLUBS_BY_REGION[region]),
     region,
     trainingXp: 0,
     hype: 0,
     signedAt: 0,
+    personality: personalityFromId(id),
+    form: DEFAULT_FORM,
   }
+  return { ...draft, clauses: defaultClauses(salary, playerMarketValue({ ...draft })) }
 }
 
 /** Luvas pedidas pela família/atleta para assinar com a agência. */

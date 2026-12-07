@@ -1,3 +1,4 @@
+import { DEFAULT_FORM, defaultClauses, personalityFromId } from '../../lib/football'
 import { chance, pick, randFloat, randInt, uid } from '../../lib/random'
 import type { Position } from '../../types/agent'
 import type { Coach, LeagueDivisionId, SquadPlayer } from '../../types/president'
@@ -43,20 +44,28 @@ export const generateSquadPlayer = (division: LeagueDivisionId, position: Positi
   const [min, max] = LEAGUE_RULES[division].baseStrength
   const overall = Math.min(90, randInt(min - 3, max - 2) + bonus)
   const { name, nickname } = makeName()
+  const id = uid('sq')
+  const salary = salaryFor(overall)
+  const age = randInt(18, 33)
   return {
-    id: uid('sq'),
+    id,
     name,
     nickname,
-    age: randInt(18, 33),
+    age,
     position,
     overall,
-    salary: salaryFor(overall),
+    salary,
     morale: randInt(55, 75),
     workRate: Number(randFloat(0.7, 1).toFixed(2)),
     fame: randInt(5, 35),
     isStar: false,
     starter: false,
     injuredRounds: 0,
+    contractYears: randInt(1, 3),
+    suspendedRounds: 0,
+    personality: personalityFromId(id),
+    form: DEFAULT_FORM,
+    clauses: defaultClauses(salary, transferValue({ overall, age, isStar: false })),
   }
 }
 
@@ -86,21 +95,30 @@ export const MEDALHOES: StarSeed[] = [
   { name: 'Hernanes Profeta Dias', nickname: 'Profeta', age: 36, position: 'VOL', overall: 71, fame: 76, workRate: 0.65 },
 ]
 
-export const starToPlayer = (s: StarSeed): SquadPlayer => ({
-  id: uid('star'),
+export const starToPlayer = (s: StarSeed): SquadPlayer => {
+  const id = uid('star')
+  const salary = salaryFor(s.overall, true)
+  return {
+  id,
   name: s.name,
   nickname: s.nickname,
   age: s.age,
   position: s.position,
   overall: s.overall,
-  salary: salaryFor(s.overall, true),
+  salary,
   morale: 80,
   workRate: s.workRate,
   fame: s.fame,
   isStar: true,
   starter: false,
   injuredRounds: 0,
-})
+  contractYears: 2,
+  suspendedRounds: 0,
+  personality: s.workRate < 0.5 ? 'vaidoso' : personalityFromId(id),
+  form: DEFAULT_FORM,
+  clauses: defaultClauses(salary, transferValue({ overall: s.overall, age: s.age, isStar: true })),
+  }
+}
 
 /** Lista de transferências da temporada: apostas baratas, nomes do nível da divisão e um ou dois medalhões. */
 export const generateMarket = (division: LeagueDivisionId, season: number, ownedStarNames: string[]): SquadPlayer[] => {

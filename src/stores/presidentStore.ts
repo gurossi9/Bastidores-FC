@@ -1,3 +1,4 @@
+import { DEFAULT_FORM, normalizeTraits, updateForm } from '../lib/football'
 import { arrayOr, at, finiteOr, intInRange, mergeNumbers, recordOr } from '../lib/safe'
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
@@ -27,6 +28,7 @@ import {
   effectiveStarters,
   emptyRow,
   expectedAttendance,
+  matchRating,
   repairLineup,
   fanBaseFor,
   formPoints,
@@ -215,6 +217,12 @@ const blankState = (): PresidentPersistedState => ({
 
 export const PRESIDENT_DEFAULTS: PresidentPersistedState = blankState()
 
+const normalizeSquadPlayer = (p: SquadPlayer): SquadPlayer => ({
+  ...normalizeTraits(p, transferValue(p)),
+  contractYears: intInRange((p as Partial<SquadPlayer>).contractYears, 0, 6, 2),
+  suspendedRounds: intInRange((p as Partial<SquadPlayer>).suspendedRounds, 0, 10, 0),
+})
+
 /** Normaliza um estado salvo (versão antiga, editado ou corrompido) para valores sempre válidos. */
 export const sanitizePresident = (raw: unknown): PresidentPersistedState => {
   const base = blankState()
@@ -239,8 +247,8 @@ export const sanitizePresident = (raw: unknown): PresidentPersistedState => {
     fixtures,
     rivals: arrayOr(data.rivals),
     table: arrayOr(data.table),
-    squad: arrayOr(data.squad),
-    market: arrayOr(data.market),
+    squad: arrayOr<SquadPlayer>(data.squad).map(normalizeSquadPlayer),
+    market: arrayOr<SquadPlayer>(data.market).map(normalizeSquadPlayer),
     crises: arrayOr(data.crises),
     finances: arrayOr(data.finances),
     news: arrayOr(data.news),
@@ -305,12 +313,19 @@ const pickCrisis = (trigger: CrisisTrigger, tier: number, active: ActiveCrisis[]
   return pool.length ? weightedPick(pool) : null
 }
 
+/** O jogo desta rodada é clássico? (pipoqueiros sentem, raçudos crescem) */
+const nextIsBigGame = (s: PresidentPersistedState): boolean => {
+  const f = s.fixtures.find((x) => x.round === s.round && (x.home === USER_CLUB_ID || x.away === USER_CLUB_ID))
+  if (!f) return false
+  return isDerby(f.home === USER_CLUB_ID ? f.away : f.home)
+}
+
 const SCORER_WEIGHT: Record<string, number> = { ATA: 5, PNT: 4, MEI: 3, VOL: 1, LAT: 1, ZAG: 1, GOL: 0 }
 
-const pickScorer = (starters: SquadPlayer[]): string => {
-  const weighted = starters.map((p) => ({ p, weight: (SCORER_WEIGHT[p.position] ?? 1) * (p.overall / 50) }))
+const pickScorer = (starters: SquadPlayer[]): SquadPlayer | null => {
+  const weighted = starters.map((p) => ({ p, weight: (SCORER_WEIGHT[p.position] ?? 1) * (p.overall / 50) * (p.form / 6.5) }))
   const valid = weighted.filter((w) => w.weight > 0)
-  return valid.length ? weightedPick(valid).p.nickname : 'Contra'
+  return valid.length ? weightedPick(valid).p : null
 }
 
 export const usePresidentStore = create<PresidentState>()(
@@ -368,7 +383,7 @@ export const usePresidentStore = create<PresidentState>()(
         const round = s.round
         const news: PresidentNews[] = []
         const ctx = { round, season: s.season }
-        const strength = teamStrength(s.squad, s.coachId, s.bonusLevel)
+        const strength = teamStrength(s.squad, s.coachId, s.bonusLevel, nextIsBigGame(s))
         const starters = effectiveStarters(s.squad)
         const ref = s.refereeRounds > 0 ? REFEREE_EDGE : 0
 
@@ -401,7 +416,11 @@ export const usePresidentStore = create<PresidentState>()(
         const goals = Array.from({ length: gf }, () => ({ minute: randInt(1, 90), scorer: pickScorer(starters) })).sort(
           (a, b) => a.minute - b.minute,
         )
-        for (const g of goals) highlights.push(`⚽ ${g.scorer} ${g.minute}'`)
+        const goalsBy: Record<string, number> = {}
+        for (const g of goals) {
+          if (g.scorer) goalsBy[g.scorer.id] = (goalsBy[g.scorer.id] ?? 0) + 1
+          highlights.push(`⚽ ${g.scorer?.nickname ?? 'Gol contra'} ${g.minute}'`)
+        }
         if (ref > 0 && chance(0.5)) highlights.push('🟨 Arbitragem "caseira" ajudou em lances capitais')
         if (derby) highlights.push('🔥 Clássico regional')
 
@@ -524,17 +543,33 @@ export const usePresidentStore = create<PresidentState>()(
         // ── Elenco: moral, evolução no CT, lesões
         const ct = at(TRAINING_CENTER_LEVELS, s.ctLevel)
         const coach = getCoach(s.coachId)
+        const starterIds = new Set(starters.map((p) => p.id))
+        const bigGame = derby
+        let bestRating = { name: '', rating: 0 }
         let squad = s.squad.map((p) => {
-          const injuredRounds = p.injuredRounds > 0 ? p.injuredRounds - 1 : chance(p.starter ? 0.03 : 0.015) ? randInt(1, 4) : 0
-          const grows = p.age <= 27 && chance(ct.growthChance * (p.starter ? 1.2 : 0.8))
+          const played = starterIds.has(p.id)
+          const injuredRounds = p.injuredRounds > 0 ? p.injuredRounds - 1 : chance(played ? 0.03 : 0.015) ? randInt(1, 4) : 0
+          const grows = p.age <= 27 && chance(ct.growthChance * (played ? 1.2 : 0.8))
           const target = 65 + ct.moraleBonus + coach.moraleBonus
+          const volatility = p.personality === 'baladeiro' ? (Math.random() - 0.5) * 8 : 0
+          let form = p.form
+          if (played) {
+            const rating = matchRating(p, result, goalsBy[p.id] ?? 0, bigGame)
+            form = updateForm(p.form, rating)
+            if (rating > bestRating.rating) bestRating = { name: p.nickname, rating }
+          } else {
+            form = p.form + (DEFAULT_FORM - p.form) * 0.15
+          }
           return {
             ...p,
             injuredRounds,
+            suspendedRounds: Math.max(0, (p.suspendedRounds ?? 0) - 1),
+            form,
             overall: grows ? Math.min(92, p.overall + 1) : p.overall,
-            morale: clamp(p.morale + moraleDelta + (target - p.morale) * 0.05, 0, 100),
+            morale: clamp(p.morale + moraleDelta + volatility + (target - p.morale) * 0.05, 0, 100),
           }
         })
+        if (bestRating.name) highlights.push(`⭐ Melhor em campo: ${bestRating.name} (nota ${bestRating.rating.toFixed(1)})`)
         const newInjuries = squad.filter((p, i) => p.injuredRounds > 0 && s.squad[i]?.injuredRounds === 0)
         if (newInjuries.length) highlights.push(`🚑 Lesão: ${newInjuries.map((p) => p.nickname).join(', ')}`)
         squad = repairLineup(squad)

@@ -10,6 +10,8 @@ import { useAgentStore } from '../../../stores/agentStore'
 import { notify } from '../../../stores/toastStore'
 import type { AgentPlayer } from '../../../types/agent'
 import { ConfirmModal } from '../../shared/ConfirmModal'
+import { PlayerSheet } from '../../shared/PlayerSheet'
+import { formLabel, PERSONALITIES } from '../../../lib/football'
 import { ActionButton, EmptyState, MiniBar, Pill, Section } from '../../shared/ui'
 
 /** Quanto menor o Olho Clínico, mais vaga a leitura do potencial. */
@@ -21,8 +23,9 @@ const potentialLabel = (player: AgentPlayer, olhoClinico: number): string => {
   return `${Math.max(player.overall, center - spread)}–${Math.min(99, center + spread)}`
 }
 
-function PlayerHeader({ player, potential }: { player: AgentPlayer; potential: string }) {
+function PlayerHeader({ player, potential, onOpen }: { player: AgentPlayer; potential: string; onOpen: () => void }) {
   const region = getRegion(player.region)
+  const form = formLabel(player.form)
   return (
     <div className="flex items-start gap-3">
       <div className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-2xl border border-line bg-bg">
@@ -30,7 +33,9 @@ function PlayerHeader({ player, potential }: { player: AgentPlayer; potential: s
         <span className="text-[9px] text-muted">OVR</span>
       </div>
       <div className="min-w-0 flex-1">
-        <div className="truncate font-semibold">{player.nickname}</div>
+        <button type="button" onClick={onOpen} className="max-w-full truncate text-left font-semibold underline decoration-line underline-offset-4 hover:decoration-money">
+          {player.nickname}
+        </button>
         <div className="truncate text-[11px] text-muted">
           {player.name} · {Math.floor(player.age)} anos
         </div>
@@ -38,6 +43,8 @@ function PlayerHeader({ player, potential }: { player: AgentPlayer; potential: s
           <Pill accent="vip">{POSITION_LABELS[player.position]}</Pill>
           <Pill>{region.short}</Pill>
           <Pill accent="gold">Pot. {potential}</Pill>
+          <Pill>{PERSONALITIES[player.personality].label}</Pill>
+          <Pill accent={form.tone}>Forma {player.form.toFixed(1)}</Pill>
         </div>
       </div>
     </div>
@@ -56,6 +63,7 @@ export function AthletesTab({ windowOpen }: { windowOpen: boolean }) {
   const suspended = useAgentStore((s) => s.suspendedUntil !== null)
   const store = useAgentStore.getState
   const [releasing, setReleasing] = useState<AgentPlayer | null>(null)
+  const [sheet, setSheet] = useState<AgentPlayer | null>(null)
 
   const attrs = effectiveAttributes(base, items, staff)
   const rank = getAgentRank(res.prestige)
@@ -84,7 +92,11 @@ export function AthletesTab({ windowOpen }: { windowOpen: boolean }) {
                 <li key={sp.player.id} className="rounded-2xl border border-line bg-bg/50 p-3">
                   <div className="flex items-start gap-2">
                     <div className="flex-1">
-                      <PlayerHeader player={sp.player} potential={potentialLabel(sp.player, attrs.olhoClinico)} />
+                      <PlayerHeader
+                        player={sp.player}
+                        potential={potentialLabel(sp.player, attrs.olhoClinico)}
+                        onOpen={() => setSheet(sp.player)}
+                      />
                     </div>
                     <button
                       type="button"
@@ -154,7 +166,7 @@ export function AthletesTab({ windowOpen }: { windowOpen: boolean }) {
               const atCeiling = p.overall >= p.potential
               return (
                 <li key={p.id} className="flex flex-col rounded-2xl border border-line bg-bg/50 p-3">
-                  <PlayerHeader player={p} potential={potentialLabel(p, attrs.olhoClinico)} />
+                  <PlayerHeader player={p} potential={potentialLabel(p, attrs.olhoClinico)} onOpen={() => setSheet(p)} />
                   <div className="mt-3 space-y-1.5 text-[11px]">
                     <div className="flex items-center gap-2">
                       <Dumbbell size={11} className="text-vip" aria-hidden="true" />
@@ -254,6 +266,14 @@ export function AthletesTab({ windowOpen }: { windowOpen: boolean }) {
           </ul>
         )}
       </Section>
+
+      <PlayerSheet
+        player={sheet}
+        salaryUnit="/mês"
+        value={sheet ? playerMarketValue(sheet) : undefined}
+        subtitle={sheet ? `${sheet.club} · ${getRegion(sheet.region).short} · potencial ${potentialLabel(sheet, attrs.olhoClinico)}` : undefined}
+        onClose={() => setSheet(null)}
+      />
 
       <ConfirmModal
         open={releasing !== null}

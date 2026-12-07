@@ -1,4 +1,5 @@
 import type { Position } from './agent'
+import type { FootballTraits } from './football'
 
 export type LeagueDivisionId = 'serie-d' | 'serie-c' | 'serie-b' | 'serie-a'
 export type DivisionId = LeagueDivisionId | 'libertadores'
@@ -51,7 +52,7 @@ export interface RivalClub {
   color: string
 }
 
-export interface SquadPlayer {
+export interface SquadPlayer extends FootballTraits {
   id: string
   name: string
   nickname: string
@@ -65,6 +66,10 @@ export interface SquadPlayer {
   isStar: boolean
   starter: boolean
   injuredRounds: number
+  /** Temporadas restantes de contrato (0 = sai de graça na virada). */
+  contractYears: number
+  /** Rodadas de suspensão por cartão. */
+  suspendedRounds: number
 }
 
 export interface Coach {
