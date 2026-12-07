@@ -172,3 +172,26 @@ Chaves de LocalStorage: `bastidores-fc:shared`, `bastidores-fc:agent`, `bastidor
 - **Testes**: regressão via Playwright em 390 px, 768 px e 1280 px (Hub, 5 abas do Empresário, 5 abas do Cartola, slots de save, conquistas, temporada completa) sem erros de console.
 
 **Próximo passo exato (Ciclo 12):** iniciar o Modo 3 (Da Várzea ao Topo): tipos em `src/types/player.ts`, dados em `src/data/player/` (treinos, baladas, contratos, marketing), `src/stores/playerStore.ts`, mudar o modo para `available` em `GAME_MODES`, adicionar `case` no `App.tsx` e campo `player` no `SaveFile`/`saveSystem`.
+
+### Auditoria de estabilidade — 2026-12-07
+**Pedido:** rodar `npm run build`, procurar erros de TypeScript, importações quebradas e estado indefinido nos modos Empresário e Cartola, e corrigir tudo.
+
+**Diagnóstico:**
+- `npm run build` e `tsc -b --force` já passavam sem erros e sem importações quebradas.
+- O `tsconfig.app.json` do template não ligava `strict`. Com `strict` + `noUncheckedIndexedAccess` apareceram 41 pontos de acesso a lista que podiam devolver `undefined`. Os perigosos liam a lista pelo valor salvo: nível de estádio/CT/sócio, rodada da Libertadores e próxima divisão. Um save antigo ou editado podia derrubar a tela ou a rodada.
+- A persistência do Zustand só chama `migrate` quando a versão muda; um save da mesma versão com valores inválidos entrava sem checagem (ex.: CT em −3 mostrava "nível máximo" e escondia a obra seguinte).
+- Bug de UI: ao fechar o resumo de fim de temporada, o relatório do último jogo reabria por cima.
+
+**Correções:**
+- `tsconfig.app.json`: `strict: true` e `noUncheckedIndexedAccess: true` ligados de vez (o build agora barra esse tipo de erro).
+- `src/lib/safe.ts` (novo): `at`/`first` (leitura de lista com índice limitado), `finiteOr`, `intInRange`, `arrayOr`, `recordOr`, `mergeNumbers`.
+- Acesso seguro aplicado em `ActionsTab`, `EmpireTab`, `VipTab`, `PresidentMode`, `StadiumTab`, `ranks.ts`, `squadPool.ts` (medalhão ausente e técnico padrão), `agentEngine.ts`, `presidentEngine.ts` (calendário, capacidade, sócios), `random.ts`, `agentStore.ts` (demissão por salário, escala de eventos) e `presidentStore.ts` (Libertadores, manutenção, CT, acesso/rebaixamento).
+- `sanitizeAgent` e `sanitizePresident` normalizam todo estado carregado (arrays e objetos ausentes, números NaN, níveis fora do intervalo, itens/staff/empresas/técnico/patrocinador desconhecidos, divisão inválida, rodada, estágio da Libertadores). Usados em `migrate`, no novo `merge` da persistência e na importação/slots (`hydrateAgent`/`hydratePresident`).
+- `dismissSeasonSummary` também limpa `lastReport`.
+
+**Verificação:**
+- `npm run build` e checagem estrita sem erros.
+- Teste Playwright no servidor de desenvolvimento (avisos do React ativos): fluxo completo do Empresário (assinar, treinar, corres, vender, todas as abas, ticks), temporada inteira do Cartola até a temporada 2 com crises, todas as abas; save corrompido (estádio 99, CT −3, sócio 42, técnico inexistente, Libertadores no estágio 9), save v1 do Empresário e importação de JSON v1 do presidente. Resultado: zero erros e zero avisos no console.
+- Simulações dos motores repetidas: ritmo igual ao do Ciclo 11.
+
+**Próximo passo exato:** segue o Ciclo 12 (Modo 3: Da Várzea ao Topo).

@@ -7,6 +7,7 @@ import { useAgentStore } from '../../../stores/agentStore'
 import { notify } from '../../../stores/toastStore'
 import type { AgentAttributes, ItemCategory } from '../../../types/agent'
 import { ActionButton, Pill, Section } from '../../shared/ui'
+import { at } from '../../../lib/safe'
 
 const bonusPills = (bonuses: Partial<AgentAttributes>) =>
   (Object.keys(bonuses) as (keyof AgentAttributes)[]).map((k) => (
@@ -70,7 +71,7 @@ export function VipTab() {
                   >
                     {locked ? (
                       <>
-                        <Lock size={12} aria-hidden="true" /> {AGENT_RANKS[def.minRank].name}
+                        <Lock size={12} aria-hidden="true" /> {at(AGENT_RANKS, def.minRank).name}
                       </>
                     ) : (
                       `Contratar · ${formatCompactMoney(def.hireCost)}`
@@ -113,7 +114,7 @@ export function VipTab() {
                       </>
                     ) : locked ? (
                       <>
-                        <Lock size={12} aria-hidden="true" /> {AGENT_RANKS[item.minRank].name}
+                        <Lock size={12} aria-hidden="true" /> {at(AGENT_RANKS, item.minRank).name}
                       </>
                     ) : (
                       `Comprar · ${formatCompactMoney(item.price)}`

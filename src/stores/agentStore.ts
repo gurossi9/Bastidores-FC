@@ -1,3 +1,4 @@
+import { arrayOr, at, finiteOr, intInRange, mergeNumbers, recordOr } from '../lib/safe'
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 import { getActionById } from '../data/agent/actions'
@@ -148,6 +149,47 @@ const freshState = (now: number): AgentPersistedState => ({
 
 export const AGENT_DEFAULTS: AgentPersistedState = freshState(0)
 
+/** Normaliza um estado salvo (versão antiga, editado ou corrompido) para valores sempre válidos. */
+export const sanitizeAgent = (raw: unknown): AgentPersistedState => {
+  const now = Date.now()
+  const base = freshState(now)
+  const data = recordOr<unknown>(raw) as Partial<AgentPersistedState>
+  if (!data.profile) return base
+  const businesses: Record<string, number> = {}
+  for (const [id, level] of Object.entries(recordOr<unknown>(data.businesses))) {
+    const def = getBusiness(id)
+    if (def) businesses[id] = intInRange(level, 0, def.maxLevel, 0)
+  }
+  const attributes = mergeNumbers(base.attributes, data.attributes)
+  for (const key of Object.keys(attributes) as AgentAttributeKey[]) {
+    attributes[key] = intInRange(attributes[key], 1, ATTRIBUTE_MAX, base.attributes[key])
+  }
+  const resources = mergeNumbers(base.resources, data.resources)
+  resources.risk = Math.min(100, Math.max(0, resources.risk))
+  resources.energy = Math.max(0, resources.energy)
+  return {
+    ...base,
+    ...data,
+    resources,
+    attributes,
+    businesses,
+    roster: arrayOr(data.roster),
+    scouted: Array.isArray(data.scouted) ? data.scouted : createStartingScouted(now),
+    items: arrayOr<string>(data.items).filter((id) => getItem(id) !== undefined),
+    staff: arrayOr<string>(data.staff).filter((id) => getStaff(id) !== undefined),
+    cooldowns: recordOr(data.cooldowns),
+    news: arrayOr(data.news),
+    stats: mergeNumbers(base.stats, data.stats),
+    suspendedUntil: typeof data.suspendedUntil === 'number' && Number.isFinite(data.suspendedUntil) ? data.suspendedUntil : null,
+    lastTick: finiteOr(data.lastTick, now) || now,
+    cycleAnchor: finiteOr(data.cycleAnchor, now) || now,
+    seasonIndex: intInRange(data.seasonIndex, 0, 1e7, 0),
+    nextEventAt: finiteOr(data.nextEventAt, now + 60000),
+    windowSalesCycle: finiteOr(data.windowSalesCycle, -1),
+    windowSalesCount: intInRange(data.windowSalesCount, 0, 1000, 0),
+  }
+}
+
 const makeNews = (headline: string, tone: NewsTone, at: number): NewsItem => ({ id: uid('news'), at, headline, tone })
 
 const pushNews = (list: NewsItem[], items: NewsItem[]): NewsItem[] => [...items.reverse(), ...list].slice(0, MAX_NEWS)
@@ -212,20 +254,7 @@ export const useAgentStore = create<AgentState>()(
 
       resetCareer: () => set({ ...freshState(Date.now()), lastResult: null }),
 
-      hydrateAgent: (data) => {
-        const now = Date.now()
-        const base = freshState(now)
-        set({
-          ...base,
-          ...data,
-          resources: { ...base.resources, ...data.resources },
-          attributes: { ...base.attributes, ...data.attributes },
-          stats: { ...base.stats, ...data.stats },
-          lastTick: data.lastTick || now,
-          cycleAnchor: data.cycleAnchor || now,
-          lastResult: null,
-        })
-      },
+      hydrateAgent: (data) => set({ ...sanitizeAgent(data), lastResult: null }),
 
       tick: (now) => {
         const s = get()
@@ -249,6 +278,7 @@ export const useAgentStore = create<AgentState>()(
         let payroll = staffTotals(staff).salaryPerMin * minutes
         while (payroll > res.cleanCash && staff.length > 0) {
           const priciest = [...staff].sort((a, b) => (getStaff(b)?.salaryPerMin ?? 0) - (getStaff(a)?.salaryPerMin ?? 0))[0]
+          if (!priciest) break
           staff = staff.filter((id) => id !== priciest)
           news.push(makeNews(`${getStaff(priciest)?.name ?? 'Funcionário'} pediu demissão por salário atrasado.`, 'bad', now))
           payroll = staffTotals(staff).salaryPerMin * minutes
@@ -328,7 +358,7 @@ export const useAgentStore = create<AgentState>()(
           const rank = getAgentRank(res.prestige)
           const eligible = RANDOM_EVENTS.filter((e) => e.minRank <= rank.index)
           const event = weightedPick(eligible)
-          const scale = RANK_SCALE[rank.index]
+          const scale = at(RANK_SCALE, rank.index)
           const e = event.effect
           if (e.cleanCash) res.cleanCash = Math.max(0, res.cleanCash + e.cleanCash * scale)
           if (e.dirtyCash) res.dirtyCash = Math.max(0, res.dirtyCash + e.dirtyCash * scale)
@@ -760,19 +790,8 @@ export const useAgentStore = create<AgentState>()(
       name: 'bastidores-fc:agent',
       version: 2,
       storage: createJSONStorage(() => localStorage),
-      migrate: (persisted) => {
-        const now = Date.now()
-        const base = freshState(now)
-        const data = (persisted ?? {}) as Partial<AgentPersistedState>
-        return {
-          ...base,
-          ...data,
-          resources: { ...base.resources, ...data.resources },
-          attributes: { ...base.attributes, ...data.attributes },
-          stats: { ...base.stats, ...data.stats },
-          scouted: data.scouted ?? (data.profile ? createStartingScouted(now) : []),
-        } as AgentState
-      },
+      migrate: (persisted) => sanitizeAgent(persisted) as AgentState,
+      merge: (persisted, current) => ({ ...current, ...sanitizeAgent(persisted) }),
       partialize: (s): AgentPersistedState => ({
         profile: s.profile,
         resources: s.resources,

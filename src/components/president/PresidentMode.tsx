@@ -14,16 +14,17 @@ import { FootballTab } from './tabs/FootballTab'
 import { PoliticsTab } from './tabs/PoliticsTab'
 import { StadiumTab } from './tabs/StadiumTab'
 import { VaultTab } from './tabs/VaultTab'
+import { at, first } from '../../lib/safe'
 
 type PresidentTab = 'gabinete' | 'futebol' | 'politica' | 'estadio' | 'cofre'
 
 function PresidentSetup() {
   const startCareer = usePresidentStore((s) => s.startCareer)
   const [presidentName, setPresidentName] = useState('')
-  const [clubName, setClubName] = useState(SUGGESTED_CLUBS[0].name)
-  const [clubShort, setClubShort] = useState(SUGGESTED_CLUBS[0].short)
+  const [clubName, setClubName] = useState(first(SUGGESTED_CLUBS).name)
+  const [clubShort, setClubShort] = useState(first(SUGGESTED_CLUBS).short)
   const [colorIndex, setColorIndex] = useState(0)
-  const colors = CLUB_COLOR_PRESETS[colorIndex].colors
+  const colors = at(CLUB_COLOR_PRESETS, colorIndex).colors
   const valid = presidentName.trim().length >= 2 && clubName.trim().length >= 3 && clubShort.trim().length === 3
 
   const submit = (event: FormEvent) => {

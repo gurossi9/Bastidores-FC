@@ -10,6 +10,7 @@ import { useAgentStore } from '../../../stores/agentStore'
 import type { ActionCategory, AgentAction, RegionId } from '../../../types/agent'
 import { Modal } from '../../shared/Modal'
 import { ActionButton, Pill } from '../../shared/ui'
+import { at } from '../../../lib/safe'
 
 const CATEGORY_ACCENT: Record<ActionCategory, 'money' | 'gold' | 'vip' | 'crisis'> = {
   scouting: 'vip',
@@ -51,7 +52,7 @@ export function ActionsTab() {
 
   const blockReason = (a: AgentAction): string | null => {
     if (suspendedUntil) return 'Suspenso'
-    if (a.minRank > rank.index) return `Requer ${AGENT_RANKS[a.minRank].name}`
+    if (a.minRank > rank.index) return `Requer ${at(AGENT_RANKS, a.minRank).name}`
     const cd = (cooldowns[a.id] ?? 0) - now
     if (cd > 0) return `Esfriando ${formatDuration(cd / 1000)}`
     if (res.energy < a.energyCost) return 'Sem energia'

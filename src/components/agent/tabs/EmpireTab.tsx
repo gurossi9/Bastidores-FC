@@ -7,6 +7,7 @@ import { useAgentStore } from '../../../stores/agentStore'
 import { notify } from '../../../stores/toastStore'
 import type { BusinessIcon } from '../../../types/agent'
 import { ActionButton, Pill, Section } from '../../shared/ui'
+import { at } from '../../../lib/safe'
 
 const ICONS: Record<BusinessIcon, LucideIcon> = {
   school: School,
@@ -107,7 +108,7 @@ export function EmpireTab() {
                 >
                   {locked ? (
                     <>
-                      <Lock size={12} aria-hidden="true" /> Requer {AGENT_RANKS[def.minRank].name}
+                      <Lock size={12} aria-hidden="true" /> Requer {at(AGENT_RANKS, def.minRank).name}
                     </>
                   ) : maxed ? (
                     'Nível máximo'

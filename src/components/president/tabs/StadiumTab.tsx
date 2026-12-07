@@ -6,6 +6,7 @@ import { membersCount, membershipRevenuePerRound } from '../../../lib/presidentE
 import { usePresidentStore } from '../../../stores/presidentStore'
 import { notify } from '../../../stores/toastStore'
 import { ActionButton, MiniBar, Pill, Section } from '../../shared/ui'
+import { at } from '../../../lib/safe'
 
 function LevelTrack({ current, total }: { current: number; total: number }) {
   return (
@@ -29,11 +30,11 @@ export function StadiumTab() {
   const st = usePresidentStore.getState
   const tier = getDivision(division).tier
 
-  const stadium = STADIUM_LEVELS[stadiumLevel]
+  const stadium = at(STADIUM_LEVELS, stadiumLevel)
   const nextStadium = STADIUM_LEVELS[stadiumLevel + 1]
-  const ct = TRAINING_CENTER_LEVELS[ctLevel]
+  const ct = at(TRAINING_CENTER_LEVELS, ctLevel)
   const nextCt = TRAINING_CENTER_LEVELS[ctLevel + 1]
-  const membership = MEMBERSHIP_LEVELS[membershipLevel]
+  const membership = at(MEMBERSHIP_LEVELS, membershipLevel)
   const nextMembership = MEMBERSHIP_LEVELS[membershipLevel + 1]
   const activeSponsor = sponsorId && sponsorRoundsLeft > 0 ? SPONSOR_OFFERS.find((o) => o.id === sponsorId) : undefined
 

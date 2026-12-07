@@ -3,6 +3,7 @@ import type { Position } from '../../types/agent'
 import type { Coach, LeagueDivisionId, SquadPlayer } from '../../types/president'
 import { FIRST_NAMES, LAST_NAMES, NICKNAMES } from '../shared/names'
 import { LEAGUE_RULES } from './divisions'
+import { first } from '../../lib/safe'
 
 /** Composição padrão de um elenco de 18 atletas. */
 export const SQUAD_TEMPLATE: Position[] = [
@@ -118,6 +119,7 @@ export const generateMarket = (division: LeagueDivisionId, season: number, owned
   for (let i = 0; i < starCount && available.length > 0; i++) {
     const idx = (season + i * 3) % available.length
     const star = available.splice(idx, 1)[0]
+    if (!star) break
     list.push(starToPlayer({ ...star, age: star.age + Math.floor(season / 2), overall: Math.max(60, star.overall - Math.floor(season / 2)) }))
   }
   return list
@@ -132,4 +134,4 @@ export const COACHES: Coach[] = [
   { id: 'gringo', name: 'Jorge Mister', style: 'Pressão alta e títulos', quality: 7, salary: 250000, hireCost: 2500000, moraleBonus: 5 },
 ]
 
-export const getCoach = (id: string): Coach => COACHES.find((c) => c.id === id) ?? COACHES[0]
+export const getCoach = (id: string): Coach => COACHES.find((c) => c.id === id) ?? first(COACHES)

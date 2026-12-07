@@ -1,3 +1,4 @@
+import { arrayOr, at, finiteOr, intInRange, mergeNumbers, recordOr } from '../lib/safe'
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 import { buildRivals, isDerby, LIBERTADORES_CLUBS, LIBERTADORES_STRENGTH } from '../data/president/clubs'
@@ -213,6 +214,57 @@ const blankState = (): PresidentPersistedState => ({
 
 export const PRESIDENT_DEFAULTS: PresidentPersistedState = blankState()
 
+/** Normaliza um estado salvo (versão antiga, editado ou corrompido) para valores sempre válidos. */
+export const sanitizePresident = (raw: unknown): PresidentPersistedState => {
+  const base = blankState()
+  const data = recordOr<unknown>(raw) as Partial<PresidentPersistedState>
+  const fixtures = arrayOr<Fixture>(data.fixtures)
+  if (!data.profile || fixtures.length === 0) return base
+  const division = LEAGUE_ORDER.includes(data.division as LeagueDivisionId) ? (data.division as LeagueDivisionId) : base.division
+  const lib = data.libertadores ? { ...data.libertadores } : null
+  const libertadores: LibertadoresState | null = lib
+    ? {
+        active: Boolean(lib.active),
+        stageIndex: intInRange(lib.stageIndex, 0, LIBERTADORES_STAGES.length, 0),
+        eliminated: Boolean(lib.eliminated),
+        champion: Boolean(lib.champion),
+        results: arrayOr(lib.results),
+      }
+    : null
+  return {
+    ...base,
+    ...data,
+    division,
+    fixtures,
+    rivals: arrayOr(data.rivals),
+    table: arrayOr(data.table),
+    squad: arrayOr(data.squad),
+    market: arrayOr(data.market),
+    crises: arrayOr(data.crises),
+    finances: arrayOr(data.finances),
+    news: arrayOr(data.news),
+    politicsCooldowns: recordOr(data.politicsCooldowns),
+    resources: mergeNumbers(base.resources, data.resources),
+    stats: mergeNumbers(base.stats, data.stats),
+    season: intInRange(data.season, 1, 9999, 1),
+    round: intInRange(data.round, 1, ROUNDS_PER_SEASON, 1),
+    totalRounds: intInRange(data.totalRounds, 0, 1e7, 0),
+    stadiumLevel: intInRange(data.stadiumLevel, 0, STADIUM_LEVELS.length - 1, 0),
+    ctLevel: intInRange(data.ctLevel, 0, TRAINING_CENTER_LEVELS.length - 1, 0),
+    membershipLevel: intInRange(data.membershipLevel, 0, MEMBERSHIP_LEVELS.length - 1, 0),
+    bonusLevel: intInRange(data.bonusLevel, 0, 3, 1) as BonusLevel,
+    coachId: COACHES.some((c) => c.id === data.coachId) ? (data.coachId as string) : base.coachId,
+    sponsorId: data.sponsorId && getSponsor(data.sponsorId) ? data.sponsorId : null,
+    sponsorRoundsLeft: intInRange(data.sponsorRoundsLeft, 0, 100, 0),
+    debt: Math.max(0, finiteOr(data.debt, base.debt)),
+    debtInterest: finiteOr(data.debtInterest, base.debtInterest),
+    fanBase: Math.max(1000, finiteOr(data.fanBase, base.fanBase)),
+    refereeRounds: intInRange(data.refereeRounds, 0, 100, 0),
+    losingStreak: intInRange(data.losingStreak, 0, 1000, 0),
+    libertadores,
+  }
+}
+
 const makeNews = (s: { round: number; season: number }, headline: string, tone: PresidentNews['tone']): PresidentNews => ({
   id: uid('pnews'),
   round: s.round,
@@ -299,15 +351,7 @@ export const usePresidentStore = create<PresidentState>()(
 
       resetCareer: () => set({ ...blankState() }),
 
-      hydratePresident: (data) => {
-        const base = blankState()
-        set({
-          ...base,
-          ...data,
-          resources: { ...base.resources, ...data.resources },
-          stats: { ...base.stats, ...data.stats },
-        })
-      },
+      hydratePresident: (data) => set(sanitizePresident(data)),
 
       playRound: () => {
         const s = get()
@@ -364,14 +408,15 @@ export const usePresidentStore = create<PresidentState>()(
         let libertadores = s.libertadores
         let libertadoresPrize = 0
         let libReport: MatchReport | null = null
-        if (libertadores?.active && !libertadores.eliminated && !libertadores.champion) {
-          const stageRound = LIBERTADORES_ROUNDS[libertadores.stageIndex]
+        const libStage = libertadores ? LIBERTADORES_STAGES[libertadores.stageIndex] : undefined
+        const stageRound = libertadores ? LIBERTADORES_ROUNDS[libertadores.stageIndex] : undefined
+        if (libertadores?.active && !libertadores.eliminated && !libertadores.champion && libStage && stageRound !== undefined) {
           if (stageRound === round) {
             const opp = pick(LIBERTADORES_CLUBS)
             const oppStrength = randInt(LIBERTADORES_STRENGTH[0], LIBERTADORES_STRENGTH[1]) + libertadores.stageIndex
             const [a, b] = simulateScore(strength.total - oppStrength + ref * 0.5)
             const won = a > b || (a === b && chance(0.5))
-            const stage = LIBERTADORES_STAGES[libertadores.stageIndex]
+            const stage = libStage
             libertadores = {
               ...libertadores,
               results: [...libertadores.results, { stage, opponent: opp.name, goalsFor: a, goalsAgainst: b, won }],
@@ -395,7 +440,7 @@ export const usePresidentStore = create<PresidentState>()(
               makeNews(
                 ctx,
                 won
-                  ? libertadores.champion
+                  ? libertadores?.champion
                     ? `CAMPEÃO DA AMÉRICA! ${s.profile.clubName} vence o ${opp.name} e conquista a Libertadores!`
                     : `Libertadores: ${s.profile.clubName} elimina o ${opp.name} nas ${stage}.`
                   : `Libertadores: ${s.profile.clubName} cai para o ${opp.name} nas ${stage}.`,
@@ -426,7 +471,7 @@ export const usePresidentStore = create<PresidentState>()(
           tv: rules.tvPerRound,
           sponsor: sponsor?.perRound ?? 0,
           wages: wagesPerRound(s.squad, s.coachId),
-          maintenance: STADIUM_LEVELS[s.stadiumLevel].maintenance + TRAINING_CENTER_LEVELS[s.ctLevel].maintenance,
+          maintenance: at(STADIUM_LEVELS, s.stadiumLevel).maintenance + at(TRAINING_CENTER_LEVELS, s.ctLevel).maintenance,
           interest: Math.round(s.debt * s.debtInterest),
           bonuses: result === 'W' ? s.bonusLevel * BONUS_BASE[s.division] * 11 : 0,
           other: libertadoresPrize,
@@ -476,7 +521,7 @@ export const usePresidentStore = create<PresidentState>()(
         }
 
         // ── Elenco: moral, evolução no CT, lesões
-        const ct = TRAINING_CENTER_LEVELS[s.ctLevel]
+        const ct = at(TRAINING_CENTER_LEVELS, s.ctLevel)
         const coach = getCoach(s.coachId)
         let squad = s.squad.map((p) => {
           const injuredRounds = p.injuredRounds > 0 ? p.injuredRounds - 1 : chance(p.starter ? 0.03 : 0.015) ? randInt(1, 4) : 0
@@ -572,12 +617,12 @@ export const usePresidentStore = create<PresidentState>()(
           let nextDivision = s.division
           let outcome: SeasonSummary['outcome'] = 'manteve'
           if (position <= rules.promote && idx < LEAGUE_ORDER.length - 1) {
-            nextDivision = LEAGUE_ORDER[idx + 1]
+            nextDivision = at(LEAGUE_ORDER, idx + 1)
             outcome = 'acesso'
             stats.promotions += 1
             res.approval += 15
           } else if (rules.relegate > 0 && position > table.length - rules.relegate) {
-            nextDivision = LEAGUE_ORDER[idx - 1]
+            nextDivision = at(LEAGUE_ORDER, idx - 1)
             outcome = 'rebaixado'
             stats.relegations += 1
             res.approval -= 25
@@ -929,7 +974,7 @@ export const usePresidentStore = create<PresidentState>()(
         return { ok: true, message: `Aporte de ${formatMoney(amount)} do próprio bolso. A torcida aplaudiu.` }
       },
 
-      dismissSeasonSummary: () => set({ seasonSummary: null }),
+      dismissSeasonSummary: () => set({ seasonSummary: null, lastReport: null }),
 
       dismissReport: () => set({ lastReport: null }),
 
@@ -951,14 +996,8 @@ export const usePresidentStore = create<PresidentState>()(
       name: 'bastidores-fc:president',
       version: 2,
       storage: createJSONStorage(() => localStorage),
-      migrate: (persisted) => {
-        const base = blankState()
-        const data = (persisted ?? {}) as Partial<PresidentPersistedState>
-        if (!data.profile || !Array.isArray(data.fixtures) || data.fixtures.length === 0) {
-          return { ...base, profile: null } as PresidentState
-        }
-        return { ...base, ...data, resources: { ...base.resources, ...data.resources }, stats: { ...base.stats, ...data.stats } } as PresidentState
-      },
+      migrate: (persisted) => sanitizePresident(persisted) as PresidentState,
+      merge: (persisted, current) => ({ ...current, ...sanitizePresident(persisted) }),
       partialize: (s): PresidentPersistedState => selectPresidentPersisted(s),
     },
   ),

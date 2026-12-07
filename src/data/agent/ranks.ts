@@ -1,4 +1,5 @@
 import type { AgentAttributes, AgentRank, AgentResources } from '../../types/agent'
+import { first } from '../../lib/safe'
 
 export const AGENT_RANKS: AgentRank[] = [
   { id: 'olheiro-varzea', index: 0, name: 'Olheiro de Várzea', minPrestige: 0 },
@@ -12,7 +13,7 @@ export const AGENT_RANKS: AgentRank[] = [
 export const RANK_SCALE = [1, 4, 15, 60, 250]
 
 export const getAgentRank = (prestige: number): AgentRank => {
-  let current = AGENT_RANKS[0]
+  let current = first(AGENT_RANKS)
   for (const rank of AGENT_RANKS) {
     if (prestige >= rank.minPrestige) current = rank
   }

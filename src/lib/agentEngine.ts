@@ -6,6 +6,7 @@ import { getNextRegion } from '../data/agent/regions'
 import { getStaff } from '../data/agent/staff'
 import type { AgentAction, AgentAttributes, AgentPlayer, AgentResources } from '../types/agent'
 import { clamp } from './format'
+import { at } from './safe'
 
 /** Duração do ciclo de mercado (janela + período fechado) em segundos. */
 export const WINDOW_CYCLE_SECONDS = 360
@@ -131,7 +132,7 @@ export const transferUpInfo = (player: AgentPlayer, rankIndex: number, labia: nu
 }
 
 export const lawyerCost = (prestige: number, cleanCash: number): number =>
-  Math.round(Math.max(5000 * RANK_SCALE[getAgentRank(prestige).index], cleanCash * 0.15))
+  Math.round(Math.max(5000 * at(RANK_SCALE, getAgentRank(prestige).index), cleanCash * 0.15))
 
 export const suspensionSeconds = (frieza: number): number => Math.round(Math.max(120, 300 - (frieza - 5) * 2))
 

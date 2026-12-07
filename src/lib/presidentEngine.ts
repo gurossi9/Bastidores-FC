@@ -5,6 +5,7 @@ import type { Position } from '../types/agent'
 import type { BonusLevel, Fixture, LeagueDivisionId, SquadPlayer, TableRow } from '../types/president'
 import { clamp } from './format'
 import { poisson } from './random'
+import { at } from './safe'
 
 export const USER_CLUB_ID = 'user'
 
@@ -33,7 +34,7 @@ export const generateFixtures = (clubIds: string[]): Fixture[] => {
     for (let i = 0; i < n / 2; i++) {
       const a = current[i]
       const b = current[n - 1 - i]
-      if (a === 'folga' || b === 'folga') continue
+      if (a === undefined || b === undefined || a === 'folga' || b === 'folga') continue
       const flip = (r + i) % 2 === 0
       half.push({ round: r + 1, home: flip ? a : b, away: flip ? b : a, homeGoals: null, awayGoals: null })
     }
@@ -153,7 +154,7 @@ export const simulateScore = (edge: number): [number, number] => {
 export const HOME_ADVANTAGE = 2.5
 export const REFEREE_EDGE = 3
 
-export const stadiumCapacity = (level: number): number => STADIUM_LEVELS[clamp(level, 0, STADIUM_LEVELS.length - 1)].capacity
+export const stadiumCapacity = (level: number): number => at(STADIUM_LEVELS, level).capacity
 
 export interface AttendanceInput {
   fanBase: number
@@ -171,10 +172,10 @@ export const expectedAttendance = (i: AttendanceInput): number => {
 }
 
 export const membersCount = (fanBase: number, membershipLevel: number, approval: number): number =>
-  Math.round(fanBase * MEMBERSHIP_LEVELS[membershipLevel].memberMultiplier * (0.5 + approval / 100))
+  Math.round(fanBase * at(MEMBERSHIP_LEVELS, membershipLevel).memberMultiplier * (0.5 + approval / 100))
 
 export const membershipRevenuePerRound = (fanBase: number, membershipLevel: number, approval: number): number =>
-  Math.round((membersCount(fanBase, membershipLevel, approval) * MEMBERSHIP_LEVELS[membershipLevel].monthlyFee) / 4)
+  Math.round((membersCount(fanBase, membershipLevel, approval) * at(MEMBERSHIP_LEVELS, membershipLevel).monthlyFee) / 4)
 
 export const ticketPrice = (division: LeagueDivisionId): number => LEAGUE_RULES[division].ticketPrice
 

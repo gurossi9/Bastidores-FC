@@ -4,7 +4,7 @@ export const randInt = (min: number, max: number): number => Math.floor(randFloa
 
 export const pick = <T>(list: readonly T[]): T => {
   if (list.length === 0) throw new Error('Lista vazia em pick()')
-  return list[Math.floor(Math.random() * list.length)]
+  return list[Math.floor(Math.random() * list.length)] as T
 }
 
 export const chance = (probability: number): boolean => Math.random() < probability
@@ -20,7 +20,9 @@ export const weightedPick = <T extends { weight: number }>(list: readonly T[]): 
     roll -= item.weight
     if (roll <= 0) return item
   }
-  return list[list.length - 1]
+  const last = list[list.length - 1]
+  if (last === undefined) throw new Error('Lista vazia em weightedPick()')
+  return last
 }
 
 /** Amostra de Poisson (algoritmo de Knuth), usada em placares. */
