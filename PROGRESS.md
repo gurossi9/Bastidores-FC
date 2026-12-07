@@ -213,3 +213,9 @@ Chaves de LocalStorage: `bastidores-fc:shared`, `bastidores-fc:agent`, `bastidor
 - `presidentStore.ts`: manchete do jogo sorteada pelo resultado; plantão de fofocas em ~35% das rodadas; notícias fixas (posse, salário atrasado, impeachment, sobrevivência) reescritas.
 
 **Verificação:** build e checagem estrita sem erros; script confirma zero variáveis sem preencher nas manchetes e zero ids duplicados; teste Playwright no servidor de desenvolvimento (dois modos completos, saves corrompidos e v1, impeachment e recomeço) sem erros nem avisos; simulação de 6 temporadas do Cartola com ritmo igual ao anterior.
+
+### Deploy para teste — 2026-12-07
+- Projeto Netlify `bastidores-fc` criado (site id `6248cc6c-5dab-4cf3-b56c-f5bfb833009b`), URL https://bastidores-fc.netlify.app.
+- `netlify.toml` adicionado: build `npm run build`, publicação de `dist`, Node 22 e redirecionamento de SPA para `index.html`.
+- Primeiro deploy pronto (id `6b1715bb44bcd07c0bcf58fa`). O projeto nasceu com acesso restrito ao login da equipe Netlify.
+- Para novos deploys: `npx -y @netlify/mcp@latest --site-id 6248cc6c-5dab-4cf3-b56c-f5bfb833009b --proxy-path <url do proxy gerado pela ferramenta de deploy>` na raiz do repositório.
