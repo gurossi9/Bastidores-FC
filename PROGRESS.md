@@ -4,8 +4,8 @@ Arquivo de rastreio entre execuções. Leia antes de começar qualquer ciclo e a
 
 ## Estado atual
 
-- **Último ciclo concluído:** Ciclo 4 — UI do Modo Empresário (QG & Bastidores) (2026-12-07)
-- **Próximo ciclo:** **Ciclo 5 — UI do Modo Empresário (Carteira, Empresas & VIP)**
+- **Último ciclo concluído:** Ciclo 5 — UI do Modo Empresário (Carteira, Empresas & VIP) (2026-12-07)
+- **Próximo ciclo:** **Ciclo 6 — Dados Ricos do Modo Cartola/Presidente**
 - **Build:** `npm run build` passando sem erros de TypeScript
 
 ## Roadmap
@@ -14,7 +14,7 @@ Arquivo de rastreio entre execuções. Leia antes de começar qualquer ciclo e a
 - [x] Ciclo 2 — Dados Ricos do Modo Empresário
 - [x] Ciclo 3 — Engine do Modo Empresário (`agentStore.ts`)
 - [x] Ciclo 4 — UI Modo Empresário (Parte 1: QG & Bastidores)
-- [ ] Ciclo 5 — UI Modo Empresário (Parte 2: Carteira, Empresas & VIP)
+- [x] Ciclo 5 — UI Modo Empresário (Parte 2: Carteira, Empresas & VIP)
 - [ ] Ciclo 6 — Dados Ricos do Modo Cartola/Presidente
 - [ ] Ciclo 7 — Engine do Modo Cartola (`presidentStore.ts`)
 - [ ] Ciclo 8 — UI Modo Cartola (Parte 1: Gabinete & Futebol)
@@ -97,3 +97,12 @@ Chaves de LocalStorage: `bastidores-fc:shared`, `bastidores-fc:agent`, `bastidor
 - Compartilhados novos: `Toaster` + `toastStore` (`notify`), `ConfirmModal`, `ui.tsx` (Section, ActionButton, Pill, EmptyState, MiniBar). `format.ts` ganhou duração, tempo relativo e números compactos.
 
 **Próximo passo exato (Ciclo 5):** abas Atletas (observados com assinatura por % do passe, carteira com treino, renovação, venda limpa ou por fora, subida de região na janela), Império (empresas de lavagem e doleiro) e VIP (luxo e staff).
+
+### Ciclo 5 — 2026-12-07
+**Construído:** UI do Empresário, parte 2. Modo Empresário jogável de ponta a ponta.
+- `AthletesTab`: lista "Na mira" (potencial mostrado como faixa que estreita com Olho Clínico, valor, luvas, tempo para sumir, assinatura com 20/50/80% do passe) e Carteira (limite por patente; barras de treino, moral e hype; contrato; treinar, renovar; com janela aberta: vender limpo, vender com parte por fora, levar para a próxima região recebendo comissão; liberar com confirmação).
+- `EmpireTab`: painel do Caixa 2 com ritmo de lavagem e tempo estimado, doleiro (−45%, +risco) e as 5 empresas com compra/expansão até nível 5.
+- `VipTab`: contratação/demissão da equipe com perks e itens de luxo por categoria (relógios, carros, imóveis, aviação) com bônus de atributos e energia máxima.
+- `AgentMode`: 5 abas (QG, Corres, Atletas com badge de observados, Império, VIP).
+
+**Próximo passo exato (Ciclo 6):** dados do Cartola em `src/data/president/`: clubes por divisão (D, C, B, A, Libertadores), gerador de elenco + medalhões e técnicos (`squadPool.ts`), ações políticas (`politics.ts`), obras/sócio/patrocínio/TV (`infrastructure.ts`) e crises com escolhas (`crises.ts`), com tipos em `src/types/president.ts`.

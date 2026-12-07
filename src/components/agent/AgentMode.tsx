@@ -1,6 +1,7 @@
-import { Briefcase, Crosshair, Home, RotateCcw } from 'lucide-react'
+import { Briefcase, Building2, Crosshair, Gem, Home, RotateCcw, Users } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
-import { useInterval } from '../../hooks/useGameClock'
+import { useInterval, useNow } from '../../hooks/useGameClock'
+import { windowStatus } from '../../lib/agentEngine'
 import { formatMoney } from '../../lib/format'
 import { useAgentStore } from '../../stores/agentStore'
 import { useSharedStore } from '../../stores/sharedStore'
@@ -9,9 +10,12 @@ import { ModeTopBar } from '../shared/ModeTopBar'
 import { TabNav, type TabDef } from '../shared/TabNav'
 import { AgentHeader } from './AgentHeader'
 import { ActionsTab } from './tabs/ActionsTab'
+import { AthletesTab } from './tabs/AthletesTab'
+import { EmpireTab } from './tabs/EmpireTab'
 import { QGTab } from './tabs/QGTab'
+import { VipTab } from './tabs/VipTab'
 
-type AgentTab = 'qg' | 'bastidores'
+type AgentTab = 'qg' | 'bastidores' | 'atletas' | 'imperio' | 'vip'
 
 function AgentSetup() {
   const startCareer = useAgentStore((s) => s.startCareer)
@@ -75,10 +79,17 @@ function AgentGame() {
   const goTo = useSharedStore((s) => s.goTo)
   const resetCareer = useAgentStore((s) => s.resetCareer)
   const [confirmReset, setConfirmReset] = useState(false)
+  const scoutedCount = useAgentStore((s) => s.scouted.length)
+  const anchor = useAgentStore((s) => s.cycleAnchor)
+  const now = useNow(2000)
+  const windowOpen = windowStatus(now, anchor).open
 
   const tabs: TabDef<AgentTab>[] = [
     { id: 'qg', label: 'QG', icon: Home },
     { id: 'bastidores', label: 'Corres', icon: Crosshair },
+    { id: 'atletas', label: 'Atletas', icon: Users, badge: scoutedCount || undefined },
+    { id: 'imperio', label: 'Império', icon: Building2 },
+    { id: 'vip', label: 'VIP', icon: Gem },
   ]
 
   return (
@@ -88,6 +99,9 @@ function AgentGame() {
       <main className="animate-fade-up mx-auto max-w-5xl px-3 py-4 sm:px-4" key={tab}>
         {tab === 'qg' ? <QGTab /> : null}
         {tab === 'bastidores' ? <ActionsTab /> : null}
+        {tab === 'atletas' ? <AthletesTab windowOpen={windowOpen} /> : null}
+        {tab === 'imperio' ? <EmpireTab /> : null}
+        {tab === 'vip' ? <VipTab /> : null}
         <div className="mt-8 flex justify-center">
           <button
             type="button"

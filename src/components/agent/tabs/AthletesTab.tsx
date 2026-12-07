@@ -1,0 +1,271 @@
+import { ArrowUpRight, Clock, Dumbbell, FileSignature, Flame, HandCoins, Search, Smile, UserMinus, Users, X } from 'lucide-react'
+import { useState } from 'react'
+import { OWNERSHIP_OPTIONS, playerMarketValue, POSITION_LABELS } from '../../../data/agent/players'
+import { getAgentRank } from '../../../data/agent/ranks'
+import { getRegion } from '../../../data/agent/regions'
+import { useNow } from '../../../hooks/useGameClock'
+import { effectiveAttributes, rosterLimit, saleOffer, transferUpInfo, windowStatus } from '../../../lib/agentEngine'
+import { formatCompactMoney, formatDuration } from '../../../lib/format'
+import { useAgentStore } from '../../../stores/agentStore'
+import { notify } from '../../../stores/toastStore'
+import type { AgentPlayer } from '../../../types/agent'
+import { ConfirmModal } from '../../shared/ConfirmModal'
+import { ActionButton, EmptyState, MiniBar, Pill, Section } from '../../shared/ui'
+
+/** Quanto menor o Olho Clínico, mais vaga a leitura do potencial. */
+const potentialLabel = (player: AgentPlayer, olhoClinico: number): string => {
+  const spread = Math.max(0, Math.round(10 - olhoClinico / 2))
+  if (spread === 0) return `${player.potential}`
+  const offset = ((player.id.charCodeAt(player.id.length - 1) % 3) - 1) * Math.round(spread / 2)
+  const center = player.potential + offset
+  return `${Math.max(player.overall, center - spread)}–${Math.min(99, center + spread)}`
+}
+
+function PlayerHeader({ player, potential }: { player: AgentPlayer; potential: string }) {
+  const region = getRegion(player.region)
+  return (
+    <div className="flex items-start gap-3">
+      <div className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-2xl border border-line bg-bg">
+        <span className="font-display text-2xl leading-none text-white tabular-nums">{player.overall}</span>
+        <span className="text-[9px] text-muted">OVR</span>
+      </div>
+      <div className="min-w-0 flex-1">
+        <div className="truncate font-semibold">{player.nickname}</div>
+        <div className="truncate text-[11px] text-muted">
+          {player.name} · {Math.floor(player.age)} anos
+        </div>
+        <div className="mt-1 flex flex-wrap gap-1">
+          <Pill accent="vip">{POSITION_LABELS[player.position]}</Pill>
+          <Pill>{region.short}</Pill>
+          <Pill accent="gold">Pot. {potential}</Pill>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export function AthletesTab({ windowOpen }: { windowOpen: boolean }) {
+  const now = useNow()
+  const roster = useAgentStore((s) => s.roster)
+  const scouted = useAgentStore((s) => s.scouted)
+  const res = useAgentStore((s) => s.resources)
+  const base = useAgentStore((s) => s.attributes)
+  const items = useAgentStore((s) => s.items)
+  const staff = useAgentStore((s) => s.staff)
+  const anchor = useAgentStore((s) => s.cycleAnchor)
+  const suspended = useAgentStore((s) => s.suspendedUntil !== null)
+  const store = useAgentStore.getState
+  const [releasing, setReleasing] = useState<AgentPlayer | null>(null)
+
+  const attrs = effectiveAttributes(base, items, staff)
+  const rank = getAgentRank(res.prestige)
+  const limit = rosterLimit(rank.index)
+  const ws = windowStatus(now, anchor)
+  const canTrade = windowOpen && ws.open && !suspended
+
+  return (
+    <div className="space-y-4">
+      <Section
+        title={`Na mira (${scouted.length})`}
+        icon={<Search size={14} className="text-vip" aria-hidden="true" />}
+        action={<span className="text-[11px] text-muted">Faça corres de olheiro para achar mais</span>}
+      >
+        {scouted.length === 0 ? (
+          <EmptyState
+            icon={<Search size={22} />}
+            title="Nenhum garoto observado"
+            text="Vá aos Corres e observe peneiras para encontrar jovens talentos."
+          />
+        ) : (
+          <ul className="grid gap-3 md:grid-cols-2">
+            {scouted.map((sp) => {
+              const value = playerMarketValue(sp.player)
+              return (
+                <li key={sp.player.id} className="rounded-2xl border border-line bg-bg/50 p-3">
+                  <div className="flex items-start gap-2">
+                    <div className="flex-1">
+                      <PlayerHeader player={sp.player} potential={potentialLabel(sp.player, attrs.olhoClinico)} />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => store().dismissScouted(sp.player.id)}
+                      aria-label={`Descartar ${sp.player.nickname}`}
+                      className="rounded-lg p-1 text-muted hover:text-white"
+                    >
+                      <X size={14} />
+                    </button>
+                  </div>
+                  <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted">
+                    <span>{sp.player.club}</span>
+                    <span>Valor {formatCompactMoney(value)}</span>
+                    <span>Luvas {formatCompactMoney(sp.signingFee)}</span>
+                    <span className="flex items-center gap-1">
+                      <Clock size={10} aria-hidden="true" /> some em {formatDuration((sp.expiresAt - now) / 1000)}
+                    </span>
+                  </div>
+                  <div className="mt-2 grid grid-cols-3 gap-1.5">
+                    {OWNERSHIP_OPTIONS.map((share) => {
+                      const cost = sp.signingFee + Math.round((value * share) / 100)
+                      return (
+                        <ActionButton
+                          key={share}
+                          size="sm"
+                          variant={share === 50 ? 'solid' : 'outline'}
+                          disabled={res.cleanCash < cost || roster.length >= limit}
+                          onClick={() => notify(store().signPlayer(sp.player.id, share))}
+                          className="flex-col !gap-0 py-1.5"
+                        >
+                          <span>{share}% do passe</span>
+                          <span className="text-[10px] font-normal opacity-80">{formatCompactMoney(cost)}</span>
+                        </ActionButton>
+                      )
+                    })}
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      </Section>
+
+      <Section
+        title={`Carteira (${roster.length}/${limit})`}
+        icon={<Users size={14} className="text-money" aria-hidden="true" />}
+        action={
+          <span className={`text-[11px] font-semibold ${canTrade ? 'text-money' : 'text-muted'}`}>
+            {canTrade ? `Janela aberta · ${formatDuration(ws.secondsLeft)}` : `Janela abre em ${formatDuration(ws.secondsLeft)}`}
+          </span>
+        }
+      >
+        {roster.length === 0 ? (
+          <EmptyState
+            icon={<Users size={22} />}
+            title="Carteira vazia"
+            text="Assine um garoto da lista acima para começar a lucrar com o passe dele."
+          />
+        ) : (
+          <ul className="grid gap-3 md:grid-cols-2">
+            {roster.map((p) => {
+              const region = getRegion(p.region)
+              const value = playerMarketValue(p)
+              const offer = Math.round((saleOffer(p, attrs.labia, ws.cycleIndex) * p.ownership) / 100)
+              const up = transferUpInfo(p, rank.index, attrs.labia)
+              const renewCost = Math.round(p.salary * 1.5)
+              const atCeiling = p.overall >= p.potential
+              return (
+                <li key={p.id} className="flex flex-col rounded-2xl border border-line bg-bg/50 p-3">
+                  <PlayerHeader player={p} potential={potentialLabel(p, attrs.olhoClinico)} />
+                  <div className="mt-3 space-y-1.5 text-[11px]">
+                    <div className="flex items-center gap-2">
+                      <Dumbbell size={11} className="text-vip" aria-hidden="true" />
+                      <span className="w-14 text-muted">Treino</span>
+                      <div className="flex-1">
+                        <MiniBar value={atCeiling ? 100 : p.trainingXp} accent="vip" />
+                      </div>
+                      <span className="w-8 text-right tabular-nums">{atCeiling ? 'teto' : `${Math.floor(p.trainingXp)}%`}</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Smile size={11} className="text-money" aria-hidden="true" />
+                      <span className="w-14 text-muted">Moral</span>
+                      <div className="flex-1">
+                        <MiniBar value={p.morale} accent={p.morale < 40 ? 'crisis' : 'money'} />
+                      </div>
+                      <span className="w-8 text-right tabular-nums">{Math.round(p.morale)}</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Flame size={11} className="text-gold" aria-hidden="true" />
+                      <span className="w-14 text-muted">Hype</span>
+                      <div className="flex-1">
+                        <MiniBar value={p.hype} accent="gold" />
+                      </div>
+                      <span className="w-8 text-right tabular-nums">{Math.round(p.hype)}</span>
+                    </div>
+                  </div>
+                  <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted">
+                    <span>{p.club}</span>
+                    <span>{p.ownership}% do passe</span>
+                    <span>Valor total {formatCompactMoney(value)}</span>
+                    <span className={p.contractYears <= 1 ? 'font-semibold text-crisis' : ''}>
+                      Contrato {p.contractYears.toFixed(1)} ano{p.contractYears === 1 ? '' : 's'}
+                    </span>
+                  </div>
+
+                  <div className="mt-3 grid grid-cols-2 gap-1.5">
+                    <ActionButton
+                      size="sm"
+                      accent="vip"
+                      variant="outline"
+                      disabled={atCeiling || res.cleanCash < region.trainingCost || res.energy < 8}
+                      onClick={() => notify(store().trainPlayer(p.id))}
+                    >
+                      <Dumbbell size={12} aria-hidden="true" /> Treinar {formatCompactMoney(region.trainingCost)}
+                    </ActionButton>
+                    <ActionButton
+                      size="sm"
+                      accent="gold"
+                      variant="outline"
+                      disabled={res.cleanCash < renewCost || res.energy < 10}
+                      onClick={() => notify(store().renewContract(p.id))}
+                    >
+                      <FileSignature size={12} aria-hidden="true" /> Renovar {formatCompactMoney(renewCost)}
+                    </ActionButton>
+                  </div>
+
+                  {canTrade ? (
+                    <div className="mt-1.5 grid gap-1.5">
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <ActionButton size="sm" onClick={() => notify(store().sellPlayer(p.id, false))}>
+                          <HandCoins size={12} aria-hidden="true" /> Vender {formatCompactMoney(offer)}
+                        </ActionButton>
+                        <ActionButton size="sm" accent="crisis" variant="outline" onClick={() => notify(store().sellPlayer(p.id, true))}>
+                          Com parte por fora
+                        </ActionButton>
+                      </div>
+                      <ActionButton
+                        size="sm"
+                        accent="gold"
+                        disabled={!up.possible}
+                        onClick={() => notify(store().transferUp(p.id))}
+                        title={up.reason}
+                      >
+                        <ArrowUpRight size={12} aria-hidden="true" />
+                        {up.possible
+                          ? `Levar para ${up.nextRegionName} · comissão ${formatCompactMoney(up.commission)}`
+                          : up.nextRegionName
+                            ? `${up.nextRegionName}: ${up.reason}`
+                            : up.reason}
+                      </ActionButton>
+                    </div>
+                  ) : (
+                    <p className="mt-2 text-center text-[11px] text-muted">
+                      {suspended ? 'Negociações bloqueadas pela suspensão.' : 'Vendas e transferências só com a janela aberta.'}
+                    </p>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setReleasing(p)}
+                    className="mt-2 flex items-center justify-center gap-1 text-[11px] text-muted hover:text-crisis"
+                  >
+                    <UserMinus size={11} aria-hidden="true" /> Liberar atleta
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      </Section>
+
+      <ConfirmModal
+        open={releasing !== null}
+        title="Liberar atleta?"
+        body={releasing ? `${releasing.nickname} deixa a agência e você perde os ${releasing.ownership}% do passe sem receber nada.` : ''}
+        confirmLabel="Liberar"
+        onConfirm={() => {
+          if (releasing) notify(store().releasePlayer(releasing.id))
+          setReleasing(null)
+        }}
+        onClose={() => setReleasing(null)}
+      />
+    </div>
+  )
+}
