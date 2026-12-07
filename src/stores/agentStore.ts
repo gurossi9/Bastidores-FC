@@ -455,6 +455,9 @@ export const useAgentStore = create<AgentState>()(
           if (action.effect === 'cool-risk') {
             riskGain = -35
           }
+          if (action.effect === 'soften-risk') {
+            riskGain = -12
+          }
         } else {
           stats.actionsFailed += 1
           riskGain = action.riskOnFail * riskMult

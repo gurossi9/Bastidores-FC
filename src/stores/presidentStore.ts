@@ -16,6 +16,7 @@ import {
   STARTING_DEBT,
 } from '../data/president/divisions'
 import { getSponsor, LOAN_BASE, LOAN_OPTIONS, MEMBERSHIP_LEVELS, STADIUM_LEVELS, TRAINING_CENTER_LEVELS } from '../data/president/infrastructure'
+import { FLAVOR_EVENTS, fillPresidentTemplate, MATCH_HEADLINES, STAR_SIGNING_HEADLINES, type MatchOutcome } from '../data/president/headlines'
 import { getPoliticalAction } from '../data/president/politics'
 import { COACHES, generateMarket, generateStartingSquad, getCoach, MAX_SQUAD, MIN_SQUAD, transferValue } from '../data/president/squadPool'
 import { clamp, formatMoney } from '../lib/format'
@@ -342,7 +343,7 @@ export const usePresidentStore = create<PresidentState>()(
           news: [
             makeNews(
               { round: 1, season: 1 },
-              `${profile.presidentName} toma posse no ${profile.clubName} com dívida de ${formatMoney(STARTING_DEBT)} e o estádio caindo aos pedaços.`,
+              `${profile.presidentName} toma posse no ${profile.clubName} com dívida de ${formatMoney(STARTING_DEBT)}, estádio caindo aos pedaços e promessa de "choque de gestão".`,
               'neutral',
             ),
           ],
@@ -517,7 +518,7 @@ export const usePresidentStore = create<PresidentState>()(
           moraleDelta -= 8
           res.mediaPressure += 8
           res.approval -= 3
-          news.push(makeNews(ctx, `Salários atrasados no ${s.profile.clubName}. Elenco ameaça cruzar os braços.`, 'bad'))
+          news.push(makeNews(ctx, `Salários atrasados no ${s.profile.clubName}. Elenco posta foto de braços cruzados com a legenda "foco".`, 'bad'))
         }
 
         // ── Elenco: moral, evolução no CT, lesões
@@ -548,15 +549,45 @@ export const usePresidentStore = create<PresidentState>()(
         res.approval = clamp(res.approval, 0, 100)
         res.mediaPressure = clamp(res.mediaPressure, 0, 100)
 
-        // ── Notícia do jogo
+        // ── Notícia do jogo (manchete sorteada conforme o resultado)
         const oppName = clubName(s, opponentId)
+        const outcome: MatchOutcome = derby
+          ? result === 'W'
+            ? 'derbyWin'
+            : result === 'L'
+              ? 'derbyLoss'
+              : 'draw'
+          : result === 'W'
+            ? gf - ga >= 3
+              ? 'bigWin'
+              : 'win'
+            : result === 'L'
+              ? ga - gf >= 3
+                ? 'bigLoss'
+                : 'loss'
+              : 'draw'
+        const headlineVars = { club: s.profile.clubName, opp: oppName, gf, ga, president: s.profile.presidentName }
         news.push(
           makeNews(
             ctx,
-            `${home ? s.profile.clubName : oppName} ${home ? gf : ga} × ${home ? ga : gf} ${home ? oppName : s.profile.clubName}${derby ? ' (clássico)' : ''}.`,
+            fillPresidentTemplate(pick(MATCH_HEADLINES[outcome]), headlineVars),
             result === 'W' ? 'good' : result === 'L' ? 'bad' : 'neutral',
           ),
         )
+
+        // ── Plantão de fofocas (cerca de 1 rodada a cada 3)
+        if (chance(0.35)) {
+          const pool = FLAVOR_EVENTS.filter((e) => tier <= e.minTier)
+          if (pool.length > 0) {
+            const flavor = weightedPick(pool)
+            const fx = flavor.effect
+            if (fx.approval) res.approval = clamp(res.approval + fx.approval, 0, 100)
+            if (fx.pressure) res.mediaPressure = clamp(res.mediaPressure + fx.pressure, 0, 100)
+            if (fx.vault) res.clubVault += fx.vault * scale
+            if (fx.morale) squad = squad.map((p) => ({ ...p, morale: clamp(p.morale + (fx.morale ?? 0), 0, 100) }))
+            news.push(makeNews(ctx, fillPresidentTemplate(flavor.headline, headlineVars), flavor.tone))
+          }
+        }
 
         // ── Crises
         const crises = [...s.crises]
@@ -587,12 +618,12 @@ export const usePresidentStore = create<PresidentState>()(
         if (nearImpeachment && res.approval >= 45) {
           nearImpeachment = false
           stats.impeachmentsSurvived += 1
-          news.push(makeNews(ctx, `${s.profile.presidentName} sobrevive ao processo de impeachment e recupera o conselho.`, 'good'))
+          news.push(makeNews(ctx, `${s.profile.presidentName} sobrevive ao impeachment por 3 votos e comemora com churrasco para os 3.`, 'good'))
         }
         let gameOver: GameOverReason | null = null
         if (res.approval < IMPEACHMENT_THRESHOLD) {
           gameOver = 'impeachment'
-          news.push(makeNews(ctx, `IMPEACHMENT: conselho afasta ${s.profile.presidentName} da presidência.`, 'scandal'))
+          news.push(makeNews(ctx, `IMPEACHMENT: conselho afasta ${s.profile.presidentName}, que sai dizendo deixar o clube "melhor do que encontrou".`, 'scandal'))
         }
 
         const report: MatchReport = {
@@ -727,7 +758,13 @@ export const usePresidentStore = create<PresidentState>()(
         if (player.isStar) {
           res.approval = clamp(res.approval + 8, 0, 100)
           res.mediaPressure = clamp(res.mediaPressure - 5, 0, 100)
-          news.push(makeNews(s, `Bomba! ${s.profile.clubName} anuncia o medalhão ${player.nickname}. Fila na loja oficial.`, 'good'))
+          news.push(
+            makeNews(
+              s,
+              fillPresidentTemplate(pick(STAR_SIGNING_HEADLINES), { club: s.profile.clubName, player: player.nickname, age: player.age }),
+              'good',
+            ),
+          )
         }
         set({
           squad: [...s.squad, { ...player, starter: false }],

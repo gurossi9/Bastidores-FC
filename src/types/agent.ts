@@ -54,7 +54,7 @@ export interface Region {
 
 export type ActionCategory = 'scouting' | 'imprensa' | 'politica' | 'transferencia' | 'esquema'
 
-export type ActionEffect = 'none' | 'discover-player' | 'hype-player' | 'morale-player' | 'cool-risk'
+export type ActionEffect = 'none' | 'discover-player' | 'hype-player' | 'morale-player' | 'cool-risk' | 'soften-risk'
 
 export interface AgentAction {
   id: string

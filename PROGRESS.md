@@ -195,3 +195,21 @@ Chaves de LocalStorage: `bastidores-fc:shared`, `bastidores-fc:agent`, `bastidor
 - Simulações dos motores repetidas: ritmo igual ao do Ciclo 11.
 
 **Próximo passo exato:** segue o Ciclo 12 (Modo 3: Da Várzea ao Topo).
+
+### Humor ácido e referências do futebol brasileiro — 2026-12-07
+**Pedido:** mais humor ácido e referências culturais reais do futebol brasileiro nos eventos aleatórios, manchetes e nomes de ações dos dois modos.
+
+**Diretriz de conteúdo:** lugares, competições, instituições e bordões reais (Gávea, Parque São Jorge, São Januário, Maracanã, Fla-Flu, Copinha, VAR, Seleção, "não tem Mundial", "cheirinho", Nota de Repúdio, DVD de melhores momentos, pedido de música no programa de domingo) aparecem como cenário e piada. Golpes, escândalos e trapalhadas ficam sempre com clubes, cartolas e atletas fictícios do jogo; nenhuma pessoa real é citada.
+
+**Empresário (`src/data/agent/`):**
+- `actions.ts`: 15 corres renomeados/reescritos com mais veneno e 9 novos (DVD de melhores momentos enganador, live de dancinha, Nota de Repúdio Oficial, treino secreto fechado à imprensa, desbancar o "pai-empresário", proposta inventada da Arábia, "desconforto na coxa", espaço na mesa redonda de domingo, apresentação com beijo no escudo). Total: 31.
+- Novo efeito `soften-risk` (−12% de risco no sucesso) em `types/agent.ts` e `agentStore.ts`, usado pela Nota de Repúdio.
+- `news.ts` reescrito: 30 eventos aleatórios (eram 17) e manchetes novas de venda, assinatura, evolução, patente e suspensão.
+
+**Cartola (`src/data/president/`):**
+- `politics.ts`: textos reescritos e 7 ações novas (Nota de Repúdio Oficial, bicho dobrado no vestiário, treino secreto fechado à imprensa, exigir os áudios do VAR, recepção no aeroporto, camisa retrô "do título de 1981", pai de santo para quebrar o tabu). Total: 21.
+- `crises.ts`: 6 crises novas (o reforço do DVD, áudio do vestiário vazado no grupo da família, gramado virou piscina, briga de mascotes, "o time jogou bem" após 0 a 4, faixa de cobrança no muro do CT). Total: 17.
+- `headlines.ts` (novo): 23 manchetes de jogo por tipo de resultado (vitória, goleada, empate, derrota, vexame, clássico vencido/perdido), 19 fofocas do plantão com efeitos leves (aprovação, pressão, moral, cofre escalado) e manchetes de contratação de medalhão.
+- `presidentStore.ts`: manchete do jogo sorteada pelo resultado; plantão de fofocas em ~35% das rodadas; notícias fixas (posse, salário atrasado, impeachment, sobrevivência) reescritas.
+
+**Verificação:** build e checagem estrita sem erros; script confirma zero variáveis sem preencher nas manchetes e zero ids duplicados; teste Playwright no servidor de desenvolvimento (dois modos completos, saves corrompidos e v1, impeachment e recomeço) sem erros nem avisos; simulação de 6 temporadas do Cartola com ritmo igual ao anterior.
