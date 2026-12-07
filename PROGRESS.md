@@ -4,14 +4,14 @@ Arquivo de rastreio entre execuções. Leia antes de começar qualquer ciclo e a
 
 ## Estado atual
 
-- **Último ciclo concluído:** Ciclo 1 — Setup, Arquitetura Multi-Modo & Hub Inicial (2026-12-07)
-- **Próximo ciclo:** **Ciclo 2 — Dados Ricos do Modo Empresário**
+- **Último ciclo concluído:** Ciclo 2 — Dados Ricos do Modo Empresário (2026-12-07)
+- **Próximo ciclo:** **Ciclo 3 — Engine do Modo Empresário**
 - **Build:** `npm run build` passando sem erros de TypeScript
 
 ## Roadmap
 
 - [x] Ciclo 1 — Setup, Arquitetura Multi-Modo & Hub Inicial
-- [ ] Ciclo 2 — Dados Ricos do Modo Empresário
+- [x] Ciclo 2 — Dados Ricos do Modo Empresário
 - [ ] Ciclo 3 — Engine do Modo Empresário (`agentStore.ts`)
 - [ ] Ciclo 4 — UI Modo Empresário (Parte 1: QG & Bastidores)
 - [ ] Ciclo 5 — UI Modo Empresário (Parte 2: Carteira, Empresas & VIP)
@@ -67,3 +67,14 @@ Chaves de LocalStorage: `bastidores-fc:shared`, `bastidores-fc:agent`, `bastidor
 **Arquivos:** todos os listados em "Estrutura", mais `index.html`, `vite.config.ts`, `package.json`, `public/favicon.svg`.
 
 **Próximo passo exato (Ciclo 2):** criar em `src/data/agent/` os arquivos `regions.ts` (Várzea → Europa), `actions.ts` (corres com custo de energia, risco, recompensas limpo/sujo, prestígio, nível mínimo e região), `players.ts` (pool de jovens com idade, posição, overall, potencial, moral, valor), `businesses.ts` (empresas de lavagem com custo, taxa de lavagem/min e renda passiva por nível), `items.ts` e `staff.ts` (bônus de atributos), `news.ts` (manchetes geradas por evento). Adicionar os tipos correspondentes em `src/types/agent.ts`.
+
+### Ciclo 2 — 2026-12-07
+**Construído:** bancos de dados do Modo Empresário.
+- `src/types/agent.ts`: tipos de região, ação (corre), atleta, atleta observado, empresa, item, staff, notícia, evento aleatório, resultado de ação e estatísticas.
+- `src/data/agent/regions.ts`: 6 regiões (Várzea → Estadual → Série B → Série A → América do Sul → Europa) com multiplicador de valor, overall mínimo para subir, faixas de overall/idade, salário base e custo de treino; clubes fictícios por região; `getNextRegion`.
+- `src/data/agent/actions.ts`: 22 corres em 5 categorias (olheiro, imprensa, política, transferência, esquema) com energia, custo, cooldown, chance base, atributo, recompensas limpa/suja, prestígio, risco e efeitos especiais (descobrir atleta, hype, moral, esfriar risco).
+- `src/data/agent/players.ts`: gerador de jovens talentos com nomes BR/sul-americanos/europeus, valor de mercado (overall, potencial, idade, posição, região, hype, moral), salário, luvas e opções de % do passe.
+- `src/data/agent/businesses.ts` (5 empresas de lavagem), `items.ts` (consumíveis de energia + 10 itens de luxo com bônus), `staff.ts` (6 contratações), `news.ts` (17 eventos aleatórios + manchetes de venda, assinatura, evolução, patente e suspensão).
+- `src/data/agent/ranks.ts`: índice de patente, `RANK_SCALE`, custo de treino de atributo. `src/lib/random.ts` e `src/data/shared/names.ts` criados.
+
+**Próximo passo exato (Ciclo 3):** reescrever `src/stores/agentStore.ts` com tick de 1s (energia, lavagem, renda, decaimento de risco, salários de staff, evolução dos atletas, janela de 2 min a cada 6 min, temporada), `performAction`, assinar/treinar/renovar/vender atletas, treinar atributos, comprar empresas/itens/staff, suspensão FIFA com cronômetro e pagamento de advogados, progresso offline limitado a 2 h.
