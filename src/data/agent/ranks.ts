@@ -1,0 +1,43 @@
+import type { AgentRank, AgentResources, AgentAttributes } from '../../types/agent'
+
+export const AGENT_RANKS: AgentRank[] = [
+  { id: 'olheiro-varzea', name: 'Olheiro de Várzea', minPrestige: 0 },
+  { id: 'agente-local', name: 'Agente Local', minPrestige: 500 },
+  { id: 'empresario-serie-b', name: 'Empresário Série B', minPrestige: 2500 },
+  { id: 'tubarao-serie-a', name: 'Tubarão da Série A', minPrestige: 10000 },
+  { id: 'superagente-fifa', name: 'Superagente FIFA', minPrestige: 40000 },
+]
+
+export const getAgentRank = (prestige: number): AgentRank => {
+  let current = AGENT_RANKS[0]
+  for (const rank of AGENT_RANKS) {
+    if (prestige >= rank.minPrestige) current = rank
+  }
+  return current
+}
+
+export const getNextAgentRank = (prestige: number): AgentRank | null =>
+  AGENT_RANKS.find((rank) => rank.minPrestige > prestige) ?? null
+
+export const AGENT_STARTING_RESOURCES: AgentResources = {
+  cleanCash: 5000,
+  dirtyCash: 0,
+  energy: 100,
+  maxEnergy: 100,
+  prestige: 0,
+  risk: 0,
+}
+
+export const AGENT_STARTING_ATTRIBUTES: AgentAttributes = {
+  labia: 5,
+  contatos: 5,
+  olhoClinico: 5,
+  frieza: 5,
+}
+
+export const AGENT_ATTRIBUTE_LABELS: Record<keyof AgentAttributes, { name: string; hint: string }> = {
+  labia: { name: 'Lábia', hint: 'Negociação de salários e comissões' },
+  contatos: { name: 'Contatos', hint: 'Acesso a dirigentes e jornalistas' },
+  olhoClinico: { name: 'Olho Clínico', hint: 'Encontrar jovens talentos' },
+  frieza: { name: 'Frieza', hint: 'Blindagem contra crises e CPIs' },
+}
