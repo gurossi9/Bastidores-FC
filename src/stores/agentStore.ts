@@ -1,62 +1,816 @@
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
-import { AGENT_STARTING_ATTRIBUTES, AGENT_STARTING_RESOURCES } from '../data/agent/ranks'
-import type { AgentAttributes, AgentProfile, AgentResources } from '../types/agent'
+import { getActionById } from '../data/agent/actions'
+import { businessUpgradeCost, getBusiness } from '../data/agent/businesses'
+import { getItem } from '../data/agent/items'
+import {
+  fillTemplate,
+  PROMOTION_HEADLINES,
+  RANDOM_EVENTS,
+  RANK_UP_HEADLINES,
+  SALE_HEADLINES,
+  SIGNING_HEADLINES,
+  SUSPENSION_HEADLINES,
+} from '../data/agent/news'
+import { createScouted, createStartingScouted, playerMarketSalary, playerMarketValue } from '../data/agent/players'
+import {
+  AGENT_STARTING_ATTRIBUTES,
+  AGENT_STARTING_RESOURCES,
+  ATTRIBUTE_MAX,
+  ATTRIBUTE_TRAINING_ENERGY,
+  attributeTrainingCost,
+  getAgentRank,
+  RANK_SCALE,
+} from '../data/agent/ranks'
+import { CLUBS_BY_REGION, getNextRegion, getRegion } from '../data/agent/regions'
+import { getStaff } from '../data/agent/staff'
+import {
+  actionSuccessChance,
+  BASE_RISK_DECAY_PER_MIN,
+  businessPerMinute,
+  effectiveAttributes,
+  effectiveMaxEnergy,
+  ENERGY_REGEN_PER_SECOND,
+  lawyerCost,
+  MANUAL_LAUNDER_FEE,
+  MANUAL_LAUNDER_RISK,
+  MAX_NEWS,
+  MAX_OFFLINE_SECONDS,
+  MAX_SCOUTED,
+  riskReduction,
+  rosterIncomePerMin,
+  rosterLimit,
+  saleOffer,
+  scoutBonusFor,
+  staffTotals,
+  suspensionSeconds,
+  transferUpInfo,
+  windowStatus,
+} from '../lib/agentEngine'
+import { clamp, formatMoney } from '../lib/format'
+import { chance, pick, randInt, uid, weightedPick } from '../lib/random'
+import type {
+  ActionResult,
+  AgentAttributeKey,
+  AgentAttributes,
+  AgentPlayer,
+  AgentProfile,
+  AgentResources,
+  AgentStats,
+  NewsItem,
+  NewsTone,
+  ScoutedPlayer,
+} from '../types/agent'
+
+export interface OpResult {
+  ok: boolean
+  message: string
+}
 
 export interface AgentPersistedState {
   profile: AgentProfile | null
   resources: AgentResources
   attributes: AgentAttributes
+  roster: AgentPlayer[]
+  scouted: ScoutedPlayer[]
+  businesses: Record<string, number>
+  items: string[]
+  staff: string[]
+  cooldowns: Record<string, number>
+  news: NewsItem[]
+  suspendedUntil: number | null
+  lastTick: number
+  cycleAnchor: number
+  seasonIndex: number
+  nextEventAt: number
+  windowSalesCycle: number
+  windowSalesCount: number
+  stats: AgentStats
 }
 
 interface AgentState extends AgentPersistedState {
+  lastResult: ActionResult | null
   startCareer: (agentName: string, agencyName: string) => void
   resetCareer: () => void
   hydrateAgent: (data: AgentPersistedState) => void
+  tick: (now: number) => void
+  performAction: (actionId: string) => OpResult
+  clearResult: () => void
+  trainAttribute: (key: AgentAttributeKey) => OpResult
+  signPlayer: (playerId: string, share: number) => OpResult
+  dismissScouted: (playerId: string) => void
+  trainPlayer: (playerId: string) => OpResult
+  renewContract: (playerId: string) => OpResult
+  sellPlayer: (playerId: string, underTable: boolean) => OpResult
+  transferUp: (playerId: string) => OpResult
+  releasePlayer: (playerId: string) => OpResult
+  upgradeBusiness: (businessId: string) => OpResult
+  buyItem: (itemId: string) => OpResult
+  hireStaff: (staffId: string) => OpResult
+  fireStaff: (staffId: string) => OpResult
+  launderManually: () => OpResult
+  payLawyers: () => OpResult
 }
 
-export const AGENT_DEFAULTS: AgentPersistedState = {
+const emptyStats = (): AgentStats => ({
+  actionsDone: 0,
+  actionsFailed: 0,
+  totalEarnedClean: 0,
+  totalEarnedDirty: 0,
+  totalLaundered: 0,
+  playersSigned: 0,
+  playersSold: 0,
+  biggestSale: 0,
+  windowSales: 0,
+  suspensions: 0,
+})
+
+const freshState = (now: number): AgentPersistedState => ({
   profile: null,
   resources: { ...AGENT_STARTING_RESOURCES },
   attributes: { ...AGENT_STARTING_ATTRIBUTES },
+  roster: [],
+  scouted: [],
+  businesses: {},
+  items: [],
+  staff: [],
+  cooldowns: {},
+  news: [],
+  suspendedUntil: null,
+  lastTick: now,
+  cycleAnchor: now,
+  seasonIndex: 0,
+  nextEventAt: now + 60000,
+  windowSalesCycle: -1,
+  windowSalesCount: 0,
+  stats: emptyStats(),
+})
+
+export const AGENT_DEFAULTS: AgentPersistedState = freshState(0)
+
+const makeNews = (headline: string, tone: NewsTone, at: number): NewsItem => ({ id: uid('news'), at, headline, tone })
+
+const pushNews = (list: NewsItem[], items: NewsItem[]): NewsItem[] => [...items.reverse(), ...list].slice(0, MAX_NEWS)
+
+const fail = (message: string): OpResult => ({ ok: false, message })
+
+/** Aplica ganho de prestígio e gera notícia de nova patente quando muda. */
+const withPrestige = (
+  state: AgentPersistedState,
+  delta: number,
+  now: number,
+): { prestige: number; news: NewsItem[] } => {
+  const before = getAgentRank(state.resources.prestige)
+  const prestige = Math.max(0, state.resources.prestige + delta)
+  const after = getAgentRank(prestige)
+  const news: NewsItem[] = []
+  if (after.index > before.index && state.profile) {
+    news.push(
+      makeNews(
+        fillTemplate(pick(RANK_UP_HEADLINES), { agent: state.profile.agentName, rank: after.name }),
+        'good',
+        now,
+      ),
+    )
+  }
+  return { prestige, news }
+}
+
+/** Evolui um atleta com XP de treino, respeitando o potencial. */
+const applyXp = (player: AgentPlayer, xp: number): { player: AgentPlayer; levels: number } => {
+  let trainingXp = player.trainingXp + xp
+  let overall = player.overall
+  let levels = 0
+  while (trainingXp >= 100 && overall < player.potential) {
+    trainingXp -= 100
+    overall += 1
+    levels += 1
+  }
+  if (overall >= player.potential) trainingXp = Math.min(trainingXp, 99)
+  return { player: { ...player, trainingXp, overall }, levels }
 }
 
 export const useAgentStore = create<AgentState>()(
   persist(
-    (set) => ({
-      ...AGENT_DEFAULTS,
-      startCareer: (agentName, agencyName) =>
+    (set, get) => ({
+      ...freshState(Date.now()),
+      lastResult: null,
+
+      startCareer: (agentName, agencyName) => {
+        const now = Date.now()
+        const profile: AgentProfile = { agentName: agentName.trim(), agencyName: agencyName.trim(), startedAt: now }
         set({
-          profile: {
-            agentName: agentName.trim(),
-            agencyName: agencyName.trim(),
-            startedAt: Date.now(),
+          ...freshState(now),
+          profile,
+          scouted: createStartingScouted(now),
+          news: [
+            makeNews(`${profile.agencyName} abre as portas numa sala alugada em cima de uma padaria.`, 'neutral', now),
+          ],
+          lastResult: null,
+        })
+      },
+
+      resetCareer: () => set({ ...freshState(Date.now()), lastResult: null }),
+
+      hydrateAgent: (data) => {
+        const now = Date.now()
+        const base = freshState(now)
+        set({
+          ...base,
+          ...data,
+          resources: { ...base.resources, ...data.resources },
+          attributes: { ...base.attributes, ...data.attributes },
+          stats: { ...base.stats, ...data.stats },
+          lastTick: data.lastTick || now,
+          cycleAnchor: data.cycleAnchor || now,
+          lastResult: null,
+        })
+      },
+
+      tick: (now) => {
+        const s = get()
+        if (!s.profile) return
+        const dt = clamp((now - s.lastTick) / 1000, 0, MAX_OFFLINE_SECONDS)
+        if (dt <= 0) return
+        const minutes = dt / 60
+        const news: NewsItem[] = []
+        const vars = { agent: s.profile.agentName, agency: s.profile.agencyName }
+
+        const res = { ...s.resources }
+        let staff = [...s.staff]
+        const stats = { ...s.stats }
+        const attrs = effectiveAttributes(s.attributes, s.items, staff)
+        const maxEnergy = effectiveMaxEnergy(res, s.items)
+
+        // Energia
+        res.energy = Math.min(maxEnergy, res.energy + dt * ENERGY_REGEN_PER_SECOND)
+
+        // Salários da equipe (demite o mais caro se o caixa não cobre)
+        let payroll = staffTotals(staff).salaryPerMin * minutes
+        while (payroll > res.cleanCash && staff.length > 0) {
+          const priciest = [...staff].sort((a, b) => (getStaff(b)?.salaryPerMin ?? 0) - (getStaff(a)?.salaryPerMin ?? 0))[0]
+          staff = staff.filter((id) => id !== priciest)
+          news.push(makeNews(`${getStaff(priciest)?.name ?? 'Funcionário'} pediu demissão por salário atrasado.`, 'bad', now))
+          payroll = staffTotals(staff).salaryPerMin * minutes
+        }
+        res.cleanCash -= payroll
+        const totals = staffTotals(staff)
+
+        // Empresas: lavagem e renda passiva
+        const biz = businessPerMinute(s.businesses, totals.launderBonus)
+        const processed = Math.min(res.dirtyCash, biz.launder * minutes)
+        res.dirtyCash -= processed
+        const launderedClean = processed * (1 - biz.fee)
+        res.cleanCash += launderedClean + biz.income * minutes
+        stats.totalLaundered += launderedClean
+
+        // Renda da carteira
+        res.cleanCash += rosterIncomePerMin(s.roster) * minutes
+
+        // Decaimento do risco (não cai durante suspensão)
+        if (!s.suspendedUntil) {
+          res.risk = Math.max(0, res.risk - (BASE_RISK_DECAY_PER_MIN + totals.riskDecayPerMin + biz.riskReductionPerMin) * minutes)
+        }
+
+        // Atletas: hype, moral e evolução natural dos jovens
+        let roster = s.roster.map((p) => {
+          let player: AgentPlayer = {
+            ...p,
+            hype: Math.max(0, p.hype - minutes),
+            morale: clamp(p.morale + (70 - p.morale) * Math.min(1, 0.02 * minutes) + biz.morale * minutes, 0, 100),
+          }
+          if (player.age < 24) {
+            const result = applyXp(player, (0.6 + player.morale / 200) * minutes * (24 - player.age) * 0.25)
+            if (result.levels > 0 && chance(0.5)) {
+              news.push(makeNews(fillTemplate(pick(PROMOTION_HEADLINES), { player: player.nickname }), 'good', now))
+            }
+            player = result.player
+          }
+          return player
+        })
+
+        // Temporadas: idade, contratos e declínio
+        const ws = windowStatus(now, s.cycleAnchor)
+        let seasonIndex = s.seasonIndex
+        while (seasonIndex < ws.cycleIndex) {
+          seasonIndex += 1
+          const kept: AgentPlayer[] = []
+          for (const p of roster) {
+            const aged: AgentPlayer = { ...p, age: p.age + 0.5, contractYears: p.contractYears - 0.5 }
+            if (aged.age >= 31 && chance(0.6)) aged.overall = Math.max(35, aged.overall - randInt(1, 2))
+            if (aged.contractYears <= 0) {
+              news.push(makeNews(`${p.nickname} ficou sem contrato e assinou com outra agência.`, 'bad', now))
+              continue
+            }
+            kept.push(aged)
+          }
+          roster = kept
+        }
+
+        // Observados expiram
+        const scouted = s.scouted.filter((sp) => sp.expiresAt > now)
+
+        // Fim da suspensão
+        let suspendedUntil = s.suspendedUntil
+        if (suspendedUntil && now >= suspendedUntil) {
+          suspendedUntil = null
+          res.risk = 60
+          news.push(makeNews(`Suspensão encerrada. ${s.profile.agentName} volta ao mercado sob vigilância.`, 'neutral', now))
+        }
+
+        // Evento aleatório (no máximo um por tick)
+        let nextEventAt = s.nextEventAt
+        let prestigeDelta = 0
+        if (now >= nextEventAt) {
+          const rank = getAgentRank(res.prestige)
+          const eligible = RANDOM_EVENTS.filter((e) => e.minRank <= rank.index)
+          const event = weightedPick(eligible)
+          const scale = RANK_SCALE[rank.index]
+          const e = event.effect
+          if (e.cleanCash) res.cleanCash = Math.max(0, res.cleanCash + e.cleanCash * scale)
+          if (e.dirtyCash) res.dirtyCash = Math.max(0, res.dirtyCash + e.dirtyCash * scale)
+          if (e.risk) res.risk = clamp(res.risk + e.risk * riskReduction(attrs.frieza), 0, 100)
+          if (e.energy) res.energy = clamp(res.energy + e.energy, 0, maxEnergy)
+          if (e.prestige) prestigeDelta += e.prestige * (1 + rank.index * 0.5)
+          if (e.morale && roster.length > 0) {
+            const target = pick(roster)
+            roster = roster.map((p) => (p.id === target.id ? { ...p, morale: clamp(p.morale + (e.morale ?? 0), 0, 100) } : p))
+          }
+          news.push(makeNews(fillTemplate(event.headline, vars), event.tone, now))
+          nextEventAt = now + randInt(55, 115) * 1000
+        }
+
+        const prestige = withPrestige({ ...s, resources: res }, prestigeDelta, now)
+        res.prestige = prestige.prestige
+        news.push(...prestige.news)
+
+        // Risco no máximo dispara suspensão
+        if (!suspendedUntil && res.risk >= 100) {
+          suspendedUntil = now + suspensionSeconds(attrs.frieza) * 1000
+          res.dirtyCash *= 0.6
+          stats.suspensions += 1
+          news.push(makeNews(fillTemplate(pick(SUSPENSION_HEADLINES), vars), 'scandal', now))
+        }
+
+        set({
+          resources: res,
+          staff,
+          roster,
+          scouted,
+          stats,
+          seasonIndex,
+          suspendedUntil,
+          nextEventAt,
+          lastTick: now,
+          news: news.length ? pushNews(s.news, news) : s.news,
+        })
+      },
+
+      performAction: (actionId) => {
+        const s = get()
+        const now = Date.now()
+        const action = getActionById(actionId)
+        if (!s.profile || !action) return fail('Ação indisponível.')
+        if (s.suspendedUntil) return fail('Você está suspenso pela FIFA.')
+        const rank = getAgentRank(s.resources.prestige)
+        if (rank.index < action.minRank) return fail('Sua patente ainda não permite esse corre.')
+        if ((s.cooldowns[actionId] ?? 0) > now) return fail('Esse contato ainda está esfriando.')
+        if (s.resources.energy < action.energyCost) return fail('Energia insuficiente. Tome um café.')
+        if (s.resources.cleanCash < action.cashCost) return fail('Caixa limpo insuficiente.')
+        if ((action.effect === 'hype-player' || action.effect === 'morale-player') && s.roster.length === 0) {
+          return fail('Você precisa de pelo menos um atleta na carteira.')
+        }
+
+        const attrs = effectiveAttributes(s.attributes, s.items, s.staff)
+        const success = Math.random() < actionSuccessChance(action, attrs, s.staff, s.resources.prestige, s.resources.risk)
+        const res = { ...s.resources }
+        const stats = { ...s.stats, actionsDone: s.stats.actionsDone + 1 }
+        res.energy -= action.energyCost
+        res.cleanCash -= action.cashCost
+        const riskMult = riskReduction(attrs.frieza)
+        const labiaMult = 1 + Math.max(0, attrs.labia - 5) * 0.005
+        let clean = 0
+        let dirty = 0
+        let prestigeGain = 0
+        let riskGain = 0
+        let roster = s.roster
+        let scouted = s.scouted
+        const news: NewsItem[] = []
+        let text = action.successText
+
+        if (success) {
+          clean = Math.round(randInt(action.cleanReward[0], action.cleanReward[1]) * labiaMult)
+          dirty = Math.round(randInt(action.dirtyReward[0], action.dirtyReward[1]) * labiaMult)
+          prestigeGain = action.prestige
+          riskGain = action.riskOnSuccess * riskMult
+          stats.totalEarnedClean += clean
+          stats.totalEarnedDirty += dirty
+
+          if (action.effect === 'discover-player') {
+            const found = createScouted(action.region, scoutBonusFor(attrs, s.staff), now)
+            scouted = [found, ...s.scouted].slice(0, MAX_SCOUTED)
+            text = `${action.successText} Novo nome na lista: ${found.player.nickname} (${found.player.position}, ${found.player.age} anos).`
+          }
+          if (action.effect === 'hype-player') {
+            const target = pick(s.roster)
+            roster = s.roster.map((p) => (p.id === target.id ? { ...p, hype: Math.min(100, p.hype + 30) } : p))
+            text = `${action.successText} (${target.nickname} ganhou hype.)`
+          }
+          if (action.effect === 'morale-player') {
+            roster = s.roster.map((p) => ({ ...p, morale: Math.min(100, p.morale + 12) }))
+          }
+          if (action.effect === 'cool-risk') {
+            riskGain = -35
+          }
+        } else {
+          stats.actionsFailed += 1
+          riskGain = action.riskOnFail * riskMult
+          clean = -Math.min(res.cleanCash, action.failCashLoss)
+          prestigeGain = -Math.round(action.prestige * 0.2)
+          text = action.failText
+        }
+
+        res.cleanCash += clean
+        res.dirtyCash += dirty
+        res.risk = clamp(res.risk + riskGain, 0, 100)
+        const prestige = withPrestige({ ...s, resources: res }, prestigeGain, now)
+        res.prestige = prestige.prestige
+        news.push(...prestige.news)
+
+        let suspendedUntil = s.suspendedUntil
+        if (res.risk >= 100) {
+          suspendedUntil = now + suspensionSeconds(attrs.frieza) * 1000
+          res.dirtyCash *= 0.6
+          stats.suspensions += 1
+          news.push(makeNews(fillTemplate(pick(SUSPENSION_HEADLINES), { agent: s.profile.agentName, agency: s.profile.agencyName }), 'scandal', now))
+        }
+
+        const result: ActionResult = {
+          actionId,
+          success,
+          text,
+          clean,
+          dirty,
+          prestige: prestigeGain,
+          risk: riskGain,
+          at: now,
+        }
+        set({
+          resources: res,
+          stats,
+          roster,
+          scouted,
+          suspendedUntil,
+          cooldowns: { ...s.cooldowns, [actionId]: now + action.cooldown * 1000 },
+          lastResult: result,
+          news: news.length ? pushNews(s.news, news) : s.news,
+        })
+        return { ok: success, message: text }
+      },
+
+      clearResult: () => set({ lastResult: null }),
+
+      trainAttribute: (key) => {
+        const s = get()
+        const level = s.attributes[key]
+        if (level >= ATTRIBUTE_MAX) return fail('Atributo no máximo.')
+        const cost = attributeTrainingCost(level)
+        if (s.resources.cleanCash < cost) return fail('Caixa limpo insuficiente.')
+        if (s.resources.energy < ATTRIBUTE_TRAINING_ENERGY) return fail('Energia insuficiente.')
+        set({
+          attributes: { ...s.attributes, [key]: level + 1 },
+          resources: {
+            ...s.resources,
+            cleanCash: s.resources.cleanCash - cost,
+            energy: s.resources.energy - ATTRIBUTE_TRAINING_ENERGY,
           },
-          resources: { ...AGENT_STARTING_RESOURCES },
-          attributes: { ...AGENT_STARTING_ATTRIBUTES },
-        }),
-      resetCareer: () =>
+        })
+        return { ok: true, message: 'Treino concluído.' }
+      },
+
+      signPlayer: (playerId, share) => {
+        const s = get()
+        const now = Date.now()
+        const found = s.scouted.find((sp) => sp.player.id === playerId)
+        if (!found || !s.profile) return fail('Atleta não está mais disponível.')
+        if (s.roster.length >= rosterLimit(getAgentRank(s.resources.prestige).index)) {
+          return fail('Carteira cheia para sua patente.')
+        }
+        const cost = found.signingFee + Math.round((playerMarketValue(found.player) * share) / 100)
+        if (s.resources.cleanCash < cost) return fail(`Precisa de ${formatMoney(cost)} no caixa limpo.`)
+        const player: AgentPlayer = { ...found.player, ownership: share, signedAt: now }
         set({
-          profile: null,
-          resources: { ...AGENT_STARTING_RESOURCES },
-          attributes: { ...AGENT_STARTING_ATTRIBUTES },
-        }),
-      hydrateAgent: (data) =>
+          roster: [...s.roster, player],
+          scouted: s.scouted.filter((sp) => sp.player.id !== playerId),
+          resources: { ...s.resources, cleanCash: s.resources.cleanCash - cost },
+          stats: { ...s.stats, playersSigned: s.stats.playersSigned + 1 },
+          news: pushNews(s.news, [
+            makeNews(fillTemplate(pick(SIGNING_HEADLINES), { player: player.nickname, agency: s.profile.agencyName }), 'good', now),
+          ]),
+        })
+        return { ok: true, message: `${player.nickname} assinou com ${share}% do passe na agência.` }
+      },
+
+      dismissScouted: (playerId) => set((s) => ({ scouted: s.scouted.filter((sp) => sp.player.id !== playerId) })),
+
+      trainPlayer: (playerId) => {
+        const s = get()
+        const player = s.roster.find((p) => p.id === playerId)
+        if (!player) return fail('Atleta não encontrado.')
+        if (player.overall >= player.potential) return fail('Chegou ao teto do potencial.')
+        const cost = getRegion(player.region).trainingCost
+        if (s.resources.cleanCash < cost) return fail('Caixa limpo insuficiente.')
+        if (s.resources.energy < 8) return fail('Energia insuficiente.')
+        const attrs = effectiveAttributes(s.attributes, s.items, s.staff)
+        const ageFactor = player.age < 22 ? 1.3 : player.age < 27 ? 1 : 0.6
+        const xp = (30 + attrs.olhoClinico * 0.6) * ageFactor * (0.7 + player.morale / 330)
+        const { player: trained, levels } = applyXp(player, xp)
         set({
-          profile: data.profile,
-          resources: { ...AGENT_STARTING_RESOURCES, ...data.resources },
-          attributes: { ...AGENT_STARTING_ATTRIBUTES, ...data.attributes },
-        }),
+          roster: s.roster.map((p) => (p.id === playerId ? { ...trained, morale: Math.min(100, trained.morale + 2) } : p)),
+          resources: { ...s.resources, cleanCash: s.resources.cleanCash - cost, energy: s.resources.energy - 8 },
+        })
+        return { ok: true, message: levels > 0 ? `${player.nickname} subiu para ${trained.overall} de overall!` : 'Treino concluído.' }
+      },
+
+      renewContract: (playerId) => {
+        const s = get()
+        const player = s.roster.find((p) => p.id === playerId)
+        if (!player) return fail('Atleta não encontrado.')
+        if (s.resources.energy < 10) return fail('Energia insuficiente.')
+        const cost = Math.round(player.salary * 1.5)
+        if (s.resources.cleanCash < cost) return fail(`Precisa de ${formatMoney(cost)} para as luvas.`)
+        const attrs = effectiveAttributes(s.attributes, s.items, s.staff)
+        const ok = Math.random() < clamp(0.55 + (attrs.labia - 5) * 0.008 + (player.morale - 50) * 0.006, 0.15, 0.95)
+        set({
+          resources: { ...s.resources, cleanCash: s.resources.cleanCash - cost, energy: s.resources.energy - 10 },
+          roster: s.roster.map((p) =>
+            p.id !== playerId
+              ? p
+              : ok
+                ? {
+                    ...p,
+                    contractYears: 4,
+                    salary: Math.round(Math.max(p.salary, playerMarketSalary(p.overall, p.region)) * 1.12),
+                    morale: Math.min(100, p.morale + 10),
+                  }
+                : { ...p, morale: Math.max(0, p.morale - 10) },
+          ),
+        })
+        return ok
+          ? { ok: true, message: `${player.nickname} renovou por 4 anos com aumento.` }
+          : { ok: false, message: `${player.nickname} recusou a proposta e ficou chateado.` }
+      },
+
+      sellPlayer: (playerId, underTable) => {
+        const s = get()
+        const now = Date.now()
+        const player = s.roster.find((p) => p.id === playerId)
+        if (!player || !s.profile) return fail('Atleta não encontrado.')
+        const ws = windowStatus(now, s.cycleAnchor)
+        if (!ws.open) return fail('A janela de transferências está fechada.')
+        if (s.suspendedUntil) return fail('Você está suspenso pela FIFA.')
+        const attrs = effectiveAttributes(s.attributes, s.items, s.staff)
+        const total = Math.round((saleOffer(player, attrs.labia, ws.cycleIndex) * player.ownership) / 100)
+        const res = { ...s.resources }
+        let clean = total
+        let dirty = 0
+        if (underTable) {
+          const boosted = Math.round(total * 1.25)
+          clean = Math.round(boosted * 0.5)
+          dirty = boosted - clean
+          res.risk = clamp(res.risk + 9 * riskReduction(attrs.frieza), 0, 100)
+        }
+        res.cleanCash += clean
+        res.dirtyCash += dirty
+        const club = pick(CLUBS_BY_REGION[player.region])
+        const sameWindow = s.windowSalesCycle === ws.cycleIndex
+        const prestige = withPrestige({ ...s, resources: res }, Math.round(10 + Math.log10(Math.max(10, total)) * 15), now)
+        res.prestige = prestige.prestige
+        set({
+          roster: s.roster.filter((p) => p.id !== playerId),
+          resources: res,
+          windowSalesCycle: ws.cycleIndex,
+          windowSalesCount: sameWindow ? s.windowSalesCount + 1 : 1,
+          stats: {
+            ...s.stats,
+            playersSold: s.stats.playersSold + 1,
+            windowSales: s.stats.windowSales + 1,
+            biggestSale: Math.max(s.stats.biggestSale, clean + dirty),
+            totalEarnedClean: s.stats.totalEarnedClean + clean,
+            totalEarnedDirty: s.stats.totalEarnedDirty + dirty,
+          },
+          news: pushNews(s.news, [
+            makeNews(fillTemplate(pick(SALE_HEADLINES), { player: player.nickname, club, agency: s.profile.agencyName }), 'good', now),
+            ...prestige.news,
+          ]),
+        })
+        return {
+          ok: true,
+          message: underTable
+            ? `${player.nickname} vendido: ${formatMoney(clean)} limpo + ${formatMoney(dirty)} por fora.`
+            : `${player.nickname} vendido por ${formatMoney(clean)} (sua parte).`,
+        }
+      },
+
+      transferUp: (playerId) => {
+        const s = get()
+        const now = Date.now()
+        const player = s.roster.find((p) => p.id === playerId)
+        if (!player || !s.profile) return fail('Atleta não encontrado.')
+        const ws = windowStatus(now, s.cycleAnchor)
+        if (!ws.open) return fail('A janela de transferências está fechada.')
+        if (s.suspendedUntil) return fail('Você está suspenso pela FIFA.')
+        const attrs = effectiveAttributes(s.attributes, s.items, s.staff)
+        const info = transferUpInfo(player, getAgentRank(s.resources.prestige).index, attrs.labia)
+        const next = getNextRegion(player.region)
+        if (!info.possible || !next) return fail(info.reason)
+        const club = pick(CLUBS_BY_REGION[next.id])
+        const moved: AgentPlayer = {
+          ...player,
+          region: next.id,
+          club,
+          salary: playerMarketSalary(player.overall, next.id),
+          contractYears: 4,
+          morale: Math.min(100, player.morale + 15),
+        }
+        const res = { ...s.resources, cleanCash: s.resources.cleanCash + info.commission }
+        const prestige = withPrestige({ ...s, resources: res }, 30 + next.minRank * 60, now)
+        res.prestige = prestige.prestige
+        const sameWindow = s.windowSalesCycle === ws.cycleIndex
+        set({
+          roster: s.roster.map((p) => (p.id === playerId ? moved : p)),
+          resources: res,
+          windowSalesCycle: ws.cycleIndex,
+          windowSalesCount: sameWindow ? s.windowSalesCount + 1 : 1,
+          stats: {
+            ...s.stats,
+            windowSales: s.stats.windowSales + 1,
+            totalEarnedClean: s.stats.totalEarnedClean + info.commission,
+          },
+          news: pushNews(s.news, [
+            makeNews(`${player.nickname} é o novo reforço do ${club} (${next.short}). A ${s.profile.agencyName} segue com ${player.ownership}% do passe.`, 'good', now),
+            ...prestige.news,
+          ]),
+        })
+        return { ok: true, message: `${player.nickname} subiu para ${next.short}. Comissão de ${formatMoney(info.commission)}.` }
+      },
+
+      releasePlayer: (playerId) => {
+        const s = get()
+        const player = s.roster.find((p) => p.id === playerId)
+        if (!player) return fail('Atleta não encontrado.')
+        set({ roster: s.roster.filter((p) => p.id !== playerId) })
+        return { ok: true, message: `${player.nickname} foi liberado da agência.` }
+      },
+
+      upgradeBusiness: (businessId) => {
+        const s = get()
+        const def = getBusiness(businessId)
+        if (!def) return fail('Empresa desconhecida.')
+        const level = s.businesses[businessId] ?? 0
+        if (level >= def.maxLevel) return fail('Nível máximo.')
+        if (getAgentRank(s.resources.prestige).index < def.minRank) return fail('Patente insuficiente.')
+        const cost = businessUpgradeCost(def, level)
+        if (s.resources.cleanCash < cost) return fail('Caixa limpo insuficiente.')
+        set({
+          businesses: { ...s.businesses, [businessId]: level + 1 },
+          resources: { ...s.resources, cleanCash: s.resources.cleanCash - cost },
+        })
+        return { ok: true, message: level === 0 ? `${def.name} inaugurada!` : `${def.name} subiu para o nível ${level + 1}.` }
+      },
+
+      buyItem: (itemId) => {
+        const s = get()
+        const def = getItem(itemId)
+        if (!def) return fail('Item desconhecido.')
+        if (getAgentRank(s.resources.prestige).index < def.minRank) return fail('Patente insuficiente.')
+        if (s.resources.cleanCash < def.price) return fail('Caixa limpo insuficiente.')
+        if (def.category === 'consumivel') {
+          const max = effectiveMaxEnergy(s.resources, s.items)
+          if (s.resources.energy >= max) return fail('Energia já está cheia.')
+          set({
+            resources: {
+              ...s.resources,
+              cleanCash: s.resources.cleanCash - def.price,
+              energy: Math.min(max, s.resources.energy + def.energy),
+            },
+          })
+          return { ok: true, message: `+${def.energy} de energia.` }
+        }
+        if (s.items.includes(itemId)) return fail('Você já tem esse item.')
+        set({ items: [...s.items, itemId], resources: { ...s.resources, cleanCash: s.resources.cleanCash - def.price } })
+        return { ok: true, message: `${def.name} comprado.` }
+      },
+
+      hireStaff: (staffId) => {
+        const s = get()
+        const def = getStaff(staffId)
+        if (!def) return fail('Profissional desconhecido.')
+        if (s.staff.includes(staffId)) return fail('Já contratado.')
+        if (getAgentRank(s.resources.prestige).index < def.minRank) return fail('Patente insuficiente.')
+        if (s.resources.cleanCash < def.hireCost) return fail('Caixa limpo insuficiente.')
+        set({ staff: [...s.staff, staffId], resources: { ...s.resources, cleanCash: s.resources.cleanCash - def.hireCost } })
+        return { ok: true, message: `${def.name} contratado.` }
+      },
+
+      fireStaff: (staffId) => {
+        const s = get()
+        if (!s.staff.includes(staffId)) return fail('Não faz parte da equipe.')
+        set({ staff: s.staff.filter((id) => id !== staffId) })
+        return { ok: true, message: 'Contrato encerrado.' }
+      },
+
+      launderManually: () => {
+        const s = get()
+        if (s.resources.dirtyCash < 100) return fail('Pouco Caixa 2 para esquentar.')
+        if (s.suspendedUntil) return fail('Contas bloqueadas durante a suspensão.')
+        const attrs = effectiveAttributes(s.attributes, s.items, s.staff)
+        const amount = s.resources.dirtyCash
+        const clean = Math.round(amount * (1 - MANUAL_LAUNDER_FEE))
+        set({
+          resources: {
+            ...s.resources,
+            dirtyCash: 0,
+            cleanCash: s.resources.cleanCash + clean,
+            risk: clamp(s.resources.risk + MANUAL_LAUNDER_RISK * riskReduction(attrs.frieza), 0, 100),
+          },
+          stats: { ...s.stats, totalLaundered: s.stats.totalLaundered + clean },
+        })
+        return { ok: true, message: `O doleiro devolveu ${formatMoney(clean)} limpos.` }
+      },
+
+      payLawyers: () => {
+        const s = get()
+        if (!s.suspendedUntil) return fail('Você não está suspenso.')
+        const cost = lawyerCost(s.resources.prestige, s.resources.cleanCash)
+        if (s.resources.cleanCash < cost) return fail(`Os advogados cobram ${formatMoney(cost)}.`)
+        const now = Date.now()
+        set({
+          suspendedUntil: null,
+          resources: { ...s.resources, cleanCash: s.resources.cleanCash - cost, risk: 70 },
+          news: pushNews(s.news, [makeNews('Liminar derruba a suspensão. Os advogados mandaram a fatura.', 'neutral', now)]),
+        })
+        return { ok: true, message: 'Liminar concedida. Suspensão derrubada.' }
+      },
     }),
     {
       name: 'bastidores-fc:agent',
-      version: 1,
+      version: 2,
       storage: createJSONStorage(() => localStorage),
-      partialize: (state): AgentPersistedState => ({
-        profile: state.profile,
-        resources: state.resources,
-        attributes: state.attributes,
+      migrate: (persisted) => {
+        const now = Date.now()
+        const base = freshState(now)
+        const data = (persisted ?? {}) as Partial<AgentPersistedState>
+        return {
+          ...base,
+          ...data,
+          resources: { ...base.resources, ...data.resources },
+          attributes: { ...base.attributes, ...data.attributes },
+          stats: { ...base.stats, ...data.stats },
+          scouted: data.scouted ?? (data.profile ? createStartingScouted(now) : []),
+        } as AgentState
+      },
+      partialize: (s): AgentPersistedState => ({
+        profile: s.profile,
+        resources: s.resources,
+        attributes: s.attributes,
+        roster: s.roster,
+        scouted: s.scouted,
+        businesses: s.businesses,
+        items: s.items,
+        staff: s.staff,
+        cooldowns: s.cooldowns,
+        news: s.news,
+        suspendedUntil: s.suspendedUntil,
+        lastTick: s.lastTick,
+        cycleAnchor: s.cycleAnchor,
+        seasonIndex: s.seasonIndex,
+        nextEventAt: s.nextEventAt,
+        windowSalesCycle: s.windowSalesCycle,
+        windowSalesCount: s.windowSalesCount,
+        stats: s.stats,
       }),
     },
   ),
 )
+
+export const selectAgentPersisted = (s: AgentState): AgentPersistedState => ({
+  profile: s.profile,
+  resources: s.resources,
+  attributes: s.attributes,
+  roster: s.roster,
+  scouted: s.scouted,
+  businesses: s.businesses,
+  items: s.items,
+  staff: s.staff,
+  cooldowns: s.cooldowns,
+  news: s.news,
+  suspendedUntil: s.suspendedUntil,
+  lastTick: s.lastTick,
+  cycleAnchor: s.cycleAnchor,
+  seasonIndex: s.seasonIndex,
+  nextEventAt: s.nextEventAt,
+  windowSalesCycle: s.windowSalesCycle,
+  windowSalesCount: s.windowSalesCount,
+  stats: s.stats,
+})

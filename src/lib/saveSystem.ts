@@ -1,4 +1,4 @@
-import { AGENT_DEFAULTS, useAgentStore, type AgentPersistedState } from '../stores/agentStore'
+import { AGENT_DEFAULTS, selectAgentPersisted, useAgentStore, type AgentPersistedState } from '../stores/agentStore'
 import { PRESIDENT_DEFAULTS, usePresidentStore, type PresidentPersistedState } from '../stores/presidentStore'
 import { SHARED_DEFAULTS, useSharedStore, type SharedPersistedState } from '../stores/sharedStore'
 import type { SaveFile } from '../types/game'
@@ -19,11 +19,7 @@ export const buildSaveFile = (): SaveFile => {
     volume: shared.volume,
     lastPlayed: shared.lastPlayed,
   }
-  const agentData: AgentPersistedState = {
-    profile: agent.profile,
-    resources: agent.resources,
-    attributes: agent.attributes,
-  }
+  const agentData: AgentPersistedState = selectAgentPersisted(agent)
   const presidentData: PresidentPersistedState = {
     profile: president.profile,
     resources: president.resources,

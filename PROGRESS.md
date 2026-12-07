@@ -4,15 +4,15 @@ Arquivo de rastreio entre execuções. Leia antes de começar qualquer ciclo e a
 
 ## Estado atual
 
-- **Último ciclo concluído:** Ciclo 2 — Dados Ricos do Modo Empresário (2026-12-07)
-- **Próximo ciclo:** **Ciclo 3 — Engine do Modo Empresário**
+- **Último ciclo concluído:** Ciclo 3 — Engine do Modo Empresário (2026-12-07)
+- **Próximo ciclo:** **Ciclo 4 — UI do Modo Empresário (QG & Bastidores)**
 - **Build:** `npm run build` passando sem erros de TypeScript
 
 ## Roadmap
 
 - [x] Ciclo 1 — Setup, Arquitetura Multi-Modo & Hub Inicial
 - [x] Ciclo 2 — Dados Ricos do Modo Empresário
-- [ ] Ciclo 3 — Engine do Modo Empresário (`agentStore.ts`)
+- [x] Ciclo 3 — Engine do Modo Empresário (`agentStore.ts`)
 - [ ] Ciclo 4 — UI Modo Empresário (Parte 1: QG & Bastidores)
 - [ ] Ciclo 5 — UI Modo Empresário (Parte 2: Carteira, Empresas & VIP)
 - [ ] Ciclo 6 — Dados Ricos do Modo Cartola/Presidente
@@ -78,3 +78,12 @@ Chaves de LocalStorage: `bastidores-fc:shared`, `bastidores-fc:agent`, `bastidor
 - `src/data/agent/ranks.ts`: índice de patente, `RANK_SCALE`, custo de treino de atributo. `src/lib/random.ts` e `src/data/shared/names.ts` criados.
 
 **Próximo passo exato (Ciclo 3):** reescrever `src/stores/agentStore.ts` com tick de 1s (energia, lavagem, renda, decaimento de risco, salários de staff, evolução dos atletas, janela de 2 min a cada 6 min, temporada), `performAction`, assinar/treinar/renovar/vender atletas, treinar atributos, comprar empresas/itens/staff, suspensão FIFA com cronômetro e pagamento de advogados, progresso offline limitado a 2 h.
+
+### Ciclo 3 — 2026-12-07
+**Construído:** motor completo do Modo Empresário.
+- `src/lib/agentEngine.ts`: constantes (janela de 120 s a cada ciclo de 360 s, regeneração de energia 1/3 por s, decaimento de risco, offline máx. 2 h), atributos efetivos (base + itens + staff), chance de sucesso dos corres (atributo, patente, staff, penalidade de risco alto), redução de risco pela Frieza, status da janela, oferta estável por janela (`saleOffer`), subida de região (`transferUpInfo`), custo de advogados e tempo de suspensão, lavagem/renda por minuto das empresas, renda da carteira, limite de carteira por patente.
+- `src/stores/agentStore.ts` (persist v2 com migração): `tick(now)` processa energia, salários da equipe (demissão automática se faltar caixa), lavagem de Caixa 2 com taxa, renda passiva, decaimento de risco, hype/moral, evolução natural dos jovens, temporadas (idade +0,5, contrato −0,5, declínio após 31, saída sem contrato), expiração dos observados, fim da suspensão, eventos aleatórios escalados pela patente e notícia de nova patente. Ações: `performAction`, `trainAttribute`, `signPlayer`, `dismissScouted`, `trainPlayer`, `renewContract`, `sellPlayer` (limpo ou com parte por fora), `transferUp` (mantém % e recebe comissão), `releasePlayer`, `upgradeBusiness`, `buyItem`, `hireStaff`, `fireStaff`, `launderManually` (doleiro), `payLawyers`. Risco em 100% → suspensão FIFA com cronômetro e 40% do Caixa 2 confiscado.
+- `src/hooks/useGameClock.ts`: `useInterval` (loop de 1 s) e `useNow`. Loop ligado no `AgentMode`.
+- `saveSystem` exporta o estado completo do Empresário via `selectAgentPersisted`.
+
+**Próximo passo exato (Ciclo 4):** layout do Empresário com header de status fixo e navegação por abas; aba QG (treino de atributos, feed de notícias, equipe, suspensão) e aba Bastidores (corres filtrados por região/categoria com chance calculada e cooldown).

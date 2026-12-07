@@ -1,5 +1,6 @@
 import { Banknote, Briefcase, ShieldAlert, Star, Wallet, Zap } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
+import { useInterval } from '../../hooks/useGameClock'
 import { AGENT_ATTRIBUTE_LABELS, getAgentRank, getNextAgentRank } from '../../data/agent/ranks'
 import { formatMoney } from '../../lib/format'
 import { useAgentStore } from '../../stores/agentStore'
@@ -139,6 +140,8 @@ export function AgentMode() {
   const goTo = useSharedStore((s) => s.goTo)
   const profile = useAgentStore((s) => s.profile)
   const resetCareer = useAgentStore((s) => s.resetCareer)
+  const tick = useAgentStore((s) => s.tick)
+  useInterval(tick, 1000, profile !== null)
   const [confirmReset, setConfirmReset] = useState(false)
 
   return (
