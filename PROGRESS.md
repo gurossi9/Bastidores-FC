@@ -4,8 +4,8 @@ Arquivo de rastreio entre execuções. Leia antes de começar qualquer ciclo e a
 
 ## Estado atual
 
-- **Último ciclo concluído:** Ciclo 7 — Engine do Modo Cartola (2026-12-07)
-- **Próximo ciclo:** **Ciclo 8 — UI do Modo Cartola (Gabinete & Futebol)**
+- **Último ciclo concluído:** Ciclo 8 — UI do Modo Cartola (Gabinete & Futebol) (2026-12-07)
+- **Próximo ciclo:** **Ciclo 9 — UI do Modo Cartola (Política, Estádio & Finanças)**
 - **Build:** `npm run build` passando sem erros de TypeScript
 
 ## Roadmap
@@ -17,7 +17,7 @@ Arquivo de rastreio entre execuções. Leia antes de começar qualquer ciclo e a
 - [x] Ciclo 5 — UI Modo Empresário (Parte 2: Carteira, Empresas & VIP)
 - [x] Ciclo 6 — Dados Ricos do Modo Cartola/Presidente
 - [x] Ciclo 7 — Engine do Modo Cartola (`presidentStore.ts`)
-- [ ] Ciclo 8 — UI Modo Cartola (Parte 1: Gabinete & Futebol)
+- [x] Ciclo 8 — UI Modo Cartola (Parte 1: Gabinete & Futebol)
 - [ ] Ciclo 9 — UI Modo Cartola (Parte 2: Política, Estádio & Finanças)
 - [ ] Ciclo 10 — Saves globais, Conquistas & Áudio
 - [ ] Ciclo 11 — Polimento, Balanceamento & Responsividade
@@ -126,3 +126,14 @@ Chaves de LocalStorage: `bastidores-fc:shared`, `bastidores-fc:agent`, `bastidor
 - Balanceamento validado com simulações automáticas de 6 temporadas (ticket e TV por divisão, salários e valores de transferência ajustados; aprovação volta devagar para 50%).
 
 **Próximo passo exato (Ciclo 8):** layout do Presidente com header político/financeiro e abas; Gabinete (resumo financeiro, aprovação, crises com escolhas, notícias) e Futebol (escalação, mercado, técnico, bicho, jogar rodada com relatório, tabela ao vivo, Libertadores).
+
+### Ciclo 8 — 2026-12-07
+**Construído:** UI do Cartola, parte 1.
+- `PresidentHeader`: escudo, clube, divisão/temporada/rodada, cofre, patrimônio, energia política, aprovação (vermelha perto do impeachment), pressão e alerta de impeachment. No mobile, 2 linhas (dinheiro em cima, barras embaixo).
+- `PlayRoundButton`: próximo adversário, mando, clássico, força do rival, arbitragem amiga e botão Jogar (bloqueado com crise aberta).
+- `CabinetTab` (Gabinete): crises com opções (energia, chance, custo no cofre/bolso, aviso de encerrar gestão), resumo financeiro da última rodada, folha, dívida, sócios, patrocínio, alerta de cofre negativo, placar de V/E/D, títulos e crises e plantão de notícias.
+- `FootballTab` (Futebol): força do time detalhada, elenco por posição com escalar/tirar, lesões e venda; autoescalar; mercado com medalhões; tabela ao vivo com zonas de acesso, Libertadores e rebaixamento e forma; chaveamento da Libertadores; bicho por vitória; troca de técnico.
+- `PresidentModals`: relatório do jogo (placar, gols ordenados por minuto, lesões, público, saldo), fim de temporada e tela de fim de gestão (impeachment ou SAF) com recomeço em clube menor mantendo o patrimônio.
+- Motor: `repairLineup` substitui titulares lesionados automaticamente.
+
+**Próximo passo exato (Ciclo 9):** abas Articulação Política (14 ações por frente, com custo, efeitos, escândalo e cooldown), Estádio & CT (obras, sócio-torcedor, patrocínios) e Cofre & Patrimônio (dívida, empréstimos, desvio, bônus, aporte, SAF).

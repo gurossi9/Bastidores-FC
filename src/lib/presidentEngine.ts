@@ -101,6 +101,19 @@ export const autoLineup = (squad: SquadPlayer[]): SquadPlayer[] => {
   return squad.map((p) => ({ ...p, starter: chosen.has(p.id) }))
 }
 
+/** Tira lesionados do time titular e completa com o melhor reserva apto, de preferência da mesma posição. */
+export const repairLineup = (squad: SquadPlayer[]): SquadPlayer[] => {
+  const result = squad.map((p) => (p.starter && p.injuredRounds > 0 ? { ...p, starter: false } : p))
+  const removed = squad.filter((p) => p.starter && p.injuredRounds > 0)
+  for (const out of removed) {
+    const bench = result
+      .filter((p) => !p.starter && p.injuredRounds === 0)
+      .sort((a, b) => Number(b.position === out.position) - Number(a.position === out.position) || b.overall - a.overall)[0]
+    if (bench) bench.starter = true
+  }
+  return result
+}
+
 /** Titulares efetivos: os marcados e aptos; completa com os melhores aptos se faltar gente. */
 export const effectiveStarters = (squad: SquadPlayer[]): SquadPlayer[] => {
   const fit = squad.filter((p) => p.injuredRounds === 0)

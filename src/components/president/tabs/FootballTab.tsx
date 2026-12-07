@@ -1,0 +1,321 @@
+import { Activity, ArrowDownUp, Crown, ShoppingCart, Star, Trophy, UserCog, Wand2 } from 'lucide-react'
+import { POSITION_LABELS } from '../../../data/agent/players'
+import { getDivision, LEAGUE_RULES } from '../../../data/president/divisions'
+import { COACHES, getCoach, transferValue } from '../../../data/president/squadPool'
+import { formatCompactMoney } from '../../../lib/format'
+import { BONUS_BASE, BONUS_LABELS, LIBERTADORES_STAGES, sortTable, teamStrength, USER_CLUB_ID } from '../../../lib/presidentEngine'
+import { usePresidentStore } from '../../../stores/presidentStore'
+import { notify } from '../../../stores/toastStore'
+import type { Position } from '../../../types/agent'
+import type { BonusLevel, SquadPlayer } from '../../../types/president'
+import { ActionButton, MiniBar, Pill, Section } from '../../shared/ui'
+import { PlayRoundButton } from '../PlayRoundButton'
+import { ClubCrest, RivalBadge } from '../ClubCrest'
+
+const POSITION_ORDER: Position[] = ['GOL', 'ZAG', 'LAT', 'VOL', 'MEI', 'PNT', 'ATA']
+
+const STAGE_LABEL: Record<(typeof LIBERTADORES_STAGES)[number], string> = {
+  oitavas: 'Oitavas',
+  quartas: 'Quartas',
+  semi: 'Semifinal',
+  final: 'Final',
+}
+
+function PlayerRow({ p, onToggle, onSell }: { p: SquadPlayer; onToggle: () => void; onSell: () => void }) {
+  return (
+    <li
+      className={`flex items-center gap-2 rounded-xl border px-2.5 py-2 ${
+        p.starter ? 'border-money/40 bg-money/5' : 'border-line bg-bg/40'
+      } ${p.injuredRounds > 0 ? 'opacity-60' : ''}`}
+    >
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-pressed={p.starter}
+        aria-label={p.starter ? `Tirar ${p.nickname} do time titular` : `Escalar ${p.nickname}`}
+        className={`flex h-9 w-9 shrink-0 flex-col items-center justify-center rounded-lg border text-[10px] font-bold ${
+          p.starter ? 'border-money bg-money text-black' : 'border-line text-muted'
+        }`}
+      >
+        {p.position}
+      </button>
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-1 truncate text-sm font-semibold">
+          {p.isStar ? <Star size={12} className="shrink-0 text-gold" aria-label="Medalhão" /> : null}
+          {p.nickname}
+          {p.injuredRounds > 0 ? <span className="text-[10px] font-normal text-crisis">🚑 {p.injuredRounds}r</span> : null}
+        </div>
+        <div className="flex items-center gap-2 text-[10px] text-muted">
+          <span>{p.age} anos</span>
+          <span className="w-14">
+            <MiniBar value={p.morale} accent={p.morale < 40 ? 'crisis' : 'money'} />
+          </span>
+          <span>Entrega {Math.round(p.workRate * 100)}%</span>
+        </div>
+      </div>
+      <span className="font-display text-2xl text-white tabular-nums">{p.overall}</span>
+      <button
+        type="button"
+        onClick={onSell}
+        className="rounded-lg border border-line px-2 py-1 text-[10px] text-muted hover:border-crisis/50 hover:text-crisis"
+        title={`Vender por ${formatCompactMoney(Math.round(transferValue(p) * 0.85))}`}
+      >
+        Vender
+      </button>
+    </li>
+  )
+}
+
+export function FootballTab() {
+  const profile = usePresidentStore((s) => s.profile)
+  const squad = usePresidentStore((s) => s.squad)
+  const market = usePresidentStore((s) => s.market)
+  const coachId = usePresidentStore((s) => s.coachId)
+  const bonusLevel = usePresidentStore((s) => s.bonusLevel)
+  const table = usePresidentStore((s) => s.table)
+  const rivals = usePresidentStore((s) => s.rivals)
+  const division = usePresidentStore((s) => s.division)
+  const vault = usePresidentStore((s) => s.resources.clubVault)
+  const libertadores = usePresidentStore((s) => s.libertadores)
+  const st = usePresidentStore.getState
+
+  if (!profile) return null
+  const strength = teamStrength(squad, coachId, bonusLevel)
+  const coach = getCoach(coachId)
+  const rules = LEAGUE_RULES[division]
+  const sorted = sortTable(table)
+  const starters = squad.filter((p) => p.starter).length
+  const bySquadOrder = [...squad].sort(
+    (a, b) => POSITION_ORDER.indexOf(a.position) - POSITION_ORDER.indexOf(b.position) || b.overall - a.overall,
+  )
+
+  return (
+    <div className="space-y-4">
+      <PlayRoundButton />
+
+      <div className="grid gap-4 lg:grid-cols-[1fr_400px]">
+        <div className="space-y-4">
+          <Section
+            title={`Elenco (${squad.length}) · titulares ${starters}/11`}
+            icon={<Activity size={14} className="text-money" aria-hidden="true" />}
+            action={
+              <ActionButton size="sm" variant="ghost" onClick={() => st().autoPick()}>
+                <Wand2 size={12} aria-hidden="true" /> Autoescalar
+              </ActionButton>
+            }
+          >
+            <div className="mb-3 grid grid-cols-4 gap-1.5 text-center text-[11px]">
+              <div className="rounded-xl border border-gold/40 bg-gold/10 p-1.5">
+                <div className="text-muted">Força</div>
+                <div className="font-display text-2xl leading-none text-gold">{Math.round(strength.total)}</div>
+              </div>
+              <div className="rounded-xl border border-line p-1.5">
+                <div className="text-muted">Média XI</div>
+                <div className="font-semibold">{strength.base.toFixed(1)}</div>
+              </div>
+              <div className="rounded-xl border border-line p-1.5">
+                <div className="text-muted">Técnico</div>
+                <div className="font-semibold">+{strength.coach}</div>
+              </div>
+              <div className="rounded-xl border border-line p-1.5">
+                <div className="text-muted">Moral/entrega</div>
+                <div className={`font-semibold ${strength.morale + strength.effort < 0 ? 'text-crisis' : 'text-money'}`}>
+                  {(strength.morale + strength.effort).toFixed(1)}
+                </div>
+              </div>
+            </div>
+            <p className="mb-2 text-[11px] text-muted">Toque na posição para escalar ou tirar do time. Medalhões vendem ingresso, mas nem sempre correm.</p>
+            <ul className="space-y-1.5">
+              {bySquadOrder.map((p) => (
+                <PlayerRow
+                  key={p.id}
+                  p={p}
+                  onToggle={() => {
+                    const r = st().toggleStarter(p.id)
+                    if (!r.ok) notify(r)
+                  }}
+                  onSell={() => notify(st().sellPlayer(p.id))}
+                />
+              ))}
+            </ul>
+          </Section>
+
+          <Section title="Mercado da temporada" icon={<ShoppingCart size={14} className="text-gold" aria-hidden="true" />}>
+            <ul className="grid gap-2 sm:grid-cols-2">
+              {market.map((p) => {
+                const fee = transferValue(p)
+                return (
+                  <li key={p.id} className={`rounded-2xl border p-3 ${p.isStar ? 'border-gold/50 bg-gold/5' : 'border-line bg-bg/40'}`}>
+                    <div className="flex items-start gap-2">
+                      <span className="font-display text-3xl leading-none tabular-nums">{p.overall}</span>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1 truncate font-semibold">
+                          {p.isStar ? <Crown size={12} className="text-gold" aria-label="Medalhão" /> : null}
+                          {p.nickname}
+                        </div>
+                        <div className="text-[11px] text-muted">
+                          {POSITION_LABELS[p.position]} · {p.age} anos · entrega {Math.round(p.workRate * 100)}%
+                        </div>
+                      </div>
+                    </div>
+                    <div className="mt-2 flex flex-wrap gap-1">
+                      <Pill accent="crisis">Salário {formatCompactMoney(p.salary)}/rod.</Pill>
+                      {p.isStar ? <Pill accent="gold">Fama {p.fame}</Pill> : null}
+                    </div>
+                    <ActionButton
+                      size="sm"
+                      accent="gold"
+                      className="mt-2 w-full"
+                      disabled={vault < fee}
+                      onClick={() => notify(st().buyPlayer(p.id))}
+                    >
+                      Contratar · {formatCompactMoney(fee)}
+                    </ActionButton>
+                  </li>
+                )
+              })}
+            </ul>
+          </Section>
+        </div>
+
+        <div className="space-y-4">
+          <Section title={`Tabela · ${getDivision(division).short}`} icon={<Trophy size={14} className="text-gold" aria-hidden="true" />}>
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="text-[10px] text-muted uppercase">
+                    <th className="py-1 text-left">#</th>
+                    <th className="py-1 text-left">Clube</th>
+                    <th className="px-1.5 py-1 text-right">P</th>
+                    <th className="px-1.5 py-1 text-right">J</th>
+                    <th className="px-1.5 py-1 text-right">SG</th>
+                    <th className="hidden py-1 pl-1.5 text-right sm:table-cell">Forma</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {sorted.map((row, i) => {
+                    const pos = i + 1
+                    const isUser = row.clubId === USER_CLUB_ID
+                    const rival = rivals.find((r) => r.id === row.clubId)
+                    const zone =
+                      pos <= rules.promote
+                        ? 'border-l-money'
+                        : pos <= rules.libertadoresSpots
+                          ? 'border-l-gold'
+                          : rules.relegate > 0 && pos > sorted.length - rules.relegate
+                            ? 'border-l-crisis'
+                            : 'border-l-transparent'
+                    return (
+                      <tr key={row.clubId} className={`border-t border-line ${isUser ? 'bg-gold/10 font-semibold' : ''}`}>
+                        <td className={`border-l-2 py-1.5 pl-1.5 tabular-nums ${zone}`}>{pos}</td>
+                        <td className="py-1.5">
+                          <span className="flex items-center gap-1.5">
+                            {isUser ? (
+                              <ClubCrest short={profile.clubShort} colors={profile.colors} size={22} />
+                            ) : rival ? (
+                              <RivalBadge short={rival.short} color={rival.color} size={22} />
+                            ) : null}
+                            <span className="truncate">{isUser ? profile.clubName : (rival?.name ?? row.clubId)}</span>
+                          </span>
+                        </td>
+                        <td className="px-1.5 py-1.5 text-right font-semibold tabular-nums">{row.points}</td>
+                        <td className="px-1.5 py-1.5 text-right tabular-nums">{row.played}</td>
+                        <td className="px-1.5 py-1.5 text-right tabular-nums">{row.goalsFor - row.goalsAgainst}</td>
+                        <td className="hidden py-1.5 text-right sm:table-cell">
+                          <span className="inline-flex gap-0.5">
+                            {row.form.map((r, k) => (
+                              <span
+                                key={k}
+                                className={`h-2 w-2 rounded-full ${r === 'W' ? 'bg-money' : r === 'D' ? 'bg-zinc-500' : 'bg-crisis'}`}
+                              />
+                            ))}
+                          </span>
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+            <div className="mt-2 flex flex-wrap gap-2 text-[10px] text-muted">
+              {rules.promote > 0 ? <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-money" /> Acesso</span> : null}
+              {rules.libertadoresSpots > 0 ? <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-gold" /> Libertadores</span> : null}
+              {rules.relegate > 0 ? <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-crisis" /> Rebaixamento</span> : null}
+            </div>
+          </Section>
+
+          {libertadores ? (
+            <Section title="Copa Libertadores" icon={<Crown size={14} className="text-gold" aria-hidden="true" />}>
+              <ol className="grid grid-cols-4 gap-1.5 text-center text-[11px]">
+                {LIBERTADORES_STAGES.map((stage, i) => {
+                  const result = libertadores.results[i]
+                  return (
+                    <li
+                      key={stage}
+                      className={`rounded-xl border p-1.5 ${
+                        result ? (result.won ? 'border-money/50 text-money' : 'border-crisis/50 text-crisis') : i === libertadores.stageIndex && !libertadores.eliminated ? 'border-gold text-gold' : 'border-line text-muted'
+                      }`}
+                    >
+                      <div className="font-semibold">{STAGE_LABEL[stage]}</div>
+                      <div className="tabular-nums">{result ? `${result.goalsFor}×${result.goalsAgainst}` : '—'}</div>
+                    </li>
+                  )
+                })}
+              </ol>
+              <p className="mt-2 text-[11px] text-muted">
+                {libertadores.champion
+                  ? 'Campeão da América!'
+                  : libertadores.eliminated
+                    ? 'Eliminado. Ano que vem tem mais.'
+                    : 'Jogos nas rodadas 4, 8, 12 e 16, em campo neutro, com pênaltis em caso de empate.'}
+              </p>
+            </Section>
+          ) : null}
+
+          <Section title="Bicho por vitória" icon={<ArrowDownUp size={14} className="text-money" aria-hidden="true" />}>
+            <div className="grid grid-cols-2 gap-1.5">
+              {([0, 1, 2, 3] as BonusLevel[]).map((lvl) => (
+                <button
+                  key={lvl}
+                  type="button"
+                  onClick={() => st().setBonusLevel(lvl)}
+                  aria-pressed={bonusLevel === lvl}
+                  className={`rounded-xl border px-2 py-2 text-left text-xs ${
+                    bonusLevel === lvl ? 'border-money bg-money/10 text-money' : 'border-line text-muted hover:text-white'
+                  }`}
+                >
+                  <div className="font-semibold">{BONUS_LABELS[lvl]}</div>
+                  <div className="text-[10px]">{lvl === 0 ? 'Grátis' : `${formatCompactMoney(lvl * BONUS_BASE[division] * 11)} por vitória`}</div>
+                </button>
+              ))}
+            </div>
+          </Section>
+
+          <Section title="Comissão técnica" icon={<UserCog size={14} className="text-vip" aria-hidden="true" />}>
+            <div className="mb-2 rounded-xl border border-vip/40 bg-vip/5 p-2.5 text-sm">
+              <div className="font-semibold">{coach.name}</div>
+              <div className="text-[11px] text-muted">
+                {coach.style} · qualidade +{coach.quality} · {formatCompactMoney(coach.salary)}/rod.
+              </div>
+            </div>
+            <ul className="space-y-1.5">
+              {COACHES.filter((c) => c.id !== coachId).map((c) => (
+                <li key={c.id} className="flex items-center gap-2 rounded-xl border border-line bg-bg/40 p-2 text-xs">
+                  <div className="min-w-0 flex-1">
+                    <div className="font-semibold">{c.name}</div>
+                    <div className="text-[10px] text-muted">
+                      {c.style} · +{c.quality} · {formatCompactMoney(c.salary)}/rod.
+                    </div>
+                  </div>
+                  <ActionButton size="sm" accent="vip" variant="outline" disabled={vault < c.hireCost} onClick={() => notify(st().hireCoach(c.id))}>
+                    {c.hireCost > 0 ? formatCompactMoney(c.hireCost) : 'Grátis'}
+                  </ActionButton>
+                </li>
+              ))}
+            </ul>
+          </Section>
+        </div>
+      </div>
+    </div>
+  )
+}

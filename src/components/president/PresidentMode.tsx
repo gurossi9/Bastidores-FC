@@ -1,38 +1,18 @@
-import { Crown, Gavel, Landmark, Megaphone, PiggyBank, Users, Zap } from 'lucide-react'
+import { Landmark, RotateCcw, Shirt } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
-import {
-  CLUB_COLOR_PRESETS,
-  DIVISIONS,
-  IMPEACHMENT_THRESHOLD,
-  SUGGESTED_CLUBS,
-} from '../../data/president/divisions'
-import { formatMoney } from '../../lib/format'
+import { CLUB_COLOR_PRESETS, SUGGESTED_CLUBS } from '../../data/president/divisions'
 import { usePresidentStore } from '../../stores/presidentStore'
 import { useSharedStore } from '../../stores/sharedStore'
-import type { ClubColors } from '../../types/president'
-import { Modal } from '../shared/Modal'
+import { ConfirmModal } from '../shared/ConfirmModal'
 import { ModeTopBar } from '../shared/ModeTopBar'
-import { StatBar, StatTile } from '../shared/StatBar'
+import { TabNav, type TabDef } from '../shared/TabNav'
+import { ClubCrest } from './ClubCrest'
+import { GameOverScreen, MatchReportModal, SeasonSummaryModal } from './PresidentModals'
+import { PresidentHeader } from './PresidentHeader'
+import { CabinetTab } from './tabs/CabinetTab'
+import { FootballTab } from './tabs/FootballTab'
 
-function ClubCrest({ short, colors, size = 56 }: { short: string; colors: ClubColors; size?: number }) {
-  return (
-    <div
-      className="flex shrink-0 items-center justify-center rounded-2xl border-2 font-display tracking-wide"
-      style={{
-        width: size,
-        height: size,
-        fontSize: size * 0.38,
-        background: `linear-gradient(135deg, ${colors.primary} 0 50%, ${colors.secondary} 50% 100%)`,
-        borderColor: '#f59e0b',
-        color: '#09090b',
-        textShadow: '0 0 6px rgba(255,255,255,0.8)',
-      }}
-      aria-hidden="true"
-    >
-      {short || '???'}
-    </div>
-  )
-}
+type PresidentTab = 'gabinete' | 'futebol'
 
 function PresidentSetup() {
   const startCareer = usePresidentStore((s) => s.startCareer)
@@ -57,7 +37,7 @@ function PresidentSetup() {
         <ClubCrest short={clubShort.toUpperCase()} colors={colors} />
         <div>
           <h1 className="font-display text-4xl leading-none tracking-wide">Tome posse</h1>
-          <p className="text-xs text-muted">Série D · cofre no vermelho · conselho desconfiado</p>
+          <p className="text-xs text-muted">Série D · dívida de R$ 400 mil · conselho desconfiado</p>
         </div>
       </div>
 
@@ -140,90 +120,57 @@ function PresidentSetup() {
   )
 }
 
-function PresidentOverview() {
-  const profile = usePresidentStore((s) => s.profile)
-  const resources = usePresidentStore((s) => s.resources)
-  const division = usePresidentStore((s) => s.division)
-  const season = usePresidentStore((s) => s.season)
-  if (!profile) return null
-  const div = DIVISIONS.find((d) => d.id === division)
-  const atRisk = resources.approval < IMPEACHMENT_THRESHOLD + 10
+function PresidentGame() {
+  const [tab, setTab] = useState<PresidentTab>('gabinete')
+  const goTo = useSharedStore((s) => s.goTo)
+  const resetCareer = usePresidentStore((s) => s.resetCareer)
+  const crises = usePresidentStore((s) => s.crises.length)
+  const gameOver = usePresidentStore((s) => s.gameOver)
+  const [confirmReset, setConfirmReset] = useState(false)
+
+  const tabs: TabDef<PresidentTab>[] = [
+    { id: 'gabinete', label: 'Gabinete', icon: Landmark, badge: crises || undefined },
+    { id: 'futebol', label: 'Futebol', icon: Shirt },
+  ]
 
   return (
-    <div className="animate-fade-up space-y-4">
-      <section className="flex items-center gap-4 rounded-3xl border border-gold/30 bg-card p-5">
-        <ClubCrest short={profile.clubShort} colors={profile.colors} size={64} />
-        <div className="min-w-0">
-          <div className="text-xs font-semibold tracking-widest text-gold uppercase">
-            {div?.short} · Temporada {season}
-          </div>
-          <h1 className="font-display text-3xl leading-none tracking-wide sm:text-4xl">{profile.clubName}</h1>
-          <p className="mt-1 text-sm text-muted">Presidente {profile.presidentName}</p>
-        </div>
-      </section>
-
-      <section aria-label="Recursos" className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-        <StatTile label="Cofre do clube" value={formatMoney(resources.clubVault)} accent="money" icon={Landmark} />
-        <StatTile label="Patrimônio pessoal" value={formatMoney(resources.personalWealth)} accent="gold" icon={PiggyBank} />
-        <StatBar
-          label="Energia política"
-          value={resources.politicalEnergy}
-          max={resources.maxPoliticalEnergy}
-          accent="vip"
-          icon={Zap}
-        />
-        <StatBar
-          label="Aprovação"
-          value={resources.approval}
-          accent={atRisk ? 'crisis' : 'money'}
-          icon={Users}
-          display={`${Math.round(resources.approval)}%`}
-        />
-        <StatBar
-          label="Pressão mídia/STJD"
-          value={resources.mediaPressure}
-          accent="crisis"
-          icon={Megaphone}
-          display={`${Math.round(resources.mediaPressure)}%`}
-        />
-        <StatTile
-          label="Impeachment"
-          value={`< ${IMPEACHMENT_THRESHOLD}%`}
-          accent="crisis"
-          icon={Gavel}
-          hint="Aprovação mínima para seguir no cargo"
-        />
-      </section>
-
-      <section className="rounded-3xl border border-line bg-card p-5">
-        <h2 className="flex items-center gap-2 text-xs font-semibold tracking-widest text-muted uppercase">
-          <Crown size={14} className="text-gold" aria-hidden="true" /> Caminho até o topo
-        </h2>
-        <ol className="mt-3 grid grid-cols-5 gap-1.5">
-          {[...DIVISIONS].reverse().map((d) => {
-            const current = d.id === division
-            const reached = div ? d.tier >= div.tier : false
-            return (
-              <li
-                key={d.id}
-                className={`flex min-w-0 items-center justify-center rounded-xl border px-0.5 py-2 text-center text-[10px] leading-tight font-semibold hyphens-manual sm:text-[11px] ${
-                  current
-                    ? 'border-gold bg-gold/15 text-gold'
-                    : reached
-                      ? 'border-line text-zinc-300'
-                      : 'border-line text-zinc-600'
-                }`}
+    <div className="min-h-dvh pb-24 sm:pb-10">
+      <PresidentHeader onBack={() => goTo('hub')} />
+      {gameOver ? (
+        <main className="mx-auto max-w-5xl px-3 py-6 sm:px-4">
+          <GameOverScreen onNewCareer={resetCareer} />
+        </main>
+      ) : (
+        <>
+          <TabNav tabs={tabs} active={tab} onChange={setTab} accent="gold" />
+          <main className="animate-fade-up mx-auto max-w-5xl px-3 py-4 sm:px-4" key={tab}>
+            {tab === 'gabinete' ? <CabinetTab /> : null}
+            {tab === 'futebol' ? <FootballTab /> : null}
+            <div className="mt-8 flex justify-center">
+              <button
+                type="button"
+                onClick={() => setConfirmReset(true)}
+                className="flex items-center gap-1.5 text-xs text-muted transition hover:text-crisis"
               >
-                {d.id === 'libertadores' ? 'Liberta\u00addores' : d.short}
-              </li>
-            )
-          })}
-        </ol>
-      </section>
-
-      <p className="text-center text-xs text-muted">
-        Elenco, tabela, política e estádio abrem nas próximas atualizações.
-      </p>
+                <RotateCcw size={12} aria-hidden="true" /> Renunciar e recomeçar
+              </button>
+            </div>
+          </main>
+          <MatchReportModal />
+          <SeasonSummaryModal />
+        </>
+      )}
+      <ConfirmModal
+        open={confirmReset}
+        title="Renunciar ao cargo?"
+        body="A gestão atual será apagada e você assume um novo clube na Série D."
+        confirmLabel="Renunciar"
+        onConfirm={() => {
+          resetCareer()
+          setConfirmReset(false)
+        }}
+        onClose={() => setConfirmReset(false)}
+      />
     </div>
   )
 }
@@ -231,45 +178,13 @@ function PresidentOverview() {
 export function PresidentMode() {
   const goTo = useSharedStore((s) => s.goTo)
   const profile = usePresidentStore((s) => s.profile)
-  const resetCareer = usePresidentStore((s) => s.resetCareer)
-  const [confirmReset, setConfirmReset] = useState(false)
-
+  if (profile) return <PresidentGame />
   return (
     <div className="min-h-dvh">
-      <ModeTopBar
-        title="Cartola / Presidente"
-        subtitle={profile ? profile.clubName : 'Nova gestão'}
-        accent="gold"
-        onBack={() => goTo('hub')}
-        onReset={profile ? () => setConfirmReset(true) : undefined}
-      />
-      <main className="mx-auto max-w-5xl px-4 py-6">{profile ? <PresidentOverview /> : <PresidentSetup />}</main>
-
-      <Modal open={confirmReset} title="Renunciar à presidência" onClose={() => setConfirmReset(false)}>
-        <div className="p-6">
-          <h2 className="font-display text-3xl tracking-wide text-crisis">Renunciar ao cargo?</h2>
-          <p className="mt-2 text-sm text-muted">A gestão atual será apagada e você assume um novo clube na Série D.</p>
-          <div className="mt-6 grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={() => setConfirmReset(false)}
-              className="rounded-xl border border-line py-3 text-sm font-semibold hover:bg-card-hover"
-            >
-              Cancelar
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                resetCareer()
-                setConfirmReset(false)
-              }}
-              className="rounded-xl bg-crisis py-3 text-sm font-semibold text-white hover:bg-red-400"
-            >
-              Renunciar
-            </button>
-          </div>
-        </div>
-      </Modal>
+      <ModeTopBar title="Cartola / Presidente" subtitle="Nova gestão" accent="gold" onBack={() => goTo('hub')} />
+      <main className="mx-auto max-w-5xl px-4 py-6">
+        <PresidentSetup />
+      </main>
     </div>
   )
 }

@@ -25,6 +25,7 @@ import {
   effectiveStarters,
   emptyRow,
   expectedAttendance,
+  repairLineup,
   fanBaseFor,
   formPoints,
   generateFixtures,
@@ -363,7 +364,10 @@ export const usePresidentStore = create<PresidentState>()(
         const result: 'W' | 'D' | 'L' = gf > ga ? 'W' : gf === ga ? 'D' : 'L'
 
         const highlights: string[] = []
-        for (let i = 0; i < gf; i++) highlights.push(`⚽ ${pickScorer(starters)} ${randInt(1, 90)}'`)
+        const goals = Array.from({ length: gf }, () => ({ minute: randInt(1, 90), scorer: pickScorer(starters) })).sort(
+          (a, b) => a.minute - b.minute,
+        )
+        for (const g of goals) highlights.push(`⚽ ${g.scorer} ${g.minute}'`)
         if (ref > 0 && chance(0.5)) highlights.push('🟨 Arbitragem "caseira" ajudou em lances capitais')
         if (derby) highlights.push('🔥 Clássico regional')
 
@@ -498,6 +502,7 @@ export const usePresidentStore = create<PresidentState>()(
         })
         const newInjuries = squad.filter((p, i) => p.injuredRounds > 0 && s.squad[i]?.injuredRounds === 0)
         if (newInjuries.length) highlights.push(`🚑 Lesão: ${newInjuries.map((p) => p.nickname).join(', ')}`)
+        squad = repairLineup(squad)
 
         // ── Patrocínio
         const sponsorRoundsLeft = sponsor ? s.sponsorRoundsLeft - 1 : 0
