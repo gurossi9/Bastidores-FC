@@ -219,3 +219,5 @@ Chaves de LocalStorage: `bastidores-fc:shared`, `bastidores-fc:agent`, `bastidor
 - `netlify.toml` adicionado: build `npm run build`, publicação de `dist`, Node 22 e redirecionamento de SPA para `index.html`.
 - Primeiro deploy pronto (id `6b1715bb44bcd07c0bcf58fa`). O projeto nasceu com acesso restrito ao login da equipe Netlify.
 - Para novos deploys: `npx -y @netlify/mcp@latest --site-id 6248cc6c-5dab-4cf3-b56c-f5bfb833009b --proxy-path <url do proxy gerado pela ferramenta de deploy>` na raiz do repositório.
+- Senha de visitante pela Netlify recusada (erro 422, recurso de plano pago). Alternativa: `src/components/shared/AccessGate.tsx`, tela de senha no próprio jogo (SHA-256 da senha em `ACCESS_HASH`, acesso lembrado no LocalStorage). Segura visitantes casuais; não é proteção forte.
+- O login de equipe da Netlify continua ligado até o dono do projeto desligar em Visitor access.
