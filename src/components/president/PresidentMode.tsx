@@ -1,4 +1,4 @@
-import { Landmark, RotateCcw, Shirt } from 'lucide-react'
+import { Building, Landmark, RotateCcw, Shirt, Vote, Wallet } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { CLUB_COLOR_PRESETS, SUGGESTED_CLUBS } from '../../data/president/divisions'
 import { usePresidentStore } from '../../stores/presidentStore'
@@ -11,8 +11,11 @@ import { GameOverScreen, MatchReportModal, SeasonSummaryModal } from './Presiden
 import { PresidentHeader } from './PresidentHeader'
 import { CabinetTab } from './tabs/CabinetTab'
 import { FootballTab } from './tabs/FootballTab'
+import { PoliticsTab } from './tabs/PoliticsTab'
+import { StadiumTab } from './tabs/StadiumTab'
+import { VaultTab } from './tabs/VaultTab'
 
-type PresidentTab = 'gabinete' | 'futebol'
+type PresidentTab = 'gabinete' | 'futebol' | 'politica' | 'estadio' | 'cofre'
 
 function PresidentSetup() {
   const startCareer = usePresidentStore((s) => s.startCareer)
@@ -131,6 +134,9 @@ function PresidentGame() {
   const tabs: TabDef<PresidentTab>[] = [
     { id: 'gabinete', label: 'Gabinete', icon: Landmark, badge: crises || undefined },
     { id: 'futebol', label: 'Futebol', icon: Shirt },
+    { id: 'politica', label: 'Política', icon: Vote },
+    { id: 'estadio', label: 'Estádio', icon: Building },
+    { id: 'cofre', label: 'Cofre', icon: Wallet },
   ]
 
   return (
@@ -146,6 +152,9 @@ function PresidentGame() {
           <main className="animate-fade-up mx-auto max-w-5xl px-3 py-4 sm:px-4" key={tab}>
             {tab === 'gabinete' ? <CabinetTab /> : null}
             {tab === 'futebol' ? <FootballTab /> : null}
+            {tab === 'politica' ? <PoliticsTab /> : null}
+            {tab === 'estadio' ? <StadiumTab /> : null}
+            {tab === 'cofre' ? <VaultTab /> : null}
             <div className="mt-8 flex justify-center">
               <button
                 type="button"

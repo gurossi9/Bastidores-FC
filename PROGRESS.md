@@ -4,8 +4,8 @@ Arquivo de rastreio entre execuções. Leia antes de começar qualquer ciclo e a
 
 ## Estado atual
 
-- **Último ciclo concluído:** Ciclo 8 — UI do Modo Cartola (Gabinete & Futebol) (2026-12-07)
-- **Próximo ciclo:** **Ciclo 9 — UI do Modo Cartola (Política, Estádio & Finanças)**
+- **Último ciclo concluído:** Ciclo 9 — UI do Modo Cartola (Política, Estádio & Finanças) (2026-12-07)
+- **Próximo ciclo:** **Ciclo 10 — Saves, Conquistas & Áudio**
 - **Build:** `npm run build` passando sem erros de TypeScript
 
 ## Roadmap
@@ -18,7 +18,7 @@ Arquivo de rastreio entre execuções. Leia antes de começar qualquer ciclo e a
 - [x] Ciclo 6 — Dados Ricos do Modo Cartola/Presidente
 - [x] Ciclo 7 — Engine do Modo Cartola (`presidentStore.ts`)
 - [x] Ciclo 8 — UI Modo Cartola (Parte 1: Gabinete & Futebol)
-- [ ] Ciclo 9 — UI Modo Cartola (Parte 2: Política, Estádio & Finanças)
+- [x] Ciclo 9 — UI Modo Cartola (Parte 2: Política, Estádio & Finanças)
 - [ ] Ciclo 10 — Saves globais, Conquistas & Áudio
 - [ ] Ciclo 11 — Polimento, Balanceamento & Responsividade
 - [ ] Ciclos 12+ — Expansão (Modos 3 e 4)
@@ -137,3 +137,12 @@ Chaves de LocalStorage: `bastidores-fc:shared`, `bastidores-fc:agent`, `bastidor
 - Motor: `repairLineup` substitui titulares lesionados automaticamente.
 
 **Próximo passo exato (Ciclo 9):** abas Articulação Política (14 ações por frente, com custo, efeitos, escândalo e cooldown), Estádio & CT (obras, sócio-torcedor, patrocínios) e Cofre & Patrimônio (dívida, empréstimos, desvio, bônus, aporte, SAF).
+
+### Ciclo 9 — 2026-12-07
+**Construído:** UI do Cartola, parte 2. Modo Cartola jogável de ponta a ponta.
+- `PoliticsTab` (Articulação Política): painel de energia política, aprovação e rodadas de apito amigo; filtro por frente; 14 ações com custo em energia/cofre/bolso escalado pela divisão, efeitos (aprovação, pressão, arbitragem, moral), chance de escândalo (sobe com a pressão), cooldown e bloqueio por divisão.
+- `StadiumTab` (Estádio & CT): obras do estádio (capacidade e manutenção), CT (evolução e moral), sócio-torcedor (sócios e receita) com trilha de níveis; patrocínio master ativo e 8 propostas com luvas, exigência de aprovação e pressão.
+- `VaultTab` (Cofre & Patrimônio): cofre e patrimônio, dívida com juros e amortização, 3 empréstimos, bônus de gestão legal, aporte do próprio bolso e desvio de verba com confirmação e chance de auditoria; aviso sobre SAF.
+- `PresidentMode`: 5 abas (Gabinete com badge de crises, Futebol, Política, Estádio, Cofre).
+
+**Próximo passo exato (Ciclo 10):** saves com 3 slots no LocalStorage + exportar/importar JSON, conquistas cruzadas entre os modos com toast e Web Audio sintetizado (apito, moedas, flash, torcida, vaia) com volume.
