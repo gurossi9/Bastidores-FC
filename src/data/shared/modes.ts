@@ -7,14 +7,14 @@ export const GAME_MODES: GameModeDefinition[] = [
     name: 'Empresário da Bola',
     tagline: 'Da peneira da várzea às janelas internacionais.',
     description:
-      'Agencie garotos promissores, faça os corres de bastidores, plante notas na imprensa e monte um império de empresas para esquentar o Caixa 2 sem cair na malha da FIFA.',
+      'Agencie garotos promissores, faça as jogadas de bastidores, plante notas na imprensa e monte um império de empresas para esquentar o Caixa 2 sem cair na malha da FIFA.',
     availability: 'available',
     badge: 'Modo 1',
     accent: 'money',
     icon: 'briefcase',
     highlights: ['Carteira de atletas', 'Caixa 2 e lavagem', 'Transferências', 'Risco FIFA'],
     mechanics: [
-      { title: 'Corres de bastidores', description: 'Peneiras, matérias pagas, demissões cavadas e janelas forçadas.' },
+      { title: 'Jogadas de bastidores', description: 'Peneiras, matérias pagas, demissões cavadas e janelas forçadas.' },
       { title: 'Carteira de atletas', description: 'Compre percentuais de passe, treine e venda na janela.' },
       { title: 'Império de fachada', description: 'Assessoria, clínica, marketing esportivo e clube-satélite.' },
       { title: 'Mercado VIP', description: 'Carros, relógios, jatinho e uma equipe de peso.' },

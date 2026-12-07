@@ -35,7 +35,7 @@ export function VipTab() {
             const hired = staff.includes(def.id)
             const locked = rank.index < def.minRank
             const perks: string[] = []
-            if (def.successBonus) perks.push(`+${Math.round(def.successBonus * 100)}% chance nos corres`)
+            if (def.successBonus) perks.push(`+${Math.round(def.successBonus * 100)}% chance nas jogadas`)
             if (def.riskDecayPerMin) perks.push(`−${def.riskDecayPerMin}% risco/min`)
             if (def.scoutBonus) perks.push(`+${def.scoutBonus} potencial nos achados`)
             if (def.launderBonus) perks.push(`−${Math.round(def.launderBonus * 100)}% taxa de lavagem`)

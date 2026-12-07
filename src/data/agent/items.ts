@@ -9,7 +9,7 @@ export const ITEM_CATEGORY_LABELS: Record<ItemCategory, string> = {
 }
 
 export const ITEMS: ItemDef[] = [
-  { id: 'cafe', name: 'Café expresso duplo', description: 'O combustível de todo corre.', category: 'consumivel', minRank: 0, price: 25, bonuses: {}, energy: 15, maxEnergyBonus: 0 },
+  { id: 'cafe', name: 'Café expresso duplo', description: 'O combustível de toda jogada.', category: 'consumivel', minRank: 0, price: 25, bonuses: {}, energy: 15, maxEnergyBonus: 0 },
   { id: 'energetico', name: 'Energético de 473 ml', description: 'Taquicardia opcional.', category: 'consumivel', minRank: 0, price: 90, bonuses: {}, energy: 35, maxEnergyBonus: 0 },
   { id: 'spa', name: 'Dia de spa no hotel cinco estrelas', description: 'Recarrega tudo, inclusive o ego.', category: 'consumivel', minRank: 2, price: 6000, bonuses: {}, energy: 100, maxEnergyBonus: 0 },
 

@@ -6,7 +6,7 @@ Jogo web de estratégia sobre o poder e o submundo do futebol brasileiro, inspir
 
 ### 1. Empresário da Bola (disponível)
 Tempo real (tick de 1 s, progresso offline de até 2 h).
-- **Corres de bastidores**: 22 ações em 6 regiões (Várzea → Europa) e 5 categorias, com chance calculada por atributos, patente, equipe e risco.
+- **Jogadas de bastidores**: 22 ações em 6 regiões (Várzea → Europa) e 5 categorias, com chance calculada por atributos, patente, equipe e risco.
 - **Carteira de atletas**: observe garotos, compre 20/50/80% do passe, treine, renove, venda na janela (limpo ou com parte por fora) ou leve para uma região maior recebendo comissão.
 - **Caixa 2 e lavagem**: 5 empresas de fachada esquentam o dinheiro sujo por minuto; o doleiro faz na hora, mais caro.
 - **Risco FIFA**: em 100%, suspensão com cronômetro e confisco; advogados derrubam a punição.

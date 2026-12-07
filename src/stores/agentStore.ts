@@ -484,7 +484,7 @@ export const useAgentStore = create<AgentState>()(
         if (!s.profile || !action) return fail('Ação indisponível.')
         if (s.suspendedUntil) return fail('Você está suspenso pela FIFA.')
         const rank = getAgentRank(s.resources.prestige)
-        if (rank.index < action.minRank) return fail('Sua patente ainda não permite esse corre.')
+        if (rank.index < action.minRank) return fail('Sua patente ainda não permite essa jogada.')
         if ((s.cooldowns[actionId] ?? 0) > now) return fail('Esse contato ainda está esfriando.')
         if (s.resources.energy < action.energyCost) return fail('Energia insuficiente. Tome um café.')
         if (s.resources.cleanCash < action.cashCost) return fail('Caixa limpo insuficiente.')

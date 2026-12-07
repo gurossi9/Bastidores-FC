@@ -19,7 +19,7 @@ export interface AchievementDef {
 
 export const ACHIEVEMENTS: AchievementDef[] = [
   // Empresário
-  { id: 'primeiro-corre', name: 'Primeiro Corre', description: 'Faça seu primeiro corre de bastidores.', mode: 'agent', check: ({ agent }) => agent.stats.actionsDone >= 1 },
+  { id: 'primeiro-corre', name: 'Primeira Jogada', description: 'Faça sua primeira jogada de bastidores.', mode: 'agent', check: ({ agent }) => agent.stats.actionsDone >= 1 },
   { id: 'primeira-assinatura', name: 'Caneta Rápida', description: 'Assine o primeiro atleta da agência.', mode: 'agent', check: ({ agent }) => agent.stats.playersSigned >= 1 },
   { id: 'rei-da-janela', name: 'Rei da Janela', description: 'Feche 3 negócios numa mesma janela de transferências.', mode: 'agent', check: ({ agent }) => agent.windowSalesCount >= 3 },
   { id: 'lavanderia', name: 'Lavanderia Oficial', description: 'Esquente R$ 100 mil de Caixa 2.', mode: 'agent', check: ({ agent }) => agent.stats.totalLaundered >= 100000 },

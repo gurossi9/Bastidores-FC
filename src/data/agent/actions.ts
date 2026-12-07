@@ -504,7 +504,7 @@ export const AGENT_ACTIONS: AgentAction[] = [
     successText: 'O comitê arquivou as investigações sobre agentes. Que coincidência.',
     failText: 'O comitê foi adiado para depois da Copa.',
   },
-  // ───────────── NOVOS CORRES (HUMOR DE BASTIDOR) ─────────────
+  // ───────────── NOVAS JOGADAS (HUMOR DE BASTIDOR) ─────────────
   {
     id: 'dvd-enganador',
     name: 'Montar DVD de melhores momentos enganador',

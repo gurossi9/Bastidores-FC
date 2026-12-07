@@ -87,7 +87,7 @@ function AgentGame() {
 
   const tabs: TabDef<AgentTab>[] = [
     { id: 'qg', label: 'QG', icon: Home },
-    { id: 'bastidores', label: 'Corres', icon: Crosshair },
+    { id: 'bastidores', label: 'Jogadas', icon: Crosshair },
     { id: 'atletas', label: 'Atletas', icon: Users, badge: scoutedCount || undefined },
     { id: 'imperio', label: 'Império', icon: Building2 },
     { id: 'vip', label: 'VIP', icon: Gem },

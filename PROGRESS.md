@@ -275,3 +275,7 @@ O usuário pediu "mais futebol" com crime: negociação de contratos no estilo F
 - `PlayRoundButton`: "Ao vivo" (principal) e "Simular" (resultado direto).
 
 **Próximo passo exato (Ciclo 16):** generalizar a Libertadores num sistema de copas (`src/data/president/cups.ts`): Estadual (rodadas 1, 5, 9), Copa do Brasil (3, 7, 11, 14, 17) e Libertadores (4, 8, 12, 16), com prêmios, adversários por fase, títulos, conquistas e migração do estado antigo.
+
+## Ajuste — "Corres" vira "Jogadas" (Empresário)
+- Aba, botões ("Fazer a jogada"), modal de resultado, QG, VIP, Atletas, descrição do modo no hub, conquista ("Primeira Jogada") e item renomeados de "Corres" para "Jogadas".
+- O id interno da conquista (`primeiro-corre`) foi mantido para não quebrar saves existentes.

@@ -235,13 +235,13 @@ export function AthletesTab({ windowOpen }: { windowOpen: boolean }) {
       <Section
         title={`Na mira (${scouted.length})`}
         icon={<Search size={14} className="text-vip" aria-hidden="true" />}
-        action={<span className="text-[11px] text-muted">Faça corres de olheiro para achar mais</span>}
+        action={<span className="text-[11px] text-muted">Faça jogadas de olheiro para achar mais</span>}
       >
         {scouted.length === 0 ? (
           <EmptyState
             icon={<Search size={22} />}
             title="Nenhum garoto observado"
-            text="Vá aos Corres e observe peneiras para encontrar jovens talentos."
+            text="Vá às Jogadas e observe peneiras para encontrar jovens talentos."
           />
         ) : (
           <ul className="grid gap-3 md:grid-cols-2">

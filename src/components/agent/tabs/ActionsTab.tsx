@@ -166,14 +166,14 @@ export function ActionsTab() {
                 disabled={reason !== null}
                 onClick={() => performAction(a.id)}
               >
-                {reason ?? 'Fazer o corre'}
+                {reason ?? 'Fazer a jogada'}
               </ActionButton>
             </li>
           )
         })}
       </ul>
 
-      <Modal open={lastResult !== null} title="Resultado do corre" onClose={clearResult}>
+      <Modal open={lastResult !== null} title="Resultado da jogada" onClose={clearResult}>
         {lastResult ? (
           <div className="p-6">
             <div
