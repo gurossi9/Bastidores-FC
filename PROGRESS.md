@@ -4,8 +4,8 @@ Arquivo de rastreio entre execuções. Leia antes de começar qualquer ciclo e a
 
 ## Estado atual
 
-- **Último ciclo concluído:** Ciclo 12 — Atletas detalhados (2026-12-07)
-- **Próximo ciclo:** **Ciclo 13 — Mesa de negociação estilo Football Manager**
+- **Último ciclo concluído:** Ciclo 13 — Mesa de negociação estilo Football Manager (2026-12-07)
+- **Próximo ciclo:** **Ciclo 14 — Mercado real e modos conectados**
 - **Build:** `npm run build` passando sem erros de TypeScript
 
 ## Roadmap
@@ -22,7 +22,7 @@ Arquivo de rastreio entre execuções. Leia antes de começar qualquer ciclo e a
 - [x] Ciclo 10 — Saves globais, Conquistas & Áudio
 - [x] Ciclo 11 — Polimento, Balanceamento & Responsividade
 - [x] Ciclo 12 — Atletas detalhados (atributos, personalidade, forma, contrato)
-- [ ] Ciclo 13 — Mesa de negociação estilo Football Manager
+- [x] Ciclo 13 — Mesa de negociação estilo Football Manager
 - [ ] Ciclo 14 — Mercado real e modos conectados
 - [ ] Ciclo 15 — Partida ao vivo
 - [ ] Ciclo 16 — Copas (Estadual, Copa do Brasil, Libertadores)
@@ -242,3 +242,14 @@ O usuário pediu "mais futebol" com crime: negociação de contratos no estilo F
 - `App.tsx`: os dois modos viraram pacotes carregados sob demanda (`React.lazy`), eliminando o aviso de pacote acima de 500 KB.
 
 **Próximo passo exato (Ciclo 13):** `src/lib/negotiation.ts` (sessão com campos, demandas ideais por personalidade, avaliação, contraproposta, paciência, campos ilegais e denúncia) + `negotiationStore` + `NegotiationModal` estilo formulário do FM.
+
+### Ciclo 13 — 2026-12-07
+**Construído:** mesa de negociação no estilo do formulário de contrato do Football Manager.
+- `src/lib/negotiation.ts`: sessão genérica com campos (valor, exigência, direção, aspecto, peso, ilegal, recorrente), satisfação por campo, avaliação geral (pesos da personalidade, gosto por dinheiro por fora, custo de retorno, humor), resposta: aceita (≥ 0,95), contraproposta que cede nos campos pendentes, recusa, proposta ofensiva (< 0,5 gasta paciência em dobro), levanta da mesa quando a paciência acaba e denúncia de proposta ilegal (personalidades honestas). Frases do outro lado com humor.
+- `src/lib/contracts.ts`: três mesas prontas — clube → atleta (salário, duração, luvas, multa, bônus por gol, imagem; por fora do seu bolso e retorno para o presidente), compra do passe com o diretor do clube vendedor (valor, % de revenda, agrado ilegal) e agente → clube (salário, duração, luvas, multa, comissão da agência, comissão por fora para o Caixa 2).
+- `src/stores/negotiationStore.ts` + `NegotiationModal` (montado no `App`): clima da proposta, paciência, histórico da conversa, cada campo com menos/mais, controle deslizante, exigência e indicador (atende/perto/longe), área "Por baixo da mesa" em vermelho, assinatura ou fechamento.
+- Cartola: contratos com duração em temporadas; na virada saem de graça os que acabam (com tampão para não ficar abaixo de 14 atletas); `renewContract` aplica salário, duração e cláusulas, cobra luvas do cofre, por fora do bolso e soma retorno ao bolso; `negotiationFailed` bloqueia novas conversas por 3 rodadas e, na denúncia, sobe investigação, pressão e derruba aprovação. Novo recurso `investigation` (0–100).
+- Empresário: "Negociar renovação" substitui a renovação por sorte (gasta 10 de energia); `applyContract` atualiza o contrato, paga comissão (limpo) e por fora (Caixa 2, com risco); denúncia sobe o risco e bloqueia o clube por 4 min.
+- Balanceamento validado por simulação das 7 personalidades nas 3 mesas.
+
+**Próximo passo exato (Ciclo 14):** compra de jogador no Cartola em duas etapas (passe com o clube + contrato com o atleta), propostas recebidas na janela (multa rescisória libera o atleta), venda negociada no Empresário com propostas de clubes, e mercado cruzado entre os dois modos (atletas da agência no mercado do Cartola e propostas do seu clube no Empresário).

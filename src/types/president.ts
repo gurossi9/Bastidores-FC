@@ -42,6 +42,8 @@ export interface PresidentResources {
   maxPoliticalEnergy: number
   approval: number
   mediaPressure: number
+  /** Investigação de 0 a 100: sobe com crimes; consequências no submundo. */
+  investigation: number
 }
 
 export interface RivalClub {

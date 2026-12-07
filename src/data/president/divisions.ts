@@ -38,6 +38,7 @@ export const PRESIDENT_STARTING_RESOURCES: PresidentResources = {
   maxPoliticalEnergy: 100,
   approval: 50,
   mediaPressure: 20,
+  investigation: 0,
 }
 
 export const IMPEACHMENT_THRESHOLD = 15

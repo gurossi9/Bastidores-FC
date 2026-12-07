@@ -1,4 +1,5 @@
 import { DEFAULT_FORM, normalizeTraits, updateForm } from '../lib/football'
+import { fieldValue, type NegotiationStatus } from '../lib/negotiation'
 import { arrayOr, at, finiteOr, intInRange, mergeNumbers, recordOr } from '../lib/safe'
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
@@ -112,6 +113,8 @@ export interface PresidentPersistedState {
   politicsCooldowns: Record<string, number>
   safOfferedSeason: number
   bonusClaimedSeason: number
+  /** Atletas que não aceitam conversar até a rodada global indicada. */
+  talksBlocked: Record<string, number>
   nearImpeachment: boolean
   libertadores: LibertadoresState | null
   qualifiedLibertadores: boolean
@@ -146,6 +149,8 @@ interface PresidentState extends PresidentPersistedState {
   claimBonus: () => OpResult
   injectPersonal: () => OpResult
   dismissSeasonSummary: () => void
+  renewContract: (playerId: string, values: Record<string, number>) => OpResult
+  negotiationFailed: (playerId: string, status: NegotiationStatus, illegal: boolean) => void
   dismissReport: () => void
   restartSmallerClub: () => void
 }
@@ -204,6 +209,7 @@ const blankState = (): PresidentPersistedState => ({
   politicsCooldowns: {},
   safOfferedSeason: 0,
   bonusClaimedSeason: 0,
+  talksBlocked: {},
   nearImpeachment: false,
   libertadores: null,
   qualifiedLibertadores: false,
@@ -253,6 +259,7 @@ export const sanitizePresident = (raw: unknown): PresidentPersistedState => {
     finances: arrayOr(data.finances),
     news: arrayOr(data.news),
     politicsCooldowns: recordOr(data.politicsCooldowns),
+    talksBlocked: recordOr(data.talksBlocked),
     resources: mergeNumbers(base.resources, data.resources),
     stats: mergeNumbers(base.stats, data.stats),
     season: intInRange(data.season, 1, 9999, 1),
@@ -709,12 +716,20 @@ export const usePresidentStore = create<PresidentState>()(
           stats.seasonsCompleted += 1
           seasonSummary = { season: s.season, division: s.division, position, outcome, nextDivision, prize, libertadoresQualified: qualified }
           const newSeason = buildSeason(nextDivision, s.season + 1)
+          const leaving = squad.filter((p) => p.contractYears <= 1)
+          const staying = squad.filter((p) => p.contractYears > 1)
+          // Se a saída deixaria o elenco abaixo do mínimo, os mais baratos ficam com contrato de 1 ano (tampão).
+          const keepers = staying.length < MIN_SQUAD ? [...leaving].sort((a, b) => a.salary - b.salary).slice(0, MIN_SQUAD - staying.length) : []
+          const gone = leaving.filter((p) => !keepers.includes(p))
+          for (const p of gone) news.push(makeNews(ctx, `${p.nickname} chega ao fim do contrato e sai de graça. Já postou foto com outra camisa.`, 'bad'))
           squad = autoLineup(
-            squad.map((p) => ({
+            [...staying, ...keepers.map((p) => ({ ...p, contractYears: 2 }))].map((p) => ({
               ...p,
               age: p.age + 1,
+              contractYears: Math.max(0, p.contractYears - 1),
               overall: p.age + 1 >= 31 ? Math.max(35, p.overall - randInt(0, 3)) : p.overall,
               injuredRounds: 0,
+              suspendedRounds: 0,
             })),
           )
           next = {
@@ -1046,6 +1061,67 @@ export const usePresidentStore = create<PresidentState>()(
         return { ok: true, message: `Aporte de ${formatMoney(amount)} do próprio bolso. A torcida aplaudiu.` }
       },
 
+      renewContract: (playerId, v) => {
+        const s = get()
+        const player = s.squad.find((p) => p.id === playerId)
+        if (!player || !s.profile) return fail('Atleta não encontrado.')
+        const bonus = fieldValue(v, 'signingBonus')
+        const underTable = fieldValue(v, 'underTable')
+        const kickback = fieldValue(v, 'kickback')
+        if (underTable > s.resources.personalWealth) return fail('Seu bolso não cobre o pagamento por fora.')
+        const res = { ...s.resources }
+        res.clubVault -= bonus
+        res.personalWealth = res.personalWealth - underTable + kickback
+        const crime = underTable + kickback
+        if (crime > 0) res.investigation = clamp(res.investigation + 6 + Math.min(14, (crime / Math.max(1, player.salary)) * 0.8), 0, 100)
+        set({
+          resources: res,
+          squad: s.squad.map((p) =>
+            p.id === playerId
+              ? {
+                  ...p,
+                  salary: fieldValue(v, 'salary'),
+                  contractYears: fieldValue(v, 'years'),
+                  morale: clamp(p.morale + 12, 0, 100),
+                  clauses: {
+                    ...p.clauses,
+                    signingBonus: bonus,
+                    releaseClause: fieldValue(v, 'releaseClause'),
+                    goalBonus: fieldValue(v, 'goalBonus'),
+                    imageRights: fieldValue(v, 'imageRights'),
+                    underTable,
+                    kickback,
+                  },
+                }
+              : p,
+          ),
+          news: [
+            makeNews(s, `${player.nickname} renova com o ${s.profile.clubName} por ${fieldValue(v, 'years')} temporada(s) e posta "aqui é minha casa".`, 'good'),
+            ...s.news,
+          ].slice(0, 50),
+        })
+        return { ok: true, message: `${player.nickname} renovou.` }
+      },
+
+      negotiationFailed: (playerId, status, illegal) => {
+        const s = get()
+        const res = { ...s.resources }
+        const news: PresidentNews[] = []
+        if (status === 'reported') {
+          res.investigation = clamp(res.investigation + 18, 0, 100)
+          res.mediaPressure = clamp(res.mediaPressure + 12, 0, 100)
+          res.approval = clamp(res.approval - 5, 0, 100)
+          news.push(makeNews(s, 'DENÚNCIA: staff de atleta acusa a diretoria de oferecer dinheiro por fora. O Ministério Público pediu cópia.', 'scandal'))
+        } else if (status === 'walked' && illegal) {
+          res.investigation = clamp(res.investigation + 4, 0, 100)
+        }
+        set({
+          resources: res,
+          talksBlocked: status === 'walked' || status === 'reported' ? { ...s.talksBlocked, [playerId]: s.totalRounds + 3 } : s.talksBlocked,
+          news: news.length ? [...news, ...s.news].slice(0, 50) : s.news,
+        })
+      },
+
       dismissSeasonSummary: () => set({ seasonSummary: null, lastReport: null }),
 
       dismissReport: () => set({ lastReport: null }),
@@ -1104,6 +1180,7 @@ export function selectPresidentPersisted(s: PresidentPersistedState): PresidentP
     politicsCooldowns: s.politicsCooldowns,
     safOfferedSeason: s.safOfferedSeason,
     bonusClaimedSeason: s.bonusClaimedSeason,
+    talksBlocked: s.talksBlocked,
     nearImpeachment: s.nearImpeachment,
     libertadores: s.libertadores,
     qualifiedLibertadores: s.qualifiedLibertadores,

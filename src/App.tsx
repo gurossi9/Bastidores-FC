@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect } from 'react'
 import { Hub } from './components/hub/Hub'
+import { NegotiationModal } from './components/shared/NegotiationModal'
 import { Toaster } from './components/shared/Toaster'
 import { getModeById } from './data/shared/modes'
 import { startGameEvents } from './lib/gameEvents'
@@ -33,6 +34,7 @@ export default function App() {
       <Suspense fallback={<ModeLoading />}>
         {screen === 'agent' ? <AgentMode /> : screen === 'president' ? <PresidentMode /> : <Hub />}
       </Suspense>
+      <NegotiationModal />
       <Toaster />
     </>
   )

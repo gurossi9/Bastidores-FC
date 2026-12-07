@@ -1,4 +1,5 @@
 import { normalizeTraits, updateForm } from '../lib/football'
+import { fieldValue, type NegotiationStatus } from '../lib/negotiation'
 import { arrayOr, at, finiteOr, intInRange, mergeNumbers, recordOr } from '../lib/safe'
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
@@ -87,6 +88,8 @@ export interface AgentPersistedState {
   nextEventAt: number
   windowSalesCycle: number
   windowSalesCount: number
+  /** Clubes que não aceitam negociar sobre um atleta até o horário indicado (ms). */
+  talksBlocked: Record<string, number>
   stats: AgentStats
 }
 
@@ -102,7 +105,9 @@ interface AgentState extends AgentPersistedState {
   signPlayer: (playerId: string, share: number) => OpResult
   dismissScouted: (playerId: string) => void
   trainPlayer: (playerId: string) => OpResult
-  renewContract: (playerId: string) => OpResult
+  startTalks: (playerId: string) => OpResult
+  applyContract: (playerId: string, values: Record<string, number>) => OpResult
+  negotiationFailed: (playerId: string, status: NegotiationStatus) => void
   sellPlayer: (playerId: string, underTable: boolean) => OpResult
   transferUp: (playerId: string) => OpResult
   releasePlayer: (playerId: string) => OpResult
@@ -145,6 +150,7 @@ const freshState = (now: number): AgentPersistedState => ({
   nextEventAt: now + 60000,
   windowSalesCycle: -1,
   windowSalesCount: 0,
+  talksBlocked: {},
   stats: emptyStats(),
 })
 
@@ -190,6 +196,7 @@ export const sanitizeAgent = (raw: unknown): AgentPersistedState => {
     nextEventAt: finiteOr(data.nextEventAt, now + 60000),
     windowSalesCycle: finiteOr(data.windowSalesCycle, -1),
     windowSalesCount: intInRange(data.windowSalesCount, 0, 1000, 0),
+    talksBlocked: recordOr(data.talksBlocked),
   }
 }
 
@@ -582,33 +589,75 @@ export const useAgentStore = create<AgentState>()(
         return { ok: true, message: levels > 0 ? `${player.nickname} subiu para ${trained.overall} de overall!` : 'Treino concluído.' }
       },
 
-      renewContract: (playerId) => {
+      startTalks: (playerId) => {
         const s = get()
         const player = s.roster.find((p) => p.id === playerId)
         if (!player) return fail('Atleta não encontrado.')
+        if (s.suspendedUntil) return fail('Suspenso pela FIFA: nenhum clube senta com você.')
+        if ((s.talksBlocked[playerId] ?? 0) > Date.now()) return fail('O clube não quer falar sobre esse atleta tão cedo.')
         if (s.resources.energy < 10) return fail('Energia insuficiente.')
-        const cost = Math.round(player.salary * 1.5)
-        if (s.resources.cleanCash < cost) return fail(`Precisa de ${formatMoney(cost)} para as luvas.`)
+        set({ resources: { ...s.resources, energy: s.resources.energy - 10 } })
+        return { ok: true, message: '' }
+      },
+
+      applyContract: (playerId, v) => {
+        const s = get()
+        const now = Date.now()
+        const player = s.roster.find((p) => p.id === playerId)
+        if (!player || !s.profile) return fail('Atleta não encontrado.')
         const attrs = effectiveAttributes(s.attributes, s.items, s.staff)
-        const ok = Math.random() < clamp(0.55 + (attrs.labia - 5) * 0.008 + (player.morale - 50) * 0.006, 0.15, 0.95)
+        const agentFee = fieldValue(v, 'agentFee')
+        const underTable = fieldValue(v, 'underTable')
+        const res = { ...s.resources }
+        res.cleanCash += agentFee
+        res.dirtyCash += underTable
+        if (underTable > 0) res.risk = clamp(res.risk + (6 + Math.min(14, (underTable / Math.max(1, playerMarketValue(player))) * 60)) * riskReduction(attrs.frieza), 0, 100)
+        const prestige = withPrestige({ ...s, resources: res }, 15 + Math.round(Math.log10(Math.max(10, agentFee)) * 4), now)
+        res.prestige = prestige.prestige
         set({
-          resources: { ...s.resources, cleanCash: s.resources.cleanCash - cost, energy: s.resources.energy - 10 },
+          resources: res,
           roster: s.roster.map((p) =>
-            p.id !== playerId
-              ? p
-              : ok
-                ? {
-                    ...p,
-                    contractYears: 4,
-                    salary: Math.round(Math.max(p.salary, playerMarketSalary(p.overall, p.region)) * 1.12),
-                    morale: Math.min(100, p.morale + 10),
-                  }
-                : { ...p, morale: Math.max(0, p.morale - 10) },
+            p.id === playerId
+              ? {
+                  ...p,
+                  salary: fieldValue(v, 'salary'),
+                  contractYears: fieldValue(v, 'years'),
+                  morale: clamp(p.morale + 12, 0, 100),
+                  clauses: {
+                    ...p.clauses,
+                    signingBonus: fieldValue(v, 'signingBonus'),
+                    releaseClause: fieldValue(v, 'releaseClause'),
+                    underTable,
+                  },
+                }
+              : p,
           ),
+          stats: { ...s.stats, totalEarnedClean: s.stats.totalEarnedClean + agentFee, totalEarnedDirty: s.stats.totalEarnedDirty + underTable },
+          news: pushNews(s.news, [
+            makeNews(`${player.nickname} assina novo contrato com o ${player.club}. A ${s.profile.agencyName} sorri na foto do canto.`, 'good', now),
+            ...prestige.news,
+          ]),
         })
-        return ok
-          ? { ok: true, message: `${player.nickname} renovou por 4 anos com aumento.` }
-          : { ok: false, message: `${player.nickname} recusou a proposta e ficou chateado.` }
+        return {
+          ok: true,
+          message: `Contrato assinado. Comissão de ${formatMoney(agentFee)}${underTable > 0 ? ` + ${formatMoney(underTable)} por fora` : ''}.`,
+        }
+      },
+
+      negotiationFailed: (playerId, status) => {
+        const s = get()
+        const now = Date.now()
+        const news: NewsItem[] = []
+        const res = { ...s.resources }
+        if (status === 'reported') {
+          res.risk = clamp(res.risk + 15, 0, 100)
+          news.push(makeNews('Diretor de clube grava a proposta de comissão por fora e entrega ao conselho fiscal.', 'scandal', now))
+        }
+        set({
+          resources: res,
+          talksBlocked: status === 'walked' || status === 'reported' ? { ...s.talksBlocked, [playerId]: now + 4 * 60 * 1000 } : s.talksBlocked,
+          news: news.length ? pushNews(s.news, news) : s.news,
+        })
       },
 
       sellPlayer: (playerId, underTable) => {
@@ -827,6 +876,7 @@ export const useAgentStore = create<AgentState>()(
         nextEventAt: s.nextEventAt,
         windowSalesCycle: s.windowSalesCycle,
         windowSalesCount: s.windowSalesCount,
+        talksBlocked: s.talksBlocked,
         stats: s.stats,
       }),
     },
@@ -851,5 +901,6 @@ export const selectAgentPersisted = (s: AgentState): AgentPersistedState => ({
   nextEventAt: s.nextEventAt,
   windowSalesCycle: s.windowSalesCycle,
   windowSalesCount: s.windowSalesCount,
+  talksBlocked: s.talksBlocked,
   stats: s.stats,
 })

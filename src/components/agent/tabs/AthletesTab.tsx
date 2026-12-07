@@ -1,6 +1,6 @@
 import { ArrowUpRight, Clock, Dumbbell, FileSignature, Flame, HandCoins, Search, Smile, UserMinus, Users, X } from 'lucide-react'
 import { useState } from 'react'
-import { OWNERSHIP_OPTIONS, playerMarketValue, POSITION_LABELS } from '../../../data/agent/players'
+import { OWNERSHIP_OPTIONS, playerMarketSalary, playerMarketValue, POSITION_LABELS } from '../../../data/agent/players'
 import { getAgentRank } from '../../../data/agent/ranks'
 import { getRegion } from '../../../data/agent/regions'
 import { useNow } from '../../../hooks/useGameClock'
@@ -11,7 +11,9 @@ import { notify } from '../../../stores/toastStore'
 import type { AgentPlayer } from '../../../types/agent'
 import { ConfirmModal } from '../../shared/ConfirmModal'
 import { PlayerSheet } from '../../shared/PlayerSheet'
-import { formLabel, PERSONALITIES } from '../../../lib/football'
+import { formLabel, PERSONALITIES, personalityFromId } from '../../../lib/football'
+import { agentToClubSession } from '../../../lib/contracts'
+import { useNegotiationStore } from '../../../stores/negotiationStore'
 import { ActionButton, EmptyState, MiniBar, Pill, Section } from '../../shared/ui'
 
 /** Quanto menor o Olho Clínico, mais vaga a leitura do potencial. */
@@ -64,6 +66,28 @@ export function AthletesTab({ windowOpen }: { windowOpen: boolean }) {
   const store = useAgentStore.getState
   const [releasing, setReleasing] = useState<AgentPlayer | null>(null)
   const [sheet, setSheet] = useState<AgentPlayer | null>(null)
+  const openNegotiation = useNegotiationStore((s) => s.open)
+
+  const openRenewal = (p: AgentPlayer) => {
+    const started = store().startTalks(p.id)
+    if (!started.ok) {
+      notify(started)
+      return
+    }
+    const session = agentToClubSession({
+      player: p,
+      clubName: p.club,
+      marketSalary: Math.max(p.salary, playerMarketSalary(p.overall, p.region)),
+      marketValue: playerMarketValue(p),
+      renewal: true,
+      directorPersonality: personalityFromId(`${p.club}:diretor`),
+      labia: attrs.labia,
+    })
+    openNegotiation(session, (result) => {
+      if (result.status === 'accepted') notify(store().applyContract(p.id, result.values), 'Renovação assinada')
+      else if (result.status !== 'cancelled') store().negotiationFailed(p.id, result.status)
+    })
+  }
 
   const attrs = effectiveAttributes(base, items, staff)
   const rank = getAgentRank(res.prestige)
@@ -162,7 +186,6 @@ export function AthletesTab({ windowOpen }: { windowOpen: boolean }) {
               const value = playerMarketValue(p)
               const offer = Math.round((saleOffer(p, attrs.labia, ws.cycleIndex) * p.ownership) / 100)
               const up = transferUpInfo(p, rank.index, attrs.labia)
-              const renewCost = Math.round(p.salary * 1.5)
               const atCeiling = p.overall >= p.potential
               return (
                 <li key={p.id} className="flex flex-col rounded-2xl border border-line bg-bg/50 p-3">
@@ -216,10 +239,10 @@ export function AthletesTab({ windowOpen }: { windowOpen: boolean }) {
                       size="sm"
                       accent="gold"
                       variant="outline"
-                      disabled={res.cleanCash < renewCost || res.energy < 10}
-                      onClick={() => notify(store().renewContract(p.id))}
+                      disabled={res.energy < 10 || suspended}
+                      onClick={() => openRenewal(p)}
                     >
-                      <FileSignature size={12} aria-hidden="true" /> Renovar {formatCompactMoney(renewCost)}
+                      <FileSignature size={12} aria-hidden="true" /> Negociar renovação
                     </ActionButton>
                   </div>
 

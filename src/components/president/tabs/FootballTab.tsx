@@ -2,7 +2,9 @@ import { useState } from 'react'
 import { Activity, ArrowDownUp, Crown, ShoppingCart, Star, Trophy, UserCog, Wand2 } from 'lucide-react'
 import { POSITION_LABELS } from '../../../data/agent/players'
 import { getDivision, LEAGUE_RULES } from '../../../data/president/divisions'
-import { COACHES, getCoach, transferValue } from '../../../data/president/squadPool'
+import { COACHES, getCoach, salaryFor, transferValue } from '../../../data/president/squadPool'
+import { clubToPlayerSession } from '../../../lib/contracts'
+import { useNegotiationStore } from '../../../stores/negotiationStore'
 import { formatCompactMoney } from '../../../lib/format'
 import { BONUS_BASE, BONUS_LABELS, isAvailable, LIBERTADORES_STAGES, sortTable, teamStrength, USER_CLUB_ID } from '../../../lib/presidentEngine'
 import { usePresidentStore } from '../../../stores/presidentStore'
@@ -85,6 +87,9 @@ export function FootballTab() {
   const libertadores = usePresidentStore((s) => s.libertadores)
   const st = usePresidentStore.getState
   const [sheet, setSheet] = useState<SquadPlayer | null>(null)
+  const openNegotiation = useNegotiationStore((s) => s.open)
+  const talksBlocked = usePresidentStore((s) => s.talksBlocked)
+  const totalRounds = usePresidentStore((s) => s.totalRounds)
 
   if (!profile) return null
   const strength = teamStrength(squad, coachId, bonusLevel)
@@ -329,6 +334,34 @@ export function FootballTab() {
         salaryUnit="/rod."
         value={sheet ? transferValue(sheet) : undefined}
         onClose={() => setSheet(null)}
+        footer={
+          sheet && squad.some((p) => p.id === sheet.id) ? (
+            <ActionButton
+              accent="gold"
+              className="w-full"
+              disabled={(talksBlocked[sheet.id] ?? 0) > totalRounds}
+              onClick={() => {
+                const target = sheet
+                setSheet(null)
+                openNegotiation(
+                  clubToPlayerSession({
+                    player: target,
+                    baseSalary: Math.max(target.salary, salaryFor(target.overall, target.isStar)),
+                    marketValue: transferValue(target),
+                    renewal: true,
+                    clubName: profile.clubName,
+                  }),
+                  (result) => {
+                    if (result.status === 'accepted') notify(st().renewContract(target.id, result.values), 'Renovação assinada')
+                    else if (result.status !== 'cancelled') st().negotiationFailed(target.id, result.status, (result.values.underTable ?? 0) + (result.values.kickback ?? 0) > 0)
+                  },
+                )
+              }}
+            >
+              {(talksBlocked[sheet.id] ?? 0) > totalRounds ? 'Não quer conversar agora' : `Negociar renovação (contrato: ${sheet.contractYears} temp.)`}
+            </ActionButton>
+          ) : null
+        }
       />
     </div>
   )
