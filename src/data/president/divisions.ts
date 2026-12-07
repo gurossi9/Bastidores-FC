@@ -1,4 +1,4 @@
-import type { ClubColors, Division, PresidentResources } from '../../types/president'
+import type { ClubColors, Division, DivisionId, LeagueDivisionId, LeagueRules, PresidentResources } from '../../types/president'
 
 export const DIVISIONS: Division[] = [
   { id: 'serie-d', name: 'Campeonato Brasileiro Série D', short: 'Série D', tier: 4 },
@@ -8,8 +8,31 @@ export const DIVISIONS: Division[] = [
   { id: 'libertadores', name: 'Copa Libertadores', short: 'Libertadores', tier: 0 },
 ]
 
+export const LEAGUE_ORDER: LeagueDivisionId[] = ['serie-d', 'serie-c', 'serie-b', 'serie-a']
+
+export const LEAGUE_RULES: Record<LeagueDivisionId, LeagueRules> = {
+  'serie-d': { id: 'serie-d', promote: 2, relegate: 0, libertadoresSpots: 0, tvPerRound: 15000, ticketPrice: 20, championPrize: 150000, baseStrength: [44, 54] },
+  'serie-c': { id: 'serie-c', promote: 2, relegate: 2, libertadoresSpots: 0, tvPerRound: 60000, ticketPrice: 35, championPrize: 600000, baseStrength: [51, 60] },
+  'serie-b': { id: 'serie-b', promote: 2, relegate: 2, libertadoresSpots: 0, tvPerRound: 250000, ticketPrice: 50, championPrize: 3000000, baseStrength: [57, 66] },
+  'serie-a': { id: 'serie-a', promote: 0, relegate: 2, libertadoresSpots: 3, tvPerRound: 1400000, ticketPrice: 90, championPrize: 25000000, baseStrength: [64, 77] },
+}
+
+export const getDivision = (id: DivisionId): Division => {
+  const division = DIVISIONS.find((d) => d.id === id)
+  if (!division) throw new Error(`Divisão desconhecida: ${id}`)
+  return division
+}
+
+/** Escala de valores monetários (crises, política) por divisão. */
+export const DIVISION_SCALE: Record<LeagueDivisionId, number> = {
+  'serie-d': 1,
+  'serie-c': 3,
+  'serie-b': 10,
+  'serie-a': 40,
+}
+
 export const PRESIDENT_STARTING_RESOURCES: PresidentResources = {
-  clubVault: 250000,
+  clubVault: 300000,
   personalWealth: 20000,
   politicalEnergy: 100,
   maxPoliticalEnergy: 100,
@@ -18,6 +41,11 @@ export const PRESIDENT_STARTING_RESOURCES: PresidentResources = {
 }
 
 export const IMPEACHMENT_THRESHOLD = 15
+export const ROUNDS_PER_SEASON = 18
+export const POLITICAL_ENERGY_PER_ROUND = 30
+export const STARTING_DEBT = 400000
+export const DEBT_INTEREST_PER_ROUND = 0.015
+export const STARTING_FAN_BASE = 18000
 
 export const CLUB_COLOR_PRESETS: { name: string; colors: ClubColors }[] = [
   { name: 'Alvinegro', colors: { primary: '#fafafa', secondary: '#18181b' } },

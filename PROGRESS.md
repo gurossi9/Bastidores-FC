@@ -4,8 +4,8 @@ Arquivo de rastreio entre execuções. Leia antes de começar qualquer ciclo e a
 
 ## Estado atual
 
-- **Último ciclo concluído:** Ciclo 5 — UI do Modo Empresário (Carteira, Empresas & VIP) (2026-12-07)
-- **Próximo ciclo:** **Ciclo 6 — Dados Ricos do Modo Cartola/Presidente**
+- **Último ciclo concluído:** Ciclo 6 — Dados Ricos do Modo Cartola/Presidente (2026-12-07)
+- **Próximo ciclo:** **Ciclo 7 — Engine do Modo Cartola**
 - **Build:** `npm run build` passando sem erros de TypeScript
 
 ## Roadmap
@@ -15,7 +15,7 @@ Arquivo de rastreio entre execuções. Leia antes de começar qualquer ciclo e a
 - [x] Ciclo 3 — Engine do Modo Empresário (`agentStore.ts`)
 - [x] Ciclo 4 — UI Modo Empresário (Parte 1: QG & Bastidores)
 - [x] Ciclo 5 — UI Modo Empresário (Parte 2: Carteira, Empresas & VIP)
-- [ ] Ciclo 6 — Dados Ricos do Modo Cartola/Presidente
+- [x] Ciclo 6 — Dados Ricos do Modo Cartola/Presidente
 - [ ] Ciclo 7 — Engine do Modo Cartola (`presidentStore.ts`)
 - [ ] Ciclo 8 — UI Modo Cartola (Parte 1: Gabinete & Futebol)
 - [ ] Ciclo 9 — UI Modo Cartola (Parte 2: Política, Estádio & Finanças)
@@ -106,3 +106,15 @@ Chaves de LocalStorage: `bastidores-fc:shared`, `bastidores-fc:agent`, `bastidor
 - `AgentMode`: 5 abas (QG, Corres, Atletas com badge de observados, Império, VIP).
 
 **Próximo passo exato (Ciclo 6):** dados do Cartola em `src/data/president/`: clubes por divisão (D, C, B, A, Libertadores), gerador de elenco + medalhões e técnicos (`squadPool.ts`), ações políticas (`politics.ts`), obras/sócio/patrocínio/TV (`infrastructure.ts`) e crises com escolhas (`crises.ts`), com tipos em `src/types/president.ts`.
+
+### Ciclo 6 — 2026-12-07
+**Construído:** bancos de dados do Modo Cartola/Presidente.
+- `src/types/president.ts`: divisões de liga, regras, rivais, atleta do elenco, técnico, ação política, níveis de estádio/CT/sócio, patrocínio, crise com opções e efeitos, crise ativa, tabela, rodada, Libertadores, relatório de jogo, finanças da rodada, notícias, nível de bicho, estatísticas e fim de jogo.
+- `divisions.ts`: regras por divisão (acesso, rebaixamento, vagas na Libertadores, cota de TV, ingresso, prêmio, faixa de força), escala de valores, constantes (18 rodadas, impeachment < 15%, energia política por rodada, dívida inicial e juros, base de torcida).
+- `clubs.ts`: 9 rivais fictícios por divisão + 8 clubes da Libertadores; `buildRivals` e clássico regional.
+- `squadPool.ts`: elenco inicial de 18 (molde 4-3-3), gerador por divisão, salário e valor de transferência, 8 medalhões fictícios (fama alta, pouca corrida), mercado da temporada e 6 técnicos.
+- `politics.ts`: 14 ações em 5 frentes (conselho, torcida, federação, imprensa, oposição) com custo, aprovação, pressão, arbitragem favorável, moral, risco de escândalo e cooldown em rodadas.
+- `infrastructure.ts`: 5 níveis de estádio, CT e sócio-torcedor; 8 patrocínios; 3 tipos de empréstimo.
+- `crises.ts`: 11 crises (greve, balada, interdição, SAF, protesto, clássico, CPI, lesões, medalhão, empresário, patrocinador) com gatilhos e opções de sucesso/falha.
+
+**Próximo passo exato (Ciclo 7):** reescrever `src/stores/presidentStore.ts` com tabela e calendário de turno e returno, simulação por Poisson (força do XI, técnico, moral, mando, arbitragem), finanças por rodada, aprovação/pressão, crises por gatilho, Libertadores em mata-mata, virada de temporada com acesso/rebaixamento, impeachment e SAF.

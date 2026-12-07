@@ -1,10 +1,24 @@
-export type DivisionId = 'serie-d' | 'serie-c' | 'serie-b' | 'serie-a' | 'libertadores'
+import type { Position } from './agent'
+
+export type LeagueDivisionId = 'serie-d' | 'serie-c' | 'serie-b' | 'serie-a'
+export type DivisionId = LeagueDivisionId | 'libertadores'
 
 export interface Division {
   id: DivisionId
   name: string
   short: string
   tier: number
+}
+
+export interface LeagueRules {
+  id: LeagueDivisionId
+  promote: number
+  relegate: number
+  libertadoresSpots: number
+  tvPerRound: number
+  ticketPrice: number
+  championPrize: number
+  baseStrength: [number, number]
 }
 
 export interface ClubColors {
@@ -28,3 +42,222 @@ export interface PresidentResources {
   approval: number
   mediaPressure: number
 }
+
+export interface RivalClub {
+  id: string
+  name: string
+  short: string
+  strength: number
+  color: string
+}
+
+export interface SquadPlayer {
+  id: string
+  name: string
+  nickname: string
+  age: number
+  position: Position
+  overall: number
+  salary: number
+  morale: number
+  workRate: number
+  fame: number
+  isStar: boolean
+  starter: boolean
+  injuredRounds: number
+}
+
+export interface Coach {
+  id: string
+  name: string
+  style: string
+  quality: number
+  salary: number
+  hireCost: number
+  moraleBonus: number
+}
+
+export type PoliticsCategory = 'conselho' | 'torcida' | 'federacao' | 'imprensa' | 'oposicao'
+
+export interface PoliticalAction {
+  id: string
+  name: string
+  description: string
+  category: PoliticsCategory
+  minTier: number
+  energyCost: number
+  vaultCost: number
+  personalCost: number
+  approval: number
+  pressure: number
+  refereeRounds: number
+  morale: number
+  scandalChance: number
+  scandalApproval: number
+  scandalPressure: number
+  cooldownRounds: number
+  successText: string
+  scandalText: string
+}
+
+export interface StadiumLevel {
+  level: number
+  name: string
+  capacity: number
+  cost: number
+  maintenance: number
+}
+
+export interface TrainingCenterLevel {
+  level: number
+  name: string
+  cost: number
+  maintenance: number
+  growthChance: number
+  moraleBonus: number
+}
+
+export interface MembershipLevel {
+  level: number
+  name: string
+  cost: number
+  memberMultiplier: number
+  monthlyFee: number
+}
+
+export interface SponsorOffer {
+  id: string
+  name: string
+  minTier: number
+  perRound: number
+  signingBonus: number
+  minApproval: number
+  rounds: number
+  pressure: number
+}
+
+export interface CrisisEffects {
+  vault?: number
+  personal?: number
+  approval?: number
+  pressure?: number
+  morale?: number
+  energy?: number
+  refereeRounds?: number
+  removeStar?: boolean
+  sellClub?: boolean
+  squadOverall?: number
+}
+
+export interface CrisisOption {
+  label: string
+  description: string
+  energyCost: number
+  successChance: number
+  success: CrisisEffects
+  failure?: CrisisEffects
+  successText: string
+  failureText?: string
+}
+
+export type CrisisTrigger = 'random' | 'salary-late' | 'losing-streak' | 'derby' | 'saf' | 'high-pressure'
+
+export interface CrisisDef {
+  id: string
+  title: string
+  description: string
+  trigger: CrisisTrigger
+  minTier: number
+  weight: number
+  options: CrisisOption[]
+}
+
+export interface ActiveCrisis {
+  uid: string
+  crisisId: string
+  round: number
+  /** Multiplicador de valores em R$ conforme a divisão em que a crise surgiu. */
+  scale: number
+}
+
+export interface TableRow {
+  clubId: string
+  played: number
+  won: number
+  drawn: number
+  lost: number
+  goalsFor: number
+  goalsAgainst: number
+  points: number
+  form: ('W' | 'D' | 'L')[]
+}
+
+export interface Fixture {
+  round: number
+  home: string
+  away: string
+  homeGoals: number | null
+  awayGoals: number | null
+}
+
+export type LibertadoresStage = 'oitavas' | 'quartas' | 'semi' | 'final'
+
+export interface LibertadoresState {
+  active: boolean
+  stageIndex: number
+  eliminated: boolean
+  champion: boolean
+  results: { stage: LibertadoresStage; opponent: string; goalsFor: number; goalsAgainst: number; won: boolean }[]
+}
+
+export interface MatchReport {
+  round: number
+  opponent: string
+  home: boolean
+  goalsFor: number
+  goalsAgainst: number
+  competition: 'liga' | 'libertadores'
+  attendance: number
+  revenue: number
+  highlights: string[]
+}
+
+export interface RoundFinance {
+  round: number
+  tickets: number
+  members: number
+  tv: number
+  sponsor: number
+  wages: number
+  maintenance: number
+  interest: number
+  bonuses: number
+  other: number
+  net: number
+}
+
+export interface PresidentNews {
+  id: string
+  round: number
+  season: number
+  headline: string
+  tone: 'good' | 'bad' | 'neutral' | 'scandal'
+}
+
+export type BonusLevel = 0 | 1 | 2 | 3
+
+export interface PresidentStats {
+  wins: number
+  draws: number
+  losses: number
+  promotions: number
+  relegations: number
+  titles: number
+  libertadores: number
+  crisesSolved: number
+  diverted: number
+  impeachmentsSurvived: number
+  seasonsCompleted: number
+}
+
+export type GameOverReason = 'impeachment' | 'saf'
