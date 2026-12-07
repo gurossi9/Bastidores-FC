@@ -11,10 +11,10 @@ export const DIVISIONS: Division[] = [
 export const LEAGUE_ORDER: LeagueDivisionId[] = ['serie-d', 'serie-c', 'serie-b', 'serie-a']
 
 export const LEAGUE_RULES: Record<LeagueDivisionId, LeagueRules> = {
-  'serie-d': { id: 'serie-d', promote: 2, relegate: 0, libertadoresSpots: 0, tvPerRound: 15000, ticketPrice: 20, championPrize: 150000, baseStrength: [44, 54] },
-  'serie-c': { id: 'serie-c', promote: 2, relegate: 2, libertadoresSpots: 0, tvPerRound: 60000, ticketPrice: 35, championPrize: 600000, baseStrength: [51, 60] },
-  'serie-b': { id: 'serie-b', promote: 2, relegate: 2, libertadoresSpots: 0, tvPerRound: 250000, ticketPrice: 50, championPrize: 3000000, baseStrength: [57, 66] },
-  'serie-a': { id: 'serie-a', promote: 0, relegate: 2, libertadoresSpots: 3, tvPerRound: 1400000, ticketPrice: 90, championPrize: 25000000, baseStrength: [64, 77] },
+  'serie-d': { id: 'serie-d', promote: 2, relegate: 0, libertadoresSpots: 0, tvPerRound: 28000, ticketPrice: 12, championPrize: 150000, baseStrength: [44, 54] },
+  'serie-c': { id: 'serie-c', promote: 2, relegate: 2, libertadoresSpots: 0, tvPerRound: 90000, ticketPrice: 22, championPrize: 600000, baseStrength: [51, 60] },
+  'serie-b': { id: 'serie-b', promote: 2, relegate: 2, libertadoresSpots: 0, tvPerRound: 300000, ticketPrice: 38, championPrize: 3000000, baseStrength: [57, 66] },
+  'serie-a': { id: 'serie-a', promote: 0, relegate: 2, libertadoresSpots: 3, tvPerRound: 1500000, ticketPrice: 75, championPrize: 25000000, baseStrength: [64, 77] },
 }
 
 export const getDivision = (id: DivisionId): Division => {

@@ -23,12 +23,12 @@ export const MIN_SQUAD = 14
 
 /** Salário por rodada em R$, a partir do overall. */
 export const salaryFor = (overall: number, isStar = false): number =>
-  Math.round(700 * Math.pow(1.12, overall - 45) * (isStar ? 2.6 : 1))
+  Math.round(2200 * Math.pow(1.12, overall - 45) * (isStar ? 1.6 : 1))
 
 /** Valor de transferência em R$. */
 export const transferValue = (p: Pick<SquadPlayer, 'overall' | 'age' | 'isStar'>): number => {
   const age = p.age <= 21 ? 1.5 : p.age <= 26 ? 1.2 : p.age <= 30 ? 1 : p.age <= 33 ? 0.55 : 0.3
-  return Math.round(salaryFor(p.overall) * 38 * age * (p.isStar ? 1.4 : 1))
+  return Math.round(salaryFor(p.overall) * 22 * age * (p.isStar ? 1.4 : 1))
 }
 
 const makeName = () => {

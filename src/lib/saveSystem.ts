@@ -1,5 +1,5 @@
 import { AGENT_DEFAULTS, selectAgentPersisted, useAgentStore, type AgentPersistedState } from '../stores/agentStore'
-import { PRESIDENT_DEFAULTS, usePresidentStore, type PresidentPersistedState } from '../stores/presidentStore'
+import { PRESIDENT_DEFAULTS, selectPresidentPersisted, usePresidentStore, type PresidentPersistedState } from '../stores/presidentStore'
 import { SHARED_DEFAULTS, useSharedStore, type SharedPersistedState } from '../stores/sharedStore'
 import type { SaveFile } from '../types/game'
 
@@ -20,12 +20,7 @@ export const buildSaveFile = (): SaveFile => {
     lastPlayed: shared.lastPlayed,
   }
   const agentData: AgentPersistedState = selectAgentPersisted(agent)
-  const presidentData: PresidentPersistedState = {
-    profile: president.profile,
-    resources: president.resources,
-    division: president.division,
-    season: president.season,
-  }
+  const presidentData: PresidentPersistedState = selectPresidentPersisted(president)
 
   return {
     game: 'bastidores-fc',

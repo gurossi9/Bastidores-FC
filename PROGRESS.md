@@ -4,8 +4,8 @@ Arquivo de rastreio entre execuções. Leia antes de começar qualquer ciclo e a
 
 ## Estado atual
 
-- **Último ciclo concluído:** Ciclo 6 — Dados Ricos do Modo Cartola/Presidente (2026-12-07)
-- **Próximo ciclo:** **Ciclo 7 — Engine do Modo Cartola**
+- **Último ciclo concluído:** Ciclo 7 — Engine do Modo Cartola (2026-12-07)
+- **Próximo ciclo:** **Ciclo 8 — UI do Modo Cartola (Gabinete & Futebol)**
 - **Build:** `npm run build` passando sem erros de TypeScript
 
 ## Roadmap
@@ -16,7 +16,7 @@ Arquivo de rastreio entre execuções. Leia antes de começar qualquer ciclo e a
 - [x] Ciclo 4 — UI Modo Empresário (Parte 1: QG & Bastidores)
 - [x] Ciclo 5 — UI Modo Empresário (Parte 2: Carteira, Empresas & VIP)
 - [x] Ciclo 6 — Dados Ricos do Modo Cartola/Presidente
-- [ ] Ciclo 7 — Engine do Modo Cartola (`presidentStore.ts`)
+- [x] Ciclo 7 — Engine do Modo Cartola (`presidentStore.ts`)
 - [ ] Ciclo 8 — UI Modo Cartola (Parte 1: Gabinete & Futebol)
 - [ ] Ciclo 9 — UI Modo Cartola (Parte 2: Política, Estádio & Finanças)
 - [ ] Ciclo 10 — Saves globais, Conquistas & Áudio
@@ -118,3 +118,11 @@ Chaves de LocalStorage: `bastidores-fc:shared`, `bastidores-fc:agent`, `bastidor
 - `crises.ts`: 11 crises (greve, balada, interdição, SAF, protesto, clássico, CPI, lesões, medalhão, empresário, patrocinador) com gatilhos e opções de sucesso/falha.
 
 **Próximo passo exato (Ciclo 7):** reescrever `src/stores/presidentStore.ts` com tabela e calendário de turno e returno, simulação por Poisson (força do XI, técnico, moral, mando, arbitragem), finanças por rodada, aprovação/pressão, crises por gatilho, Libertadores em mata-mata, virada de temporada com acesso/rebaixamento, impeachment e SAF.
+
+### Ciclo 7 — 2026-12-07
+**Construído:** motor completo do Modo Cartola.
+- `src/lib/presidentEngine.ts`: calendário de turno e returno (método do círculo, 18 rodadas com 10 clubes), tabela com critérios de desempate e últimos 5 jogos, escalação automática 4-3-3 (overall × entrega), força do time (base do XI, técnico, moral + bicho, entrega dos medalhões), placar por Poisson com mando (+2,5) e arbitragem favorável (+3), público (torcida × aprovação × forma × clássico × fama dos medalhões, limitado pela capacidade), sócios e receita, base de torcida por divisão e títulos, folha salarial.
+- `src/stores/presidentStore.ts` (persist v2): `playRound` simula a rodada inteira, Libertadores em mata-mata (rodadas 4/8/12/16, pênaltis, prêmios), finanças da rodada (bilheteria, sócios, TV, patrocínio, folha, manutenção, juros, bicho, prêmios), aprovação/pressão/moral, salário atrasado, evolução no CT, lesões, fim de patrocínio, gatilhos de crise (atraso, sequência de derrotas, clássico, pressão alta, SAF a partir da Série C na 2ª temporada, aleatória), sobrevivência ao impeachment, impeachment (< 15%) e virada de temporada (acesso, rebaixamento, título, vaga na Libertadores, envelhecimento, novo mercado). Também: escalar titular/autoescalar, comprar/vender, técnico, nível de bicho, 14 ações políticas com escândalo, resolver crise (inclui vender o clube para SAF), obras de estádio/CT/sócio, patrocínio, empréstimos e amortização, desviar verba, bônus legal, aporte pessoal e recomeçar em clube menor mantendo o patrimônio.
+- Balanceamento validado com simulações automáticas de 6 temporadas (ticket e TV por divisão, salários e valores de transferência ajustados; aprovação volta devagar para 50%).
+
+**Próximo passo exato (Ciclo 8):** layout do Presidente com header político/financeiro e abas; Gabinete (resumo financeiro, aprovação, crises com escolhas, notícias) e Futebol (escalação, mercado, técnico, bicho, jogar rodada com relatório, tabela ao vivo, Libertadores).
