@@ -62,7 +62,9 @@ export function PresidentHeader({ onBack }: { onBack: () => void }) {
             <div className="font-bold tabular-nums">{Math.round(res.politicalEnergy)}</div>
             <MiniBar value={res.politicalEnergy} max={res.maxPoliticalEnergy} accent="vip" />
           </div>
-          <div className={`col-span-2 rounded-xl border bg-card px-2 py-1.5 sm:col-span-1 ${danger ? 'border-crisis/60' : 'border-line'}`}>
+          <div
+            className={`col-span-2 rounded-xl border bg-card px-2 py-1.5 sm:col-span-1 ${danger ? 'border-crisis/60' : 'border-line'}`}
+          >
             <div className="flex items-center gap-1 text-muted">
               <Users size={11} className={danger ? 'text-crisis' : 'text-money'} aria-hidden="true" /> Aprov.
             </div>

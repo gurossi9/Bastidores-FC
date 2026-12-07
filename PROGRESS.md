@@ -4,8 +4,8 @@ Arquivo de rastreio entre execuções. Leia antes de começar qualquer ciclo e a
 
 ## Estado atual
 
-- **Último ciclo concluído:** Ciclo 14 — Mercado real e modos conectados (2026-12-07)
-- **Próximo ciclo:** **Ciclo 15 — Partida ao vivo**
+- **Último ciclo concluído:** Ciclo 15 — Partida ao vivo (2026-12-07)
+- **Próximo ciclo:** **Ciclo 16 — Copas (Estadual, Copa do Brasil, Libertadores)**
 - **Build:** `npm run build` passando sem erros de TypeScript
 
 ## Roadmap
@@ -24,7 +24,7 @@ Arquivo de rastreio entre execuções. Leia antes de começar qualquer ciclo e a
 - [x] Ciclo 12 — Atletas detalhados (atributos, personalidade, forma, contrato)
 - [x] Ciclo 13 — Mesa de negociação estilo Football Manager
 - [x] Ciclo 14 — Mercado real e modos conectados
-- [ ] Ciclo 15 — Partida ao vivo
+- [x] Ciclo 15 — Partida ao vivo
 - [ ] Ciclo 16 — Copas (Estadual, Copa do Brasil, Libertadores)
 - [ ] Ciclo 17 — Crime fora de campo e consequências
 - [ ] Ciclos 18+ — Expansão (Modos 3 e 4)
@@ -265,3 +265,13 @@ O usuário pediu "mais futebol" com crime: negociação de contratos no estilo F
 - **Verificação:** build e checagem estrita sem erros; testes Playwright (contratação em duas etapas, compra da própria agência, propostas no Gabinete, venda em duas etapas no Empresário) e regressão completa sem erros nem avisos; 4 simulações de 6 temporadas sem trava.
 
 **Próximo passo exato (Ciclo 15):** partida ao vivo no Cartola: motor lance a lance (`matchEngine.ts`), mentalidade, substituições, cartões e lesões em campo, notas por atleta e intervalo para mexer no time.
+
+### Ciclo 15 — 2026-12-07
+**Construído:** partida ao vivo no Cartola.
+- `src/lib/matchEngine.ts`: motor minuto a minuto com força do time em campo recalculada a cada lance (overall, moral, entrega, forma, cansaço após os 70', jogadores a menos), 5 mentalidades (retranca, defensiva, equilibrada, ofensiva, abafa) com ataque/exposição, chances (1 em 3 vira gol, autor ponderado por posição, overall e forma), defesas, amarelos (pendurado "tira o pé"), vermelhos (segundo amarelo ou direto), expulsões do adversário, lesões, VAR e lances de cor com humor, intervalo, acréscimos, até 5 substituições e "pular para o fim".
+- Calibragem por 1.000 partidas por cenário: mandante igual vence ~55%; +8 de força vence ~85%; retranca segura empates contra time mais forte; abafa abre o jogo sem ser vantagem automática; ~2,3 amarelos, ~0,2 vermelho e ~0,2 lesão por jogo.
+- `presidentStore`: `liveMatch` salvo (retoma depois de fechar o jogo), `startLiveMatch` (sobe garotos da base se faltar gente, vantagem de técnico, bicho, mando e arbitragem), `liveAdvance`, `liveResume`, `liveMentality`, `liveSubstitute`, `liveSimulateToEnd`, `finishLiveMatch`; `playRound(forced)` aplica o placar, os autores, quem jogou (notas e forma), expulsões (suspensão de 1 rodada) e lesões em campo.
+- `MatchLiveModal`: placar com escudos, relógio e barra de tempo, pausar, velocidades 1x/2x/4x, mentalidade, substituições (pendurados e machucados destacados), narração com cores por tipo de lance, intervalo e relatório.
+- `PlayRoundButton`: "Ao vivo" (principal) e "Simular" (resultado direto).
+
+**Próximo passo exato (Ciclo 16):** generalizar a Libertadores num sistema de copas (`src/data/president/cups.ts`): Estadual (rodadas 1, 5, 9), Copa do Brasil (3, 7, 11, 14, 17) e Libertadores (4, 8, 12, 16), com prêmios, adversários por fase, títulos, conquistas e migração do estado antigo.

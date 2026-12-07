@@ -7,6 +7,7 @@ import { ConfirmModal } from '../shared/ConfirmModal'
 import { ModeTopBar } from '../shared/ModeTopBar'
 import { TabNav, type TabDef } from '../shared/TabNav'
 import { ClubCrest } from './ClubCrest'
+import { MatchLiveModal } from './MatchLiveModal'
 import { GameOverScreen, MatchReportModal, SeasonSummaryModal } from './PresidentModals'
 import { PresidentHeader } from './PresidentHeader'
 import { CabinetTab } from './tabs/CabinetTab'
@@ -166,6 +167,7 @@ function PresidentGame() {
               </button>
             </div>
           </main>
+          <MatchLiveModal />
           <MatchReportModal />
           <SeasonSummaryModal />
         </>

@@ -1,4 +1,14 @@
 import { DEFAULT_FORM, normalizeTraits, updateForm } from '../lib/football'
+import {
+  createLiveMatch,
+  resumeSecondHalf,
+  setMentality as setLiveMentality,
+  simulateToEnd,
+  stepMinute,
+  substitute,
+  type LiveMatch,
+  type Mentality,
+} from '../lib/matchEngine'
 import { fieldValue, type NegotiationStatus } from '../lib/negotiation'
 import { arrayOr, at, finiteOr, intInRange, mergeNumbers, recordOr } from '../lib/safe'
 import { create } from 'zustand'
@@ -100,6 +110,16 @@ export interface OpResult {
   message: string
 }
 
+/** Resultado de uma partida jogada ao vivo, aplicado na rodada. */
+export interface ForcedResult {
+  gf: number
+  ga: number
+  goals: { playerId: string; minute: number }[]
+  played: string[]
+  sentOff: string[]
+  injured: string[]
+}
+
 export interface SeasonSummary {
   season: number
   division: LeagueDivisionId
@@ -142,6 +162,8 @@ export interface PresidentPersistedState {
   talksBlocked: Record<string, number>
   /** Propostas de outros clubes pelos seus atletas. */
   offers: IncomingOffer[]
+  /** Partida ao vivo em andamento (salva para retomar). */
+  liveMatch: LiveMatch | null
   nearImpeachment: boolean
   libertadores: LibertadoresState | null
   qualifiedLibertadores: boolean
@@ -160,7 +182,14 @@ interface PresidentState extends PresidentPersistedState {
   ) => void
   resetCareer: () => void
   hydratePresident: (data: PresidentPersistedState) => void
-  playRound: () => OpResult
+  playRound: (forced?: ForcedResult) => OpResult
+  startLiveMatch: () => OpResult
+  liveAdvance: (minutes: number) => void
+  liveResume: () => void
+  liveMentality: (mentality: Mentality) => void
+  liveSubstitute: (outId: string, inId: string) => void
+  liveSimulateToEnd: () => void
+  finishLiveMatch: () => OpResult
   toggleStarter: (playerId: string) => OpResult
   autoPick: () => void
   signFromMarket: (playerId: string, fee: Record<string, number>, contract: Record<string, number>) => OpResult
@@ -246,6 +275,7 @@ const blankState = (): PresidentPersistedState => ({
   bonusClaimedSeason: 0,
   talksBlocked: {},
   offers: [],
+  liveMatch: null,
   nearImpeachment: false,
   libertadores: null,
   qualifiedLibertadores: false,
@@ -258,6 +288,18 @@ const blankState = (): PresidentPersistedState => ({
 })
 
 export const PRESIDENT_DEFAULTS: PresidentPersistedState = blankState()
+
+const isLiveMatch = (v: unknown): v is LiveMatch => {
+  if (typeof v !== 'object' || v === null) return false
+  const m = v as Partial<LiveMatch>
+  return (
+    Array.isArray(m.onField) &&
+    Array.isArray(m.bench) &&
+    Array.isArray(m.events) &&
+    typeof m.minute === 'number' &&
+    typeof m.opponentId === 'string'
+  )
+}
 
 const normalizeSquadPlayer = (p: SquadPlayer): SquadPlayer => ({
   ...normalizeTraits(p, transferValue(p)),
@@ -297,6 +339,7 @@ export const sanitizePresident = (raw: unknown): PresidentPersistedState => {
     politicsCooldowns: recordOr(data.politicsCooldowns),
     talksBlocked: recordOr(data.talksBlocked),
     offers: arrayOr<IncomingOffer>(data.offers),
+    liveMatch: isLiveMatch(data.liveMatch) ? data.liveMatch : null,
     resources: mergeNumbers(base.resources, data.resources),
     stats: mergeNumbers(base.stats, data.stats),
     season: intInRange(data.season, 1, 9999, 1),
@@ -426,7 +469,7 @@ export const usePresidentStore = create<PresidentState>()(
 
       hydratePresident: (data) => set(sanitizePresident(data)),
 
-      playRound: () => {
+      playRound: (forced) => {
         const s = get()
         if (!s.profile) return fail('Nenhuma gestão em andamento.')
         if (s.gameOver) return fail('Sua gestão terminou.')
@@ -448,7 +491,7 @@ export const usePresidentStore = create<PresidentState>()(
               ...s.news,
             ].slice(0, 50),
           })
-          return get().playRound()
+          return get().playRound(forced)
         }
 
         const rules = LEAGUE_RULES[s.division]
@@ -458,7 +501,7 @@ export const usePresidentStore = create<PresidentState>()(
         const news: PresidentNews[] = []
         const ctx = { round, season: s.season }
         const strength = teamStrength(s.squad, s.coachId, s.bonusLevel, nextIsBigGame(s))
-        const starters = effectiveStarters(s.squad)
+        const starters = forced ? s.squad.filter((p) => forced.played.includes(p.id)) : effectiveStarters(s.squad)
         const ref = s.refereeRounds > 0 ? REFEREE_EDGE : 0
 
         // ── Rodada da liga
@@ -471,7 +514,9 @@ export const usePresidentStore = create<PresidentState>()(
           let edge = strengthOf(f.home) - strengthOf(f.away) + HOME_ADVANTAGE
           if (f.home === USER_CLUB_ID) edge += ref
           if (f.away === USER_CLUB_ID) edge -= ref
-          const [hg, ag] = simulateScore(edge)
+          const isUser = f.home === USER_CLUB_ID || f.away === USER_CLUB_ID
+          const [hg, ag] =
+            isUser && forced ? (f.home === USER_CLUB_ID ? [forced.gf, forced.ga] : [forced.ga, forced.gf]) : simulateScore(edge)
           table = applyResult(table, f.home, f.away, hg, ag)
           const played = { ...f, homeGoals: hg, awayGoals: ag }
           if (f.home === USER_CLUB_ID || f.away === USER_CLUB_ID) userFixture = played
@@ -487,9 +532,11 @@ export const usePresidentStore = create<PresidentState>()(
         const result: 'W' | 'D' | 'L' = gf > ga ? 'W' : gf === ga ? 'D' : 'L'
 
         const highlights: string[] = []
-        const goals = Array.from({ length: gf }, () => ({ minute: randInt(1, 90), scorer: pickScorer(starters) })).sort(
-          (a, b) => a.minute - b.minute,
-        )
+        const goals = forced
+          ? forced.goals.map((g) => ({ minute: g.minute, scorer: s.squad.find((p) => p.id === g.playerId) ?? null }))
+          : Array.from({ length: gf }, () => ({ minute: randInt(1, 90), scorer: pickScorer(starters) })).sort(
+              (a, b) => a.minute - b.minute,
+            )
         const goalsBy: Record<string, number> = {}
         for (const g of goals) {
           if (g.scorer) goalsBy[g.scorer.id] = (goalsBy[g.scorer.id] ?? 0) + 1
@@ -659,6 +706,16 @@ export const usePresidentStore = create<PresidentState>()(
           }
         })
         if (bestRating.name) highlights.push(`⭐ Melhor em campo: ${bestRating.name} (nota ${bestRating.rating.toFixed(1)})`)
+        if (forced) {
+          // Expulsos ficam fora da próxima rodada; machucados em campo vão para o departamento médico.
+          squad = squad.map((p) => ({
+            ...p,
+            suspendedRounds: forced.sentOff.includes(p.id) ? 1 : p.suspendedRounds,
+            injuredRounds: forced.injured.includes(p.id) ? Math.max(p.injuredRounds, randInt(1, 3)) : p.injuredRounds,
+          }))
+          const reds = squad.filter((p) => forced.sentOff.includes(p.id)).map((p) => p.nickname)
+          if (reds.length) highlights.push(`🟥 Expulso: ${reds.join(', ')} (fora da próxima rodada)`)
+        }
         const newInjuries = squad.filter((p, i) => p.injuredRounds > 0 && s.squad[i]?.injuredRounds === 0)
         if (newInjuries.length) highlights.push(`🚑 Lesão: ${newInjuries.map((p) => p.nickname).join(', ')}`)
         squad = repairLineup(squad)
@@ -933,6 +990,89 @@ export const usePresidentStore = create<PresidentState>()(
           ...next,
         })
         return { ok: true, message: `${result === 'W' ? 'Vitória' : result === 'D' ? 'Empate' : 'Derrota'}: ${gf} × ${ga}` }
+      },
+
+      startLiveMatch: () => {
+        const s = get()
+        if (!s.profile) return fail('Nenhuma gestão em andamento.')
+        if (s.gameOver) return fail('Sua gestão terminou.')
+        if (s.liveMatch) return { ok: true, message: 'Partida em andamento.' }
+        if (s.crises.length > 0) return fail('Resolva as crises do gabinete antes da próxima rodada.')
+        const fitCount = s.squad.filter(isAvailable).length
+        let squad = s.squad
+        if (fitCount < 11 || squad.length < MIN_SQUAD) {
+          const needed = Math.max(11 - fitCount, MIN_SQUAD - squad.length)
+          squad = autoLineup([...squad, ...Array.from({ length: needed }, () => youthPlayer(s.division))])
+        }
+        const fixture = s.fixtures.find((f) => f.round === s.round && (f.home === USER_CLUB_ID || f.away === USER_CLUB_ID))
+        if (!fixture) return fail('Calendário inválido.')
+        const home = fixture.home === USER_CLUB_ID
+        const opponentId = home ? fixture.away : fixture.home
+        const rival = s.rivals.find((r) => r.id === opponentId)
+        const starters = effectiveStarters(squad).map((p) => p.id)
+        const bench = squad.filter((p) => isAvailable(p) && !starters.includes(p.id)).map((p) => p.id)
+        const strength = teamStrength(squad, s.coachId, s.bonusLevel, isDerby(opponentId))
+        const edge =
+          strength.coach +
+          s.bonusLevel * 0.6 +
+          (home ? HOME_ADVANTAGE : 0) +
+          (s.refereeRounds > 0 ? REFEREE_EDGE : 0) +
+          strength.form * 0.3
+        set({
+          squad,
+          liveMatch: createLiveMatch({
+            round: s.round,
+            opponentId,
+            opponentName: rival?.name ?? 'Adversário',
+            opponentShort: rival?.short ?? 'ADV',
+            home,
+            derby: isDerby(opponentId),
+            oppStrength: rival?.strength ?? 50,
+            edge,
+            starters,
+            bench,
+          }),
+        })
+        return { ok: true, message: 'Rola a bola!' }
+      },
+
+      liveAdvance: (minutes) => {
+        const s = get()
+        let m = s.liveMatch
+        if (!m) return
+        for (let i = 0; i < minutes && m.status !== 'halftime' && m.status !== 'finished'; i++) m = stepMinute(m, s.squad)
+        set({ liveMatch: m })
+      },
+
+      liveResume: () => set((s) => (s.liveMatch ? { liveMatch: resumeSecondHalf(s.liveMatch) } : s)),
+
+      liveMentality: (mentality) => set((s) => (s.liveMatch ? { liveMatch: setLiveMentality(s.liveMatch, mentality) } : s)),
+
+      liveSubstitute: (outId, inId) =>
+        set((s) => (s.liveMatch ? { liveMatch: substitute(s.liveMatch, outId, inId, s.squad) } : s)),
+
+      liveSimulateToEnd: () => set((s) => (s.liveMatch ? { liveMatch: simulateToEnd(s.liveMatch, s.squad) } : s)),
+
+      finishLiveMatch: () => {
+        const s = get()
+        const m = s.liveMatch
+        if (!m) return fail('Nenhuma partida em andamento.')
+        const done = m.status === 'finished' ? m : simulateToEnd(m, s.squad)
+        const played = Array.from(
+          new Set([...done.onField, ...done.sentOff, ...done.injured, ...done.goals.map((g) => g.playerId)]),
+        )
+        const subsIn = done.events.filter((e) => e.kind === 'sub').length
+        set({ liveMatch: null })
+        const result = get().playRound({
+          gf: done.scoreUser,
+          ga: done.scoreOpp,
+          goals: done.goals,
+          played: subsIn > 0 ? Array.from(new Set([...played, ...s.squad.filter((p) => p.starter).map((p) => p.id)])) : played,
+          sentOff: done.sentOff,
+          injured: done.injured,
+        })
+        if (!result.ok) set({ liveMatch: done })
+        return result
       },
 
       toggleStarter: (playerId) => {
@@ -1553,6 +1693,7 @@ export function selectPresidentPersisted(s: PresidentPersistedState): PresidentP
     bonusClaimedSeason: s.bonusClaimedSeason,
     talksBlocked: s.talksBlocked,
     offers: s.offers,
+    liveMatch: s.liveMatch,
     nearImpeachment: s.nearImpeachment,
     libertadores: s.libertadores,
     qualifiedLibertadores: s.qualifiedLibertadores,

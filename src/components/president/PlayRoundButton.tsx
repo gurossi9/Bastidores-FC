@@ -1,4 +1,4 @@
-import { Play } from 'lucide-react'
+import { Play, Radio } from 'lucide-react'
 import { isDerby } from '../../data/president/clubs'
 import { ROUNDS_PER_SEASON } from '../../data/president/divisions'
 import { USER_CLUB_ID } from '../../lib/presidentEngine'
@@ -16,6 +16,7 @@ export function PlayRoundButton() {
   const gameOver = usePresidentStore((s) => s.gameOver)
   const refereeRounds = usePresidentStore((s) => s.refereeRounds)
   const playRound = usePresidentStore((s) => s.playRound)
+  const startLiveMatch = usePresidentStore((s) => s.startLiveMatch)
 
   const fixture = fixtures.find((f) => f.round === round && (f.home === USER_CLUB_ID || f.away === USER_CLUB_ID))
   const opponentId = fixture ? (fixture.home === USER_CLUB_ID ? fixture.away : fixture.home) : null
@@ -39,17 +40,30 @@ export function PlayRoundButton() {
             {refereeRounds > 0 ? ` · arbitragem "amiga" por ${refereeRounds} rodada(s)` : ''}
           </div>
         </div>
-        <ActionButton
-          accent="gold"
-          className="shrink-0 px-5 py-3"
-          disabled={crises > 0 || gameOver !== null}
-          onClick={() => {
-            const result = playRound()
-            if (!result.ok) notify(result)
-          }}
-        >
-          <Play size={16} aria-hidden="true" /> Jogar
-        </ActionButton>
+        <div className="flex shrink-0 flex-col gap-1.5">
+          <ActionButton
+            accent="gold"
+            className="px-4 py-2.5"
+            disabled={crises > 0 || gameOver !== null}
+            onClick={() => {
+              const result = startLiveMatch()
+              if (!result.ok) notify(result)
+            }}
+          >
+            <Radio size={15} aria-hidden="true" /> Ao vivo
+          </ActionButton>
+          <ActionButton
+            size="sm"
+            variant="ghost"
+            disabled={crises > 0 || gameOver !== null}
+            onClick={() => {
+              const result = playRound()
+              if (!result.ok) notify(result)
+            }}
+          >
+            <Play size={12} aria-hidden="true" /> Simular
+          </ActionButton>
+        </div>
       </div>
       {crises > 0 ? (
         <p className="mt-2 text-xs font-semibold text-crisis">Resolva as crises no Gabinete antes de entrar em campo.</p>

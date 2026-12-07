@@ -11,7 +11,8 @@ export function MatchReportModal() {
   const gameOver = usePresidentStore((s) => s.gameOver)
   const profile = usePresidentStore((s) => s.profile)
   const dismiss = usePresidentStore((s) => s.dismissReport)
-  if (!report || !profile || summary || gameOver) return null
+  const live = usePresidentStore((s) => s.liveMatch)
+  if (!report || !profile || summary || gameOver || live) return null
   const result = report.goalsFor > report.goalsAgainst ? 'W' : report.goalsFor === report.goalsAgainst ? 'D' : 'L'
   const color = result === 'W' ? 'text-money' : result === 'D' ? 'text-zinc-300' : 'text-crisis'
   const home = report.home ? profile.clubShort : report.opponent
