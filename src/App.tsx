@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { AgentMode } from './components/agent/AgentMode'
 import { Hub } from './components/hub/Hub'
+import { Toaster } from './components/shared/Toaster'
 import { PresidentMode } from './components/president/PresidentMode'
 import { getModeById } from './data/shared/modes'
 import { useSharedStore } from './stores/sharedStore'
@@ -14,12 +15,10 @@ export default function App() {
     window.scrollTo({ top: 0 })
   }, [screen, goTo])
 
-  switch (screen) {
-    case 'agent':
-      return <AgentMode />
-    case 'president':
-      return <PresidentMode />
-    default:
-      return <Hub />
-  }
+  return (
+    <>
+      {screen === 'agent' ? <AgentMode /> : screen === 'president' ? <PresidentMode /> : <Hub />}
+      <Toaster />
+    </>
+  )
 }

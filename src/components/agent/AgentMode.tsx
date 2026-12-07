@@ -1,14 +1,17 @@
-import { Banknote, Briefcase, ShieldAlert, Star, Wallet, Zap } from 'lucide-react'
+import { Briefcase, Crosshair, Home, RotateCcw } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { useInterval } from '../../hooks/useGameClock'
-import { AGENT_ATTRIBUTE_LABELS, getAgentRank, getNextAgentRank } from '../../data/agent/ranks'
 import { formatMoney } from '../../lib/format'
 import { useAgentStore } from '../../stores/agentStore'
 import { useSharedStore } from '../../stores/sharedStore'
-import type { AgentAttributeKey } from '../../types/agent'
-import { Modal } from '../shared/Modal'
+import { ConfirmModal } from '../shared/ConfirmModal'
 import { ModeTopBar } from '../shared/ModeTopBar'
-import { StatBar, StatTile } from '../shared/StatBar'
+import { TabNav, type TabDef } from '../shared/TabNav'
+import { AgentHeader } from './AgentHeader'
+import { ActionsTab } from './tabs/ActionsTab'
+import { QGTab } from './tabs/QGTab'
+
+type AgentTab = 'qg' | 'bastidores'
 
 function AgentSetup() {
   const startCareer = useAgentStore((s) => s.startCareer)
@@ -31,7 +34,8 @@ function AgentSetup() {
       </div>
       <h1 className="mt-4 font-display text-4xl leading-none tracking-wide">Abra sua agência</h1>
       <p className="mt-2 text-sm text-muted">
-        Você começa como Olheiro de Várzea, com {formatMoney(5000)} no caixa e um celular cheio de contatos de peneira.
+        Você começa como Olheiro de Várzea, com {formatMoney(5000)} no caixa e dois garotos de peneira indicados por um
+        amigo.
       </p>
       <label className="mt-6 block text-sm font-medium">
         Seu nome
@@ -66,72 +70,45 @@ function AgentSetup() {
   )
 }
 
-function AgentOverview() {
-  const profile = useAgentStore((s) => s.profile)
-  const resources = useAgentStore((s) => s.resources)
-  const attributes = useAgentStore((s) => s.attributes)
-  if (!profile) return null
+function AgentGame() {
+  const [tab, setTab] = useState<AgentTab>('qg')
+  const goTo = useSharedStore((s) => s.goTo)
+  const resetCareer = useAgentStore((s) => s.resetCareer)
+  const [confirmReset, setConfirmReset] = useState(false)
 
-  const rank = getAgentRank(resources.prestige)
-  const next = getNextAgentRank(resources.prestige)
-  const span = next ? next.minPrestige - rank.minPrestige : 1
-  const progress = next ? resources.prestige - rank.minPrestige : span
+  const tabs: TabDef<AgentTab>[] = [
+    { id: 'qg', label: 'QG', icon: Home },
+    { id: 'bastidores', label: 'Corres', icon: Crosshair },
+  ]
 
   return (
-    <div className="animate-fade-up space-y-4">
-      <section className="rounded-3xl border border-money/30 bg-card p-5">
-        <div className="text-xs font-semibold tracking-widest text-money uppercase">{rank.name}</div>
-        <h1 className="font-display text-4xl leading-none tracking-wide">{profile.agencyName}</h1>
-        <p className="mt-1 text-sm text-muted">Comandada por {profile.agentName}</p>
-        <div className="mt-4">
-          <StatBar
-            label={next ? `Prestígio até ${next.name}` : 'Prestígio máximo'}
-            value={progress}
-            max={span}
-            accent="gold"
-            icon={Star}
-            display={`${Math.round(resources.prestige)} XP`}
-          />
+    <div className="min-h-dvh pb-24 sm:pb-10">
+      <AgentHeader onBack={() => goTo('hub')} />
+      <TabNav tabs={tabs} active={tab} onChange={setTab} accent="money" />
+      <main className="animate-fade-up mx-auto max-w-5xl px-3 py-4 sm:px-4" key={tab}>
+        {tab === 'qg' ? <QGTab /> : null}
+        {tab === 'bastidores' ? <ActionsTab /> : null}
+        <div className="mt-8 flex justify-center">
+          <button
+            type="button"
+            onClick={() => setConfirmReset(true)}
+            className="flex items-center gap-1.5 text-xs text-muted transition hover:text-crisis"
+          >
+            <RotateCcw size={12} aria-hidden="true" /> Fechar a agência e recomeçar
+          </button>
         </div>
-      </section>
-
-      <section aria-label="Recursos" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <StatTile label="Caixa limpo" value={formatMoney(resources.cleanCash)} accent="money" icon={Wallet} />
-        <StatTile
-          label="Caixa 2"
-          value={formatMoney(resources.dirtyCash)}
-          accent="gold"
-          icon={Banknote}
-          hint="Precisa ser esquentado"
-        />
-        <StatBar label="Energia" value={resources.energy} max={resources.maxEnergy} accent="vip" icon={Zap} />
-        <StatBar
-          label="Risco FIFA"
-          value={resources.risk}
-          accent="crisis"
-          icon={ShieldAlert}
-          display={`${Math.round(resources.risk)}%`}
-        />
-      </section>
-
-      <section className="rounded-3xl border border-line bg-card p-5">
-        <h2 className="text-xs font-semibold tracking-widest text-muted uppercase">Atributos</h2>
-        <ul className="mt-3 grid gap-2 sm:grid-cols-2">
-          {(Object.keys(attributes) as AgentAttributeKey[]).map((key) => (
-            <li key={key} className="flex items-center justify-between rounded-2xl border border-line bg-bg/50 p-3">
-              <div>
-                <div className="text-sm font-semibold">{AGENT_ATTRIBUTE_LABELS[key].name}</div>
-                <div className="text-xs text-muted">{AGENT_ATTRIBUTE_LABELS[key].hint}</div>
-              </div>
-              <span className="font-display text-3xl text-money tabular-nums">{attributes[key]}</span>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <p className="text-center text-xs text-muted">
-        Corres de bastidores, carteira de atletas e empresas de fachada abrem nas próximas atualizações.
-      </p>
+      </main>
+      <ConfirmModal
+        open={confirmReset}
+        title="Fechar a agência?"
+        body="A carreira atual de empresário será apagada e você recomeça na várzea."
+        confirmLabel="Recomeçar"
+        onConfirm={() => {
+          resetCareer()
+          setConfirmReset(false)
+        }}
+        onClose={() => setConfirmReset(false)}
+      />
     </div>
   )
 }
@@ -139,47 +116,17 @@ function AgentOverview() {
 export function AgentMode() {
   const goTo = useSharedStore((s) => s.goTo)
   const profile = useAgentStore((s) => s.profile)
-  const resetCareer = useAgentStore((s) => s.resetCareer)
   const tick = useAgentStore((s) => s.tick)
   useInterval(tick, 1000, profile !== null)
-  const [confirmReset, setConfirmReset] = useState(false)
+
+  if (profile) return <AgentGame />
 
   return (
     <div className="min-h-dvh">
-      <ModeTopBar
-        title="Empresário da Bola"
-        subtitle={profile ? profile.agencyName : 'Nova carreira'}
-        accent="money"
-        onBack={() => goTo('hub')}
-        onReset={profile ? () => setConfirmReset(true) : undefined}
-      />
-      <main className="mx-auto max-w-5xl px-4 py-6">{profile ? <AgentOverview /> : <AgentSetup />}</main>
-
-      <Modal open={confirmReset} title="Nova carreira de empresário" onClose={() => setConfirmReset(false)}>
-        <div className="p-6">
-          <h2 className="font-display text-3xl tracking-wide text-crisis">Fechar a agência?</h2>
-          <p className="mt-2 text-sm text-muted">A carreira atual de empresário será apagada e você recomeça na várzea.</p>
-          <div className="mt-6 grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={() => setConfirmReset(false)}
-              className="rounded-xl border border-line py-3 text-sm font-semibold hover:bg-card-hover"
-            >
-              Cancelar
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                resetCareer()
-                setConfirmReset(false)
-              }}
-              className="rounded-xl bg-crisis py-3 text-sm font-semibold text-white hover:bg-red-400"
-            >
-              Recomeçar
-            </button>
-          </div>
-        </div>
-      </Modal>
+      <ModeTopBar title="Empresário da Bola" subtitle="Nova carreira" accent="money" onBack={() => goTo('hub')} />
+      <main className="mx-auto max-w-5xl px-4 py-6">
+        <AgentSetup />
+      </main>
     </div>
   )
 }

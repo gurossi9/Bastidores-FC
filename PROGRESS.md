@@ -4,8 +4,8 @@ Arquivo de rastreio entre execuções. Leia antes de começar qualquer ciclo e a
 
 ## Estado atual
 
-- **Último ciclo concluído:** Ciclo 3 — Engine do Modo Empresário (2026-12-07)
-- **Próximo ciclo:** **Ciclo 4 — UI do Modo Empresário (QG & Bastidores)**
+- **Último ciclo concluído:** Ciclo 4 — UI do Modo Empresário (QG & Bastidores) (2026-12-07)
+- **Próximo ciclo:** **Ciclo 5 — UI do Modo Empresário (Carteira, Empresas & VIP)**
 - **Build:** `npm run build` passando sem erros de TypeScript
 
 ## Roadmap
@@ -13,7 +13,7 @@ Arquivo de rastreio entre execuções. Leia antes de começar qualquer ciclo e a
 - [x] Ciclo 1 — Setup, Arquitetura Multi-Modo & Hub Inicial
 - [x] Ciclo 2 — Dados Ricos do Modo Empresário
 - [x] Ciclo 3 — Engine do Modo Empresário (`agentStore.ts`)
-- [ ] Ciclo 4 — UI Modo Empresário (Parte 1: QG & Bastidores)
+- [x] Ciclo 4 — UI Modo Empresário (Parte 1: QG & Bastidores)
 - [ ] Ciclo 5 — UI Modo Empresário (Parte 2: Carteira, Empresas & VIP)
 - [ ] Ciclo 6 — Dados Ricos do Modo Cartola/Presidente
 - [ ] Ciclo 7 — Engine do Modo Cartola (`presidentStore.ts`)
@@ -87,3 +87,13 @@ Chaves de LocalStorage: `bastidores-fc:shared`, `bastidores-fc:agent`, `bastidor
 - `saveSystem` exporta o estado completo do Empresário via `selectAgentPersisted`.
 
 **Próximo passo exato (Ciclo 4):** layout do Empresário com header de status fixo e navegação por abas; aba QG (treino de atributos, feed de notícias, equipe, suspensão) e aba Bastidores (corres filtrados por região/categoria com chance calculada e cooldown).
+
+### Ciclo 4 — 2026-12-07
+**Construído:** UI do Empresário, parte 1.
+- `AgentHeader`: header fixo com agência, patente, XP, caixa limpo, Caixa 2, energia, risco (cor por faixa), contador da janela de transferências e faixa de suspensão FIFA com botão de advogados.
+- `TabNav` (compartilhado): abas no topo no desktop e barra inferior fixa no mobile, com badges.
+- `QGTab`: patente e progresso, estatísticas, treino dos 4 atributos (custo e bônus de itens/staff), fluxo por minuto (renda, lavagem, salários, total lavado), compra rápida de café/energético, equipe contratada e feed de notícias com tom por cor.
+- `ActionsTab`: filtros por região (com cadeado) e categoria, cards de corre com chance calculada, energia, custo, recompensas limpa/suja, prestígio, risco ajustado pela Frieza e cooldown ao vivo; modal de resultado.
+- Compartilhados novos: `Toaster` + `toastStore` (`notify`), `ConfirmModal`, `ui.tsx` (Section, ActionButton, Pill, EmptyState, MiniBar). `format.ts` ganhou duração, tempo relativo e números compactos.
+
+**Próximo passo exato (Ciclo 5):** abas Atletas (observados com assinatura por % do passe, carteira com treino, renovação, venda limpa ou por fora, subida de região na janela), Império (empresas de lavagem e doleiro) e VIP (luxo e staff).
