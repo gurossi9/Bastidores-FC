@@ -9,9 +9,6 @@ import { at } from './safe'
 
 export const USER_CLUB_ID = 'user'
 
-export const LIBERTADORES_ROUNDS = [4, 8, 12, 16]
-export const LIBERTADORES_STAGES = ['oitavas', 'quartas', 'semi', 'final'] as const
-export const LIBERTADORES_PRIZES = [2000000, 4000000, 9000000, 25000000]
 
 export const BONUS_LABELS: Record<BonusLevel, string> = {
   0: 'Sem bicho',

@@ -64,7 +64,6 @@ export const LIBERTADORES_CLUBS: ClubSeed[] = [
   seed('LDU Quitenha', 'LDU', '#fafafa'),
 ]
 
-export const LIBERTADORES_STRENGTH: [number, number] = [70, 82]
 
 /** Cria os 9 rivais de uma divisão para a temporada, com variação de força. */
 export const buildRivals = (division: LeagueDivisionId, season: number): RivalClub[] => {

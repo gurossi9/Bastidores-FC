@@ -219,14 +219,24 @@ export interface Fixture {
   awayGoals: number | null
 }
 
-export type LibertadoresStage = 'oitavas' | 'quartas' | 'semi' | 'final'
+export type CupId = 'estadual' | 'copa-do-brasil' | 'libertadores'
 
-export interface LibertadoresState {
+export interface CupResult {
+  stageIndex: number
+  opponent: string
+  goalsFor: number
+  goalsAgainst: number
+  won: boolean
+  /** Decidido nos pênaltis. */
+  penalties: boolean
+}
+
+export interface CupState {
   active: boolean
   stageIndex: number
   eliminated: boolean
   champion: boolean
-  results: { stage: LibertadoresStage; opponent: string; goalsFor: number; goalsAgainst: number; won: boolean }[]
+  results: CupResult[]
 }
 
 export interface MatchReport {
@@ -235,7 +245,7 @@ export interface MatchReport {
   home: boolean
   goalsFor: number
   goalsAgainst: number
-  competition: 'liga' | 'libertadores'
+  competition: 'liga' | 'copa'
   attendance: number
   revenue: number
   highlights: string[]
@@ -273,6 +283,8 @@ export interface PresidentStats {
   relegations: number
   titles: number
   libertadores: number
+  estaduais: number
+  copasDoBrasil: number
   crisesSolved: number
   diverted: number
   impeachmentsSurvived: number

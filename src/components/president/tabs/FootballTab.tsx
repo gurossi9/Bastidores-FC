@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Activity, ArrowDownUp, Crown, ShoppingCart, Star, Trophy, UserCog, Wand2 } from 'lucide-react'
 import { POSITION_LABELS } from '../../../data/agent/players'
+import { CUP_ORDER, CUPS } from '../../../data/president/cups'
 import { getDivision, LEAGUE_RULES } from '../../../data/president/divisions'
 import { COACHES, getCoach, salaryFor, transferValue } from '../../../data/president/squadPool'
 import { clubToPlayerSession, transferFeeSession } from '../../../lib/contracts'
@@ -16,7 +17,6 @@ import {
   BONUS_LABELS,
   isAvailable,
   isWindowOpen,
-  LIBERTADORES_STAGES,
   nextWindowRound,
   sortTable,
   teamStrength,
@@ -32,13 +32,6 @@ import { PlayRoundButton } from '../PlayRoundButton'
 import { ClubCrest, RivalBadge } from '../ClubCrest'
 
 const POSITION_ORDER: Position[] = ['GOL', 'ZAG', 'LAT', 'VOL', 'MEI', 'PNT', 'ATA']
-
-const STAGE_LABEL: Record<(typeof LIBERTADORES_STAGES)[number], string> = {
-  oitavas: 'Oitavas',
-  quartas: 'Quartas',
-  semi: 'Semifinal',
-  final: 'Final',
-}
 
 function PlayerRow({
   p,
@@ -113,7 +106,7 @@ export function FootballTab() {
   const rivals = usePresidentStore((s) => s.rivals)
   const division = usePresidentStore((s) => s.division)
   const vault = usePresidentStore((s) => s.resources.clubVault)
-  const libertadores = usePresidentStore((s) => s.libertadores)
+  const cups = usePresidentStore((s) => s.cups)
   const st = usePresidentStore.getState
   const [sheet, setSheet] = useState<SquadPlayer | null>(null)
   const openNegotiation = useNegotiationStore((s) => s.open)
@@ -416,36 +409,61 @@ export function FootballTab() {
             </div>
           </Section>
 
-          {libertadores ? (
-            <Section title="Copa Libertadores" icon={<Crown size={14} className="text-gold" aria-hidden="true" />}>
-              <ol className="grid grid-cols-4 gap-1.5 text-center text-[11px]">
-                {LIBERTADORES_STAGES.map((stage, i) => {
-                  const result = libertadores.results[i]
+          {CUP_ORDER.some((id) => cups[id]) ? (
+            <Section title="Copas" icon={<Crown size={14} className="text-gold" aria-hidden="true" />}>
+              <div className="space-y-3">
+                {CUP_ORDER.map((id) => {
+                  const cup = cups[id]
+                  if (!cup) return null
+                  const def = CUPS[id]
+                  const nextRound = def.rounds[cup.stageIndex]
                   return (
-                    <li
-                      key={stage}
-                      className={`rounded-xl border p-1.5 ${
-                        result
-                          ? result.won
-                            ? 'border-money/50 text-money'
-                            : 'border-crisis/50 text-crisis'
-                          : i === libertadores.stageIndex && !libertadores.eliminated
-                            ? 'border-gold text-gold'
-                            : 'border-line text-muted'
-                      }`}
-                    >
-                      <div className="font-semibold">{STAGE_LABEL[stage]}</div>
-                      <div className="tabular-nums">{result ? `${result.goalsFor}×${result.goalsAgainst}` : '—'}</div>
-                    </li>
+                    <div key={id}>
+                      <div className="mb-1 flex items-center justify-between text-xs">
+                        <span className="font-semibold">{def.name}</span>
+                        {cup.champion ? (
+                          <Pill accent="gold">Campeão</Pill>
+                        ) : cup.eliminated ? (
+                          <Pill accent="crisis">Eliminado</Pill>
+                        ) : nextRound ? (
+                          <span className="text-[10px] text-muted">Próximo jogo: rodada {nextRound}</span>
+                        ) : null}
+                      </div>
+                      <ol
+                        className="grid gap-1 text-center text-[10px]"
+                        style={{ gridTemplateColumns: `repeat(${def.stages.length}, minmax(0, 1fr))` }}
+                      >
+                        {def.stages.map((stage, i) => {
+                          const result = cup.results.find((r) => r.stageIndex === i)
+                          return (
+                            <li
+                              key={stage}
+                              className={`rounded-lg border p-1 ${
+                                result
+                                  ? result.won
+                                    ? 'border-money/50 text-money'
+                                    : 'border-crisis/50 text-crisis'
+                                  : i === cup.stageIndex && !cup.eliminated && !cup.champion
+                                    ? 'border-gold text-gold'
+                                    : 'border-line text-muted'
+                              }`}
+                              title={result ? `${result.opponent}${result.penalties ? ' (pênaltis)' : ''}` : undefined}
+                            >
+                              <div className="truncate font-semibold">{stage}</div>
+                              <div className="tabular-nums">
+                                {result ? `${result.goalsFor}×${result.goalsAgainst}${result.penalties ? ' (p)' : ''}` : '—'}
+                              </div>
+                            </li>
+                          )
+                        })}
+                      </ol>
+                    </div>
                   )
                 })}
-              </ol>
+              </div>
               <p className="mt-2 text-[11px] text-muted">
-                {libertadores.champion
-                  ? 'Campeão da América!'
-                  : libertadores.eliminated
-                    ? 'Eliminado. Ano que vem tem mais.'
-                    : 'Jogos nas rodadas 4, 8, 12 e 16, em campo neutro, com pênaltis em caso de empate.'}
+                Jogos de copa acontecem no meio da semana, junto com a rodada. Empate vai para os pênaltis. (p) = decidido nos
+                pênaltis.
               </p>
             </Section>
           ) : null}

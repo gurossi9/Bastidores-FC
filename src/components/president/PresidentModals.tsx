@@ -130,7 +130,7 @@ export function GameOverScreen({ onNewCareer }: { onNewCareer: () => void }) {
         </div>
         <div className="rounded-xl border border-line bg-bg/50 p-2">
           <dt className="text-muted">Títulos</dt>
-          <dd className="font-semibold">{stats.titles + stats.libertadores}</dd>
+          <dd className="font-semibold">{stats.titles + stats.libertadores + stats.estaduais + stats.copasDoBrasil}</dd>
         </div>
       </dl>
       <div className="mt-6 grid gap-2">

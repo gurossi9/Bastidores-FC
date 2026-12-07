@@ -13,7 +13,8 @@ import { fieldValue, type NegotiationStatus } from '../lib/negotiation'
 import { arrayOr, at, finiteOr, intInRange, mergeNumbers, recordOr } from '../lib/safe'
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
-import { buildRivals, isDerby, LIBERTADORES_CLUBS, LIBERTADORES_STRENGTH, RIVALS_BY_DIVISION } from '../data/president/clubs'
+import { buildRivals, isDerby, LIBERTADORES_CLUBS, RIVALS_BY_DIVISION } from '../data/president/clubs'
+import { CUP_ORDER, CUPS, cupOpponent, cupPrize, newCupState, seasonCups } from '../data/president/cups'
 import { CRISES, getCrisis } from '../data/president/crises'
 import {
   DEBT_INTEREST_PER_ROUND,
@@ -69,9 +70,6 @@ import {
   formPoints,
   generateFixtures,
   HOME_ADVANTAGE,
-  LIBERTADORES_PRIZES,
-  LIBERTADORES_ROUNDS,
-  LIBERTADORES_STAGES,
   membershipRevenuePerRound,
   REFEREE_EDGE,
   simulateScore,
@@ -93,7 +91,9 @@ import type {
   Fixture,
   GameOverReason,
   LeagueDivisionId,
-  LibertadoresState,
+  CupId,
+  CupResult,
+  CupState,
   MatchReport,
   PresidentNews,
   PresidentProfile,
@@ -165,7 +165,8 @@ export interface PresidentPersistedState {
   /** Partida ao vivo em andamento (salva para retomar). */
   liveMatch: LiveMatch | null
   nearImpeachment: boolean
-  libertadores: LibertadoresState | null
+  /** Copas da temporada (Estadual, Copa do Brasil e, se classificado, Libertadores). */
+  cups: Partial<Record<CupId, CupState>>
   qualifiedLibertadores: boolean
   lastReport: MatchReport | null
   finances: RoundFinance[]
@@ -227,6 +228,8 @@ const emptyStats = (): PresidentStats => ({
   relegations: 0,
   titles: 0,
   libertadores: 0,
+  estaduais: 0,
+  copasDoBrasil: 0,
   crisesSolved: 0,
   diverted: 0,
   impeachmentsSurvived: 0,
@@ -277,7 +280,7 @@ const blankState = (): PresidentPersistedState => ({
   offers: [],
   liveMatch: null,
   nearImpeachment: false,
-  libertadores: null,
+  cups: {},
   qualifiedLibertadores: false,
   lastReport: null,
   finances: [],
@@ -314,16 +317,36 @@ export const sanitizePresident = (raw: unknown): PresidentPersistedState => {
   const fixtures = arrayOr<Fixture>(data.fixtures)
   if (!data.profile || fixtures.length === 0) return base
   const division = LEAGUE_ORDER.includes(data.division as LeagueDivisionId) ? (data.division as LeagueDivisionId) : base.division
-  const lib = data.libertadores ? { ...data.libertadores } : null
-  const libertadores: LibertadoresState | null = lib
-    ? {
-        active: Boolean(lib.active),
-        stageIndex: intInRange(lib.stageIndex, 0, LIBERTADORES_STAGES.length, 0),
-        eliminated: Boolean(lib.eliminated),
-        champion: Boolean(lib.champion),
-        results: arrayOr(lib.results),
-      }
-    : null
+  // Copas: saves antigos tinham só a Libertadores num campo próprio.
+  const legacy = (data as { libertadores?: unknown }).libertadores
+  const rawCups = recordOr<unknown>(data.cups)
+  if (legacy && !rawCups.libertadores) rawCups.libertadores = legacy
+  const cups: Partial<Record<CupId, CupState>> = {}
+  for (const id of CUP_ORDER) {
+    const c = rawCups[id]
+    if (typeof c !== 'object' || c === null) continue
+    const cs = c as Partial<CupState>
+    cups[id] = {
+      active: Boolean(cs.active),
+      stageIndex: intInRange(cs.stageIndex, 0, CUPS[id].stages.length, 0),
+      eliminated: Boolean(cs.eliminated),
+      champion: Boolean(cs.champion),
+      results: arrayOr<CupResult>(cs.results).map((r, i) => ({
+        stageIndex: typeof r.stageIndex === 'number' ? r.stageIndex : i,
+        opponent: String(r.opponent ?? '?'),
+        goalsFor: finiteOr(r.goalsFor, 0),
+        goalsAgainst: finiteOr(r.goalsAgainst, 0),
+        won: Boolean(r.won),
+        penalties: Boolean(r.penalties),
+      })),
+    }
+  }
+  // Save anterior às copas nacionais: entra nas que ainda não começaram nesta temporada.
+  if (data.cups === undefined) {
+    const round = finiteOr(data.round, 1)
+    if (round <= CUPS.estadual.rounds[0]!) cups.estadual = newCupState()
+    if (round <= CUPS['copa-do-brasil'].rounds[0]!) cups['copa-do-brasil'] = newCupState()
+  }
   return {
     ...base,
     ...data,
@@ -357,7 +380,7 @@ export const sanitizePresident = (raw: unknown): PresidentPersistedState => {
     fanBase: Math.max(1000, finiteOr(data.fanBase, base.fanBase)),
     refereeRounds: intInRange(data.refereeRounds, 0, 100, 0),
     losingStreak: intInRange(data.losingStreak, 0, 1000, 0),
-    libertadores,
+    cups,
   }
 }
 
@@ -451,6 +474,7 @@ export const usePresidentStore = create<PresidentState>()(
           squad,
           debt: STARTING_DEBT,
           market: generateMarket('serie-d', 1, []),
+          cups: seasonCups(false),
           resources: {
             ...base.resources,
             personalWealth: keepWealth ?? base.resources.personalWealth,
@@ -545,52 +569,62 @@ export const usePresidentStore = create<PresidentState>()(
         if (ref > 0 && chance(0.5)) highlights.push('🟨 Arbitragem "caseira" ajudou em lances capitais')
         if (derby) highlights.push('🔥 Clássico regional')
 
-        // ── Libertadores
-        let libertadores = s.libertadores
-        let libertadoresPrize = 0
-        let libReport: MatchReport | null = null
-        const libStage = libertadores ? LIBERTADORES_STAGES[libertadores.stageIndex] : undefined
-        const stageRound = libertadores ? LIBERTADORES_ROUNDS[libertadores.stageIndex] : undefined
-        if (libertadores?.active && !libertadores.eliminated && !libertadores.champion && libStage && stageRound !== undefined) {
-          if (stageRound === round) {
-            const opp = pick(LIBERTADORES_CLUBS)
-            const oppStrength = randInt(LIBERTADORES_STRENGTH[0], LIBERTADORES_STRENGTH[1]) + libertadores.stageIndex
-            const [a, b] = simulateScore(strength.total - oppStrength + ref * 0.5)
-            const won = a > b || (a === b && chance(0.5))
-            const stage = libStage
-            libertadores = {
-              ...libertadores,
-              results: [...libertadores.results, { stage, opponent: opp.name, goalsFor: a, goalsAgainst: b, won }],
-              stageIndex: won ? libertadores.stageIndex + 1 : libertadores.stageIndex,
-              eliminated: !won,
-              champion: won && libertadores.stageIndex === LIBERTADORES_STAGES.length - 1,
-            }
-            if (won) libertadoresPrize = LIBERTADORES_PRIZES[libertadores.stageIndex - 1] ?? 0
-            libReport = {
-              round,
-              opponent: opp.name,
-              home: false,
-              goalsFor: a,
-              goalsAgainst: b,
-              competition: 'libertadores',
-              attendance: 0,
-              revenue: libertadoresPrize,
-              highlights: [
-                a === b ? (won ? 'Classificado nos pênaltis!' : 'Eliminado nos pênaltis.') : won ? 'Classificado!' : 'Eliminado.',
-              ],
-            }
-            news.push(
-              makeNews(
-                ctx,
-                won
-                  ? libertadores?.champion
-                    ? `CAMPEÃO DA AMÉRICA! ${s.profile.clubName} vence o ${opp.name} e conquista a Libertadores!`
-                    : `Libertadores: ${s.profile.clubName} elimina o ${opp.name} nas ${stage}.`
-                  : `Libertadores: ${s.profile.clubName} cai para o ${opp.name} nas ${stage}.`,
-                won ? 'good' : 'bad',
-              ),
-            )
+        // ── Copas no meio da semana (Estadual, Copa do Brasil, Libertadores)
+        const cups: Partial<Record<CupId, CupState>> = { ...s.cups }
+        let cupPrizes = 0
+        const cupLines: string[] = []
+        const cupTitles: CupId[] = []
+        for (const id of CUP_ORDER) {
+          const cup = cups[id]
+          const def = CUPS[id]
+          if (!cup || !cup.active || cup.eliminated || cup.champion) continue
+          if (def.rounds[cup.stageIndex] !== round) continue
+          const stage = def.stages[cup.stageIndex] ?? ''
+          const opp = cupOpponent(id, cup.stageIndex, s.division)
+          const cupStrength = teamStrength(
+            s.squad,
+            s.coachId,
+            s.bonusLevel,
+            def.bigGame && cup.stageIndex >= def.stages.length - 2,
+          ).total
+          const [a, b] = simulateScore(
+            // Jogo único: quando o seu time é o azarão, a diferença técnica pesa menos (zebra).
+            (cupStrength < opp.strength ? (cupStrength - opp.strength) * def.upset : cupStrength - opp.strength) +
+              ref * 0.5 +
+              (chance(0.5) ? HOME_ADVANTAGE / 2 : -HOME_ADVANTAGE / 2),
+          )
+          const penalties = a === b
+          const won = a > b || (penalties && chance(0.5))
+          const lastStage = cup.stageIndex === def.stages.length - 1
+          const prize = won ? cupPrize(id, cup.stageIndex, s.division) : 0
+          cupPrizes += prize
+          cups[id] = {
+            ...cup,
+            results: [
+              ...cup.results,
+              { stageIndex: cup.stageIndex, opponent: opp.name, goalsFor: a, goalsAgainst: b, won, penalties },
+            ],
+            stageIndex: won && !lastStage ? cup.stageIndex + 1 : cup.stageIndex,
+            eliminated: !won,
+            champion: won && lastStage,
           }
+          if (won && lastStage) cupTitles.push(id)
+          cupLines.push(
+            `🏆 ${def.short} (${stage}) ${a} × ${b} ${opp.name}${penalties ? ` · ${won ? 'classificado' : 'eliminado'} nos pênaltis` : won ? ' · classificado' : ' · eliminado'}`,
+          )
+          news.push(
+            makeNews(
+              ctx,
+              won
+                ? lastStage
+                  ? id === 'libertadores'
+                    ? `CAMPEÃO DA AMÉRICA! ${s.profile.clubName} vence o ${opp.name} e conquista a Libertadores!`
+                    : `É CAMPEÃO! ${s.profile.clubName} vence o ${opp.name} e levanta a taça da ${def.name}!`
+                  : `${def.short}: ${s.profile.clubName} passa pelo ${opp.name} (${stage}) e embolsa ${formatMoney(prize)}.`
+                : `${def.short}: ${s.profile.clubName} cai para o ${opp.name} na ${stage.toLowerCase()}${penalties ? ', nos pênaltis' : ''}.`,
+              won ? 'good' : 'bad',
+            ),
+          )
         }
 
         // ── Finanças da rodada
@@ -617,7 +651,7 @@ export const usePresidentStore = create<PresidentState>()(
           maintenance: at(STADIUM_LEVELS, s.stadiumLevel).maintenance + at(TRAINING_CENTER_LEVELS, s.ctLevel).maintenance,
           interest: Math.round(s.debt * s.debtInterest),
           bonuses: result === 'W' ? s.bonusLevel * BONUS_BASE[s.division] * 11 : 0,
-          other: libertadoresPrize,
+          other: cupPrizes,
           net: 0,
         }
         finance.net =
@@ -655,10 +689,12 @@ export const usePresidentStore = create<PresidentState>()(
           moraleDelta = -5
           losingStreak += 1
         }
-        if (libertadores?.champion && !s.libertadores?.champion) {
-          stats.libertadores += 1
-          res.approval += 25
-          moraleDelta += 15
+        for (const id of cupTitles) {
+          if (id === 'libertadores') stats.libertadores += 1
+          if (id === 'copa-do-brasil') stats.copasDoBrasil += 1
+          if (id === 'estadual') stats.estaduais += 1
+          res.approval += CUPS[id].titleApproval
+          moraleDelta += 12
         }
 
         // ── Salários atrasados
@@ -852,6 +888,7 @@ export const usePresidentStore = create<PresidentState>()(
           )
         }
 
+        const reportHighlights = [...highlights, ...cupLines]
         const report: MatchReport = {
           round,
           opponent: oppName,
@@ -861,12 +898,7 @@ export const usePresidentStore = create<PresidentState>()(
           competition: 'liga',
           attendance,
           revenue: finance.net,
-          highlights: libReport
-            ? [
-                ...highlights,
-                `🏆 Libertadores (${libReport.opponent}): ${libReport.goalsFor} × ${libReport.goalsAgainst} · ${libReport.highlights[0]}`,
-              ]
-            : highlights,
+          highlights: reportHighlights,
         }
 
         // ── Fim de temporada
@@ -945,9 +977,9 @@ export const usePresidentStore = create<PresidentState>()(
               s.season + 1,
               squad.filter((p) => p.isStar).map((p) => p.name),
             ),
-            fanBase: fanBaseFor(tierOf(nextDivision), stats.titles + stats.libertadores),
+            fanBase: fanBaseFor(tierOf(nextDivision), stats.titles + stats.libertadores + stats.copasDoBrasil + stats.estaduais),
             offers: [],
-            libertadores: qualified ? { active: true, stageIndex: 0, eliminated: false, champion: false, results: [] } : null,
+            cups: seasonCups(qualified),
             qualifiedLibertadores: qualified,
           }
           news.push(
@@ -972,7 +1004,7 @@ export const usePresidentStore = create<PresidentState>()(
           resources: res,
           stats,
           losingStreak,
-          libertadores,
+          cups,
           refereeRounds: Math.max(0, s.refereeRounds - 1),
           sponsorId,
           sponsorRoundsLeft,
@@ -1647,6 +1679,8 @@ export const usePresidentStore = create<PresidentState>()(
             impeachmentsSurvived: stats.impeachmentsSurvived,
             titles: stats.titles,
             libertadores: stats.libertadores,
+            estaduais: stats.estaduais,
+            copasDoBrasil: stats.copasDoBrasil,
           },
         })
       },
@@ -1695,7 +1729,7 @@ export function selectPresidentPersisted(s: PresidentPersistedState): PresidentP
     offers: s.offers,
     liveMatch: s.liveMatch,
     nearImpeachment: s.nearImpeachment,
-    libertadores: s.libertadores,
+    cups: s.cups,
     qualifiedLibertadores: s.qualifiedLibertadores,
     lastReport: s.lastReport,
     finances: s.finances,

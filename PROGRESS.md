@@ -5,7 +5,7 @@ Arquivo de rastreio entre execuções. Leia antes de começar qualquer ciclo e a
 ## Estado atual
 
 - **Último ciclo concluído:** Ciclo 15 — Partida ao vivo (2026-12-07)
-- **Próximo ciclo:** **Ciclo 16 — Copas (Estadual, Copa do Brasil, Libertadores)**
+- **Próximo ciclo:** **Ciclo 17 — Crime fora de campo e consequências**
 - **Build:** `npm run build` passando sem erros de TypeScript
 
 ## Roadmap
@@ -25,7 +25,7 @@ Arquivo de rastreio entre execuções. Leia antes de começar qualquer ciclo e a
 - [x] Ciclo 13 — Mesa de negociação estilo Football Manager
 - [x] Ciclo 14 — Mercado real e modos conectados
 - [x] Ciclo 15 — Partida ao vivo
-- [ ] Ciclo 16 — Copas (Estadual, Copa do Brasil, Libertadores)
+- [x] Ciclo 16 — Copas (Estadual, Copa do Brasil, Libertadores)
 - [ ] Ciclo 17 — Crime fora de campo e consequências
 - [ ] Ciclos 18+ — Expansão (Modos 3 e 4)
 
@@ -279,3 +279,14 @@ O usuário pediu "mais futebol" com crime: negociação de contratos no estilo F
 ## Ajuste — "Corres" vira "Jogadas" (Empresário)
 - Aba, botões ("Fazer a jogada"), modal de resultado, QG, VIP, Atletas, descrição do modo no hub, conquista ("Primeira Jogada") e item renomeados de "Corres" para "Jogadas".
 - O id interno da conquista (`primeiro-corre`) foi mantido para não quebrar saves existentes.
+
+## Ciclo 16 — Copas (Estadual, Copa do Brasil, Libertadores) ✅
+- `src/data/president/cups.ts`: definição genérica de copas (rodadas de meio de semana, fases, prêmios por fase, aprovação pelo título, peso de zebra), `seasonCups`, `cupOpponent` (Estadual com locais e um grande de time misto na final; Copa do Brasil com sorteio misturando divisões e grandes a partir das oitavas; Libertadores com clubes sul-americanos) e `cupPrize` (Estadual escala com a divisão).
+- Calendário: Estadual nas rodadas 1, 5 e 9; Copa do Brasil em 3, 7, 11, 14 e 17; Libertadores (se classificado) em 4, 8, 12 e 16. Jogo único com pênaltis; quando o clube é o azarão a diferença técnica pesa 60% (80% na Libertadores).
+- `presidentStore`: `cups` substitui `libertadores`; o motor joga todas as copas da rodada (também após a partida ao vivo), soma prêmios em `finance.other`, gera manchetes e destaques do relatório e conta títulos (`estaduais`, `copasDoBrasil`, `libertadores`), com aprovação e moral. Virada de temporada recria as copas; saves antigos migram a Libertadores e entram nas copas que ainda não começaram.
+- UI: seção "Copas" na aba Futebol com chaveamento por fase, placar, pênaltis e status (campeão/eliminado/próximo jogo). Tela de fim de gestão soma todas as taças.
+- Conquistas novas: "Dono do Estado" (Estadual) e "Atalho para a Glória" (Copa do Brasil).
+- Balanceamento (sim com bot, 12 carreiras de 8 temporadas): títulos estaduais ~19% na Série D, ~28% na C, ~50% na B, ~27% na A; Copa do Brasil 0% na D/C, ~6% na B, ~13% na A; Libertadores rara.
+- Verificação: `npm run build` ok, `tsc` estrito ok, regressão Playwright sem erros.
+
+**Próximo passo exato (Ciclo 17):** crimes do Cartola (combinar resultado, apostar contra o próprio time, mala branca, aliciar rival), jogadas criminosas do Empresário e consequências por patamar de investigação/risco (inquérito, operação da PF, delação, perda de pontos no STJD, prisão como fim de jogo).
