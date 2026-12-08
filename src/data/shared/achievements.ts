@@ -230,6 +230,42 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     check: ({ president, ultras }) =>
       ultras.group !== null && president.profile !== null && !!president.profile.realClubId && president.profile.realClubId === ultras.group.clubId,
   },
+  {
+    id: 'camisa-e-faixa',
+    name: 'Mesma Camisa, Mesma Faixa',
+    description: 'Jogue pelo clube real que a sua organizada apoia na arquibancada.',
+    mode: 'cross',
+    check: ({ player, ultras }) =>
+      player.profile !== null &&
+      ultras.group !== null &&
+      player.contract !== null &&
+      player.contract.club.kind === 'real' &&
+      player.contract.club.id === ultras.group.clubId,
+  },
+  {
+    id: 'idolo-da-curva',
+    name: 'Ídolo da Curva',
+    description: 'Chegue a 100 mil seguidores como jogador enquanto lidera uma organizada com mil associados.',
+    mode: 'cross',
+    check: ({ player, ultras }) =>
+      player.profile !== null && player.followers >= 100000 && ultras.group !== null && ultras.members >= 1000,
+  },
+  {
+    id: 'gol-pra-torcida',
+    name: 'Gol Pra Torcida',
+    description: 'Marque 20 gols numa temporada de jogador enquanto lidera uma organizada.',
+    mode: 'cross',
+    check: ({ player, ultras }) =>
+      ultras.group !== null &&
+      ((player.currentSeason?.goals ?? 0) >= 20 || player.history.some((h) => h.goals >= 20)),
+  },
+  {
+    id: 'pendurou-a-chuteira-e-pegou-a-faixa',
+    name: 'Da Chuteira à Faixa',
+    description: 'Aposente o jogador do Modo 3 e lidere uma organizada no Modo 4.',
+    mode: 'cross',
+    check: ({ player, ultras }) => player.profile !== null && player.retired && ultras.group !== null,
+  },
   // Da Várzea ao Topo: cada marco da carreira vira conquista.
   ...CAREER_MILESTONES.map(
     (m): AchievementDef => ({

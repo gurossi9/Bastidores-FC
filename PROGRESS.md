@@ -640,3 +640,14 @@ O usuário pediu "mais futebol" com crime: negociação de contratos no estilo F
 **Verificação:** `npm run build` sem erros; simulação de ~20 temporadas do Modo 3 pela store (aceitando ou recusando propostas) para conferir caixa e seguidores; Playwright ponta a ponta sem erros de console: senha + termos, Hub, Modo 3 (criar atleta, jogar semana, celular com Zap/Bank/Plantão/Contatos), Modo 4 (fundar organizada, celular), Modo 2 (assumir o Flamengo, Ao vivo com pênalti e painel de estatísticas, pular para o fim, filtros e comparação do mercado).
 
 **Próximo passo exato (Ciclo 26):** roadmap 18–25 concluído. Sugestões: (1) 18C/18D parciais, completar clubes com elencos abaixo de 20 nomes quando houver fonte confirmada; (2) conquistas cruzadas extras entre Modos 3 e 4; (3) revisar textos e balanceamento do Modo 1 (Empresário) com a simulação de 3 temporadas.
+
+
+## Ciclo 26A — Conquistas cruzadas entre os Modos 3 e 4 ✅ (2026-12-08)
+
+**Para o jogador:** quatro conquistas novas ligam "Da Várzea ao Topo" e "Rei da Arquibancada": "Mesma Camisa, Mesma Faixa" (jogar pelo clube real que a sua organizada apoia), "Ídolo da Curva" (100 mil seguidores como jogador e 1.000 associados na organizada), "Gol Pra Torcida" (20 gols numa temporada com organizada ativa) e "Da Chuteira à Faixa" (jogador aposentado e líder de organizada). Entram no painel de conquistas do Hub (a contagem total sobe sozinha). Só dados de jogo e clubes reais em mecânica esportiva.
+
+**Arquivos:** `src/data/shared/achievements.ts` (checks derivados do estado das stores, sem campos novos nem migração; saves antigos desbloqueiam normalmente quando a condição já vale).
+
+**Verificação:** `npm ci` + `npm run build` sem erros de TypeScript. Teste no navegador não foi repetido neste ciclo (mudança só em dados de conquista).
+
+**Próximo passo exato (Ciclo 26B):** (1) revisar textos e balanceamento do Modo 1 (Empresário) com a simulação de 3 temporadas pela store; (2) completar elencos parciais (Ferroviária, Amazonas, Guarani, CSA, Juventus-SP, Santo André, Rio Branco-AC) se houver fonte confirmada.
