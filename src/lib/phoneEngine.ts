@@ -22,6 +22,26 @@ import {
   type PhoneBuildContext,
   type PhoneSubject,
 } from '../data/phone/messages'
+import {
+  boardRequest,
+  careerMatchReaction,
+  careerOfferAlert,
+  coachTalk,
+  fanMessage,
+  fansEventAlert,
+  fansMatchReaction,
+  LIFE_RUMORS_FANS,
+  LIFE_RUMORS_PLAYER,
+  momCall,
+  nightOutInvite,
+  policeBriefing,
+  reporterInterview,
+  sponsorPitch,
+  wingFunding,
+} from '../data/phone/messagesLife'
+import { getUltrasEvent } from '../data/ultras/events'
+import { getUltrasRank } from '../data/ultras/ranks'
+import { getCareerEvent } from '../data/playerCareer/events'
 import { getCrisis } from '../data/president/crises'
 import { generateSquadPlayer } from '../data/president/squadPool'
 import { REGIONS } from '../data/agent/regions'
@@ -29,8 +49,10 @@ import { scoutForRegion, takenRealIds } from '../data/agent/realMarket'
 import { getAgentRank } from '../data/agent/ranks'
 import { useAgentStore } from '../stores/agentStore'
 import { usePhoneStore, type ThreadDraft } from '../stores/phoneStore'
+import { usePlayerCareerStore } from '../stores/playerCareerStore'
 import { usePresidentStore } from '../stores/presidentStore'
 import { useSharedStore } from '../stores/sharedStore'
+import { useUltrasStore } from '../stores/ultrasStore'
 import type { PhoneBaseline, PhoneEffect, PhoneMode, PhoneThread, PhoneTone } from '../types/phone'
 import type { Position } from '../types/agent'
 import { MAX_SCOUTED, windowStatus } from './agentEngine'
@@ -53,10 +75,18 @@ const whilePhoneApplies = <T,>(fn: () => T): T => {
 const DAY_MS = 10 * 60_000
 const FIRST_MESSAGE_MS = 25_000
 
-/** Qual modo o celular acompanha agora (o celular só existe dentro de Empresário e Cartola). */
+/** Qual modo o celular acompanha agora (o celular existe dentro dos quatro modos, com carreira em andamento). */
 export const phoneModeFor = (screen: string): PhoneMode | null => {
   if (screen === 'agent' && useAgentStore.getState().profile) return 'agent'
   if (screen === 'president' && usePresidentStore.getState().profile && !usePresidentStore.getState().gameOver) return 'president'
+  if (screen === 'player') {
+    const p = usePlayerCareerStore.getState()
+    if (p.profile && !p.retired) return 'player'
+  }
+  if (screen === 'fans') {
+    const u = useUltrasStore.getState()
+    if (u.leader && !u.retired) return 'fans'
+  }
   return null
 }
 
@@ -71,6 +101,14 @@ export const balancesFor = (mode: PhoneMode): PhoneBalances => {
   if (mode === 'agent') {
     const r = useAgentStore.getState().resources
     return { main: r.cleanCash, alt: r.dirtyCash, mainLabel: 'Conta limpa', altLabel: 'Caixa 2' }
+  }
+  if (mode === 'player') {
+    const p = usePlayerCareerStore.getState()
+    return { main: p.cash, alt: p.contract?.salary ?? 0, mainLabel: 'Conta pessoal', altLabel: 'Salário mensal' }
+  }
+  if (mode === 'fans') {
+    const u = useUltrasStore.getState()
+    return { main: u.cash, alt: Math.round(u.members * getUltrasRank(u.rank).monthlyFee), mainLabel: 'Caixa da organizada', altLabel: 'Mensalidades/mês' }
   }
   const r = usePresidentStore.getState().resources
   return { main: r.clubVault, alt: r.personalWealth, mainLabel: 'Cofre do clube', altLabel: 'Patrimônio pessoal' }
@@ -111,11 +149,13 @@ const squadSubjects = (): PhoneSubject[] =>
     starter: p.starter,
   }))
 
-export const subjectsFor = (mode: PhoneMode): PhoneSubject[] => (mode === 'agent' ? agentSubjects() : squadSubjects())
+export const subjectsFor = (mode: PhoneMode): PhoneSubject[] =>
+  mode === 'agent' ? agentSubjects() : mode === 'president' ? squadSubjects() : []
 
 // ——— Efeitos ———
 
 const EFFECT_LABELS: Partial<Record<keyof PhoneEffect, string>> = {
+  cash: 'Caixa',
   cleanCash: 'Conta limpa',
   dirtyCash: 'Caixa 2',
   vault: 'Cofre',
@@ -128,6 +168,14 @@ export const canAfford = (mode: PhoneMode, effect: PhoneEffect | undefined): boo
   if (mode === 'agent') {
     const r = useAgentStore.getState().resources
     return r.cleanCash + (effect.cleanCash ?? 0) >= 0 && r.dirtyCash + (effect.dirtyCash ?? 0) >= 0 && r.energy + (effect.energy ?? 0) >= 0
+  }
+  if (mode === 'player') {
+    const p = usePlayerCareerStore.getState()
+    return p.cash + (effect.cash ?? 0) >= 0 && p.status.energia + (effect.energy ?? 0) >= 0
+  }
+  if (mode === 'fans') {
+    const u = useUltrasStore.getState()
+    return u.cash + (effect.cash ?? 0) >= 0 && u.status.energia + (effect.energy ?? 0) >= 0
   }
   const r = usePresidentStore.getState().resources
   return (
@@ -166,6 +214,35 @@ export const applyEffect = (mode: PhoneMode, effect: PhoneEffect | undefined, su
     if (effect.dirtyCash) phone.pushLedger({ mode, label, amount: effect.dirtyCash, alt: true })
     return
   }
+  if (mode === 'player') {
+    whilePhoneApplies(() => usePlayerCareerStore.setState((s) => {
+      const st = { ...s.status }
+      if (effect.energy) st.energia = clamp(st.energia + effect.energy, 0, 100)
+      if (effect.fame) st.fama = clamp(st.fama + effect.fame, 0, 100)
+      if (effect.discipline) st.disciplina = clamp(st.disciplina + effect.discipline, 0, 100)
+      if (effect.coachRel) st.relacaoTecnico = clamp(st.relacaoTecnico + effect.coachRel, 0, 100)
+      if (effect.condition) st.condicao = clamp(st.condicao + effect.condition, 0, 100)
+      if (effect.mood) st.moral = clamp(st.moral + effect.mood, 0, 100)
+      return { status: st, cash: effect.cash ? Math.max(0, s.cash + effect.cash) : s.cash }
+    }))
+    if (effect.cash) phone.pushLedger({ mode, label, amount: effect.cash, alt: false })
+    return
+  }
+  if (mode === 'fans') {
+    whilePhoneApplies(() => useUltrasStore.setState((s) => {
+      const st = { ...s.status }
+      if (effect.energy) st.energia = clamp(st.energia + effect.energy, 0, 100)
+      if (effect.respect) st.respeito = clamp(st.respeito + effect.respect, 0, 100)
+      if (effect.heat) st.calor = clamp(st.calor + effect.heat, 0, 100)
+      if (effect.image) st.imagemPublica = clamp(st.imagemPublica + effect.image, 0, 100)
+      if (effect.boardRel) st.relacaoDiretoria = clamp(st.relacaoDiretoria + effect.boardRel, 0, 100)
+      if (effect.authRel) st.relacaoAutoridades = clamp(st.relacaoAutoridades + effect.authRel, 0, 100)
+      if (effect.unity) st.unidade = clamp(st.unidade + effect.unity, 0, 100)
+      return { status: st, cash: effect.cash ? Math.max(0, s.cash + effect.cash) : s.cash }
+    }))
+    if (effect.cash) phone.pushLedger({ mode, label, amount: effect.cash, alt: false })
+    return
+  }
   whilePhoneApplies(() => usePresidentStore.setState((s) => {
     const r = { ...s.resources }
     if (effect.vault) r.clubVault += effect.vault
@@ -194,7 +271,7 @@ export const applyEffect = (mode: PhoneMode, effect: PhoneEffect | undefined, su
 const describeEffect = (effect: PhoneEffect | undefined): string => {
   if (!effect) return ''
   const parts: string[] = []
-  for (const key of ['cleanCash', 'dirtyCash', 'vault', 'personal'] as const) {
+  for (const key of ['cleanCash', 'dirtyCash', 'vault', 'personal', 'cash'] as const) {
     const v = effect[key]
     if (v) parts.push(`${v > 0 ? '+' : '−'}${formatCompactMoney(Math.abs(v))} ${EFFECT_LABELS[key] ?? ''}`.trim())
   }
@@ -205,6 +282,7 @@ export { describeEffect }
 // ——— Talentos (olheiro) ———
 
 const giveScoutedTalent = (mode: PhoneMode): string => {
+  if (mode === 'player' || mode === 'fans') return ''
   if (mode === 'agent') {
     let result = ''
     useAgentStore.setState((s) => {
@@ -239,7 +317,13 @@ export const chooseReply = (threadId: string, optionId: string): { ok: boolean; 
   let note = ''
   if (option.call) {
     const res =
-      thread.mode === 'agent'
+      thread.mode === 'player'
+        ? option.call.type === 'accept-offer'
+          ? usePlayerCareerStore.getState().acceptOffer(option.call.offerId)
+          : usePlayerCareerStore.getState().rejectOffer(option.call.offerId)
+        : thread.mode === 'fans'
+          ? { ok: false, message: 'Essa ação não existe neste modo.' }
+          : thread.mode === 'agent'
         ? option.call.type === 'accept-offer'
           ? useAgentStore.getState().acceptOffer(option.call.offerId)
           : useAgentStore.getState().rejectOffer(option.call.offerId)
@@ -265,7 +349,7 @@ export const chooseReply = (threadId: string, optionId: string): { ok: boolean; 
 
 const contactPrice = (def: PhoneContactDef): number => {
   const b = balancesFor(def.mode)
-  const base = def.pays === 'cleanCash' || def.pays === 'vault' ? b.main : b.alt
+  const base = def.pays === 'cleanCash' || def.pays === 'vault' || def.pays === 'cash' ? b.main : b.alt
   if (def.costPct <= 0) return 0
   return Math.round(clamp(Math.max(0, base) * def.costPct, def.costMin, def.costMax))
 }
@@ -283,6 +367,7 @@ export const callContact = (id: string): { ok: boolean; message: string } => {
   if (def.pays === 'cleanCash') effect.cleanCash = -price
   else if (def.pays === 'dirtyCash') effect.dirtyCash = -price
   else if (def.pays === 'vault') effect.vault = -price
+  else if (def.pays === 'cash') effect.cash = -price
   else effect.personal = -price
   if (def.id === 'ag-parceiro') {
     effect.dirtyCash = Math.round(clamp(balancesFor('agent').main * 0.08, 1000, 600000))
@@ -319,6 +404,18 @@ export const plantOptions = (mode: PhoneMode): PlantOption[] => {
       { kind: 'rival-crisis', label: 'Criar crise num rival', detail: 'Boato sobre "uma agência concorrente" (sem nome). Sai do Caixa 2 e o risco sobe.', cost: Math.min(Math.max(800, Math.round(b.alt * 0.1)), 300000), needsPlayer: false },
     ]
   }
+  if (mode === 'player') {
+    return [
+      { kind: 'praise-boss', label: 'Perfil sobre você', detail: 'Setorista escreve um perfil simpático do atleta: fama e moral sobem.', cost: price(0.03, 300, 150000), needsPlayer: false },
+      { kind: 'praise-player', label: 'Vídeo dos seus melhores lances', detail: 'Corte dos lances viraliza nas redes: fama sobe, mas gasta energia.', cost: price(0.02, 200, 100000), needsPlayer: false },
+    ]
+  }
+  if (mode === 'fans') {
+    return [
+      { kind: 'praise-boss', label: 'Reportagem sobre a festa', detail: 'Matéria sobre a festa da organizada: imagem pública e respeito sobem.', cost: price(0.03, 200, 80000), needsPlayer: false },
+      { kind: 'praise-player', label: 'Campanha social da torcida', detail: 'Ação de arrecadação divulgada na imprensa: imagem e relação com a diretoria sobem.', cost: price(0.04, 300, 120000), needsPlayer: false },
+    ]
+  }
   return [
     { kind: 'praise-player', label: 'Elogiar um atleta do elenco', detail: 'Setorista exalta o jogador: moral e fama sobem.', cost: price(0.012, 1500, 400000), needsPlayer: true },
     { kind: 'praise-boss', label: 'Elogiar o presidente', detail: 'Perfil simpático ao presidente: aprovação sobe e a pressão da mídia cai.', cost: price(0.015, 2000, 600000), needsPlayer: false },
@@ -327,7 +424,8 @@ export const plantOptions = (mode: PhoneMode): PlantOption[] => {
 }
 
 export const plantNews = (kind: PlantKind, subjectId?: string): { ok: boolean; message: string } => {
-  const mode = useSharedStore.getState().screen === 'president' ? 'president' : 'agent'
+  const mode = phoneModeFor(useSharedStore.getState().screen)
+  if (!mode) return { ok: false, message: 'O celular só funciona dentro de um modo.' }
   const option = plantOptions(mode).find((o) => o.kind === kind)
   if (!option) return { ok: false, message: 'Opção indisponível.' }
   const phone = usePhoneStore.getState()
@@ -336,7 +434,20 @@ export const plantNews = (kind: PlantKind, subjectId?: string): { ok: boolean; m
   let effect: PhoneEffect
   let text: string
   let tone: PhoneTone = 'good'
-  if (kind === 'praise-player' && subject) {
+  if (mode === 'player' || mode === 'fans') {
+    const isFirst = kind === 'praise-boss'
+    if (mode === 'player') {
+      effect = isFirst ? { cash: -option.cost, fame: 5, mood: 3 } : { cash: -option.cost, fame: 7, energy: -3 }
+      text = isFirst
+        ? 'Perfil mostra a rotina do atleta: "treina cedo, escuta o professor e não esquece de onde veio".'
+        : 'Corte dos melhores lances do atleta vira o vídeo do dia nas redes: "esse aí vai longe".'
+    } else {
+      effect = isFirst ? { cash: -option.cost, image: 6, respect: 2 } : { cash: -option.cost, image: 5, boardRel: 3, unity: 1 }
+      text = isFirst
+        ? 'Mosaico, bateria e bandeirão: reportagem mostra a organizada preparando a festa de domingo.'
+        : 'Torcida organizada arrecada cestas básicas antes do clássico e recebe elogio da imprensa e da diretoria.'
+    }
+  } else if (kind === 'praise-player' && subject) {
     effect = mode === 'agent' ? { cleanCash: -option.cost, hype: 12, morale: 6, risk: 1 } : { vault: -option.cost, hype: 14, morale: 6 }
     text = `${subject.nickname} vive grande fase e o setorista não para de elogiar. Fontes da "Coluna do Meio" garantem: o garoto é a bola da vez.`
   } else if (kind === 'praise-boss') {
@@ -384,6 +495,22 @@ export const bankShortcuts = (mode: PhoneMode): BankShortcut[] => {
       { id: 'mimo', label: 'Mimo para os atletas', detail: roster ? `Transfere ${formatCompactMoney(morale)} em presentes: moral do elenco sobe.` : 'Sem atletas na carteira.', cost: morale },
     ]
   }
+  if (mode === 'player') {
+    const cash = usePlayerCareerStore.getState().cash
+    const c = Math.round(Math.max(200, Math.min(150000, cash * 0.02)))
+    return [
+      { id: 'physio', label: 'Pagar sessão de fisioterapia', detail: `Gasta ${formatCompactMoney(c)}: condição e energia sobem.`, cost: c },
+      { id: 'family', label: 'Ajudar a família', detail: `Envia ${formatCompactMoney(c)} para casa: moral e disciplina sobem.`, cost: c },
+    ]
+  }
+  if (mode === 'fans') {
+    const cash = useUltrasStore.getState().cash
+    const c = Math.round(Math.max(150, Math.min(80000, cash * 0.03)))
+    return [
+      { id: 'band', label: 'Reforçar o material da bateria', detail: `Gasta ${formatCompactMoney(c)}: união e respeito sobem.`, cost: c },
+      { id: 'social', label: 'Doar para ação social', detail: `Gasta ${formatCompactMoney(c)}: imagem e relação com a diretoria sobem.`, cost: c },
+    ]
+  }
   const p = usePresidentStore.getState()
   const bonus = Math.round(Math.max(1500, Math.min(900000, p.resources.clubVault * 0.015)))
   return [
@@ -395,10 +522,26 @@ export const bankShortcuts = (mode: PhoneMode): BankShortcut[] => {
 }
 
 export const runBankShortcut = (id: string): { ok: boolean; message: string } => {
-  const mode: PhoneMode = useSharedStore.getState().screen === 'president' ? 'president' : 'agent'
+  const mode = phoneModeFor(useSharedStore.getState().screen)
+  if (!mode) return { ok: false, message: 'O celular só funciona dentro de um modo.' }
   const phone = usePhoneStore.getState()
   const shortcut = bankShortcuts(mode).find((s) => s.id === id)
   if (!shortcut) return { ok: false, message: 'Atalho indisponível.' }
+  if (mode === 'player' || mode === 'fans') {
+    const cost = shortcut.cost ?? 0
+    const effects: Record<string, PhoneEffect> = {
+      physio: { cash: -cost, condition: 8, energy: 5 },
+      family: { cash: -cost, mood: 6, discipline: 1 },
+      band: { cash: -cost, unity: 4, respect: 1 },
+      social: { cash: -cost, image: 5, boardRel: 2 },
+    }
+    const effect = effects[id]
+    if (!effect) return { ok: false, message: 'Atalho indisponível.' }
+    if (!canAfford(mode, effect)) return { ok: false, message: 'Saldo insuficiente.' }
+    applyEffect(mode, effect, undefined, `Bank: ${shortcut.label}`)
+    playSound('coins')
+    return { ok: true, message: mode === 'player' ? 'Pago. O corpo e a cabeça agradecem.' : 'Pago. A arquibancada vai sentir a diferença.' }
+  }
   const before = balancesFor(mode)
   let result: { ok: boolean; message: string }
   if (id === 'launder') result = whilePhoneApplies(() => useAgentStore.getState().launderManually())
@@ -443,6 +586,18 @@ const pushNewsFeed = (mode: PhoneMode, headline: string, tone: PhoneTone): void 
   })
 
 const pushRumor = (mode: PhoneMode): void => {
+  if (mode === 'player' || mode === 'fans') {
+    usePhoneStore.getState().pushFeed({
+      mode,
+      author: 'Mercado da Bola',
+      handle: '@mercadodabola',
+      text: pick(mode === 'player' ? LIFE_RUMORS_PLAYER : LIFE_RUMORS_FANS),
+      kind: 'rumor',
+      tone: 'neutral',
+      likes: randInt(10, 600),
+    })
+    return
+  }
   const club = pick(REAL_CLUBS.filter((c) => c.country === 'BRA'))
   usePhoneStore.getState().pushFeed({
     mode,
@@ -464,6 +619,14 @@ const pickSubject = (mode: PhoneMode, filter?: (s: PhoneSubject) => boolean): Ph
 
 const nextSpontaneous = (mode: PhoneMode): ThreadDraft | null => {
   const ctx = buildContext(mode)
+  if (mode === 'player' || mode === 'fans') {
+    const life = { cash: ctx.main, energy: mode === 'player' ? usePlayerCareerStore.getState().status.energia : useUltrasStore.getState().status.energia }
+    const makers =
+      mode === 'player'
+        ? [() => coachTalk(life), () => sponsorPitch(life), nightOutInvite, fanMessage, momCall]
+        : [() => boardRequest(life), policeBriefing, () => wingFunding(life), reporterInterview]
+    return pick(makers)()
+  }
   type Candidate = { weight: number; make: () => ThreadDraft | null }
   const c: Candidate[] = []
   const anyPlayer = pickSubject(mode)
@@ -629,6 +792,80 @@ export const startPhoneEngine = (): (() => void) => {
     if (head && head.id !== prev.news[0]?.id) pushNewsFeed(mode, head.headline, head.tone)
   })
 
+  // Modo 3: carreira de jogador
+  const unsubPlayer = usePlayerCareerStore.subscribe((s, prev) => {
+    if (prev.profile && !s.profile) phone().clearMode('player')
+    if (!s.profile || !prev.profile) return
+    const mode: PhoneMode = 'player'
+    const life = { cash: Math.max(0, s.cash), energy: s.status.energia }
+    for (const offer of s.offers) {
+      if (prev.offers.some((o) => o.id === offer.id)) continue
+      const ttl = Math.max(30_000, Math.min(6 * 60_000, (offer.expiresWeek - s.totalWeeks) * 60_000))
+      phone().pushThread(careerOfferAlert(offer.club.name, offer.salary, offer.id, ttl), `offer-${offer.id}`)
+    }
+    const m = s.lastMatch
+    if (m && m.id !== prev.lastMatch?.id) {
+      const score = `${m.goalsFor}x${m.goalsAgainst}`
+      const result: 'W' | 'D' | 'L' = m.goalsFor > m.goalsAgainst ? 'W' : m.goalsFor < m.goalsAgainst ? 'L' : 'D'
+      phone().pushThread(careerMatchReaction(m.opponent.name, m.rating, m.goals, m.assists, score, life), `cmatch-${m.id}`)
+      phone().pushFeed({
+        mode,
+        author: pick(FAN_HANDLES).replace('@', '').replaceAll('_', ' '),
+        handle: pick(FAN_HANDLES),
+        text: m.rating >= 7.5 ? `Que atuação do camisa ${s.profile.shirtNumber}! Hoje foi de gala.` : m.rating < 6 ? 'Dia apagado, mas todo craque tem o seu.' : 'Jogo regular. Dá pra crescer.',
+        kind: 'torcida',
+        tone: m.rating >= 7.5 ? 'good' : m.rating < 6 ? 'bad' : 'neutral',
+        likes: randInt(5, 1200),
+      })
+      pushNewsFeed(mode, `${m.competition}: ${score} no ${m.opponent.name} (${result === 'W' ? 'vitória' : result === 'L' ? 'derrota' : 'empate'}).`, result === 'W' ? 'good' : result === 'L' ? 'bad' : 'neutral')
+    }
+    const head = s.news[0]
+    if (head && head.id !== prev.news[0]?.id) pushNewsFeed(mode, head.text, head.tone)
+    const dCash = s.cash - prev.cash
+    if (Math.abs(dCash) >= 50 && phoneApplying === 0) {
+      phone().pushLedger({ mode, label: s.totalWeeks !== prev.totalWeeks ? 'Fechamento da semana' : 'Movimentação da conta', amount: dCash, alt: false })
+    }
+    if (s.pendingEvent && s.pendingEvent.eventId !== prev.pendingEvent?.eventId) {
+      const def = getCareerEvent(s.pendingEvent.eventId)
+      if (def) pushNewsFeed(mode, `Nos bastidores: "${def.title}" movimenta a semana.`, 'neutral')
+    }
+  })
+
+  // Modo 4: torcida organizada
+  const unsubFans = useUltrasStore.subscribe((s, prev) => {
+    if (prev.leader && !s.leader) phone().clearMode('fans')
+    if (!s.leader || !prev.leader) return
+    const mode: PhoneMode = 'fans'
+    const life = { cash: Math.max(0, s.cash), energy: s.status.energia }
+    const m = s.lastMatch
+    if (m && m.id !== prev.lastMatch?.id) {
+      const opponent = REAL_CLUBS.find((c) => c.id === m.opponentClubId)?.name ?? 'adversário'
+      const score = `${m.goalsFor}x${m.goalsAgainst}`
+      const result: 'W' | 'D' | 'L' = m.goalsFor > m.goalsAgainst ? 'W' : m.goalsFor < m.goalsAgainst ? 'L' : 'D'
+      phone().pushThread(fansMatchReaction(opponent, result, score, life), `fmatch-${m.id}`)
+      phone().pushFeed({
+        mode,
+        author: pick(FAN_HANDLES).replace('@', '').replaceAll('_', ' '),
+        handle: pick(FAN_HANDLES),
+        text: m.festaSuccess ? 'A festa da organizada foi linda hoje, arrepiou a arquibancada inteira!' : 'A festa podia ter sido melhor, mas a torcida cantou até o fim.',
+        kind: 'torcida',
+        tone: m.festaSuccess ? 'good' : 'neutral',
+        likes: randInt(5, 1200),
+      })
+      pushNewsFeed(mode, `${m.competition}: ${score} contra ${opponent} com ${m.attendance.toLocaleString('pt-BR')} no estádio.`, result === 'W' ? 'good' : result === 'L' ? 'bad' : 'neutral')
+    }
+    const head = s.news[0]
+    if (head && head.id !== prev.news[0]?.id) pushNewsFeed(mode, head.text, head.tone)
+    const dCash = s.cash - prev.cash
+    if (Math.abs(dCash) >= 50 && phoneApplying === 0) {
+      phone().pushLedger({ mode, label: s.totalWeeks !== prev.totalWeeks ? 'Fechamento da semana' : 'Movimentação do caixa', amount: dCash, alt: false })
+    }
+    if (s.pendingEvent && s.pendingEvent.eventId !== prev.pendingEvent?.eventId) {
+      const def = getUltrasEvent(s.pendingEvent.eventId)
+      if (def) phone().pushThread(fansEventAlert(def.title), `fevent-${s.pendingEvent.season}-${s.pendingEvent.week}-${s.pendingEvent.eventId}`)
+    }
+  })
+
   // Som e vibração de notificação.
   const unsubRing = usePhoneStore.subscribe((s, prev) => {
     if (s.ring === prev.ring) return
@@ -639,6 +876,8 @@ export const startPhoneEngine = (): (() => void) => {
   return () => {
     unsubAgent()
     unsubPresident()
+    unsubPlayer()
+    unsubFans()
     unsubRing()
     started = false
   }

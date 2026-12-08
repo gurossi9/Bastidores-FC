@@ -6,7 +6,10 @@ import { rosterLimit, windowStatus } from '../../../lib/agentEngine'
 import { isWindowOpen } from '../../../lib/presidentEngine'
 import { useAgentStore } from '../../../stores/agentStore'
 import { usePhoneStore } from '../../../stores/phoneStore'
+import { usePlayerCareerStore } from '../../../stores/playerCareerStore'
 import { usePresidentStore } from '../../../stores/presidentStore'
+import { useUltrasStore } from '../../../stores/ultrasStore'
+import { getUltrasRank } from '../../../data/ultras/ranks'
 import type { PhoneMode } from '../../../types/phone'
 import { MODE_LABEL, useModeSnapshot } from '../usePhoneData'
 
@@ -60,6 +63,8 @@ export function ResumoApp({ mode }: { mode: PhoneMode }) {
   const setApp = usePhoneStore((s) => s.setApp)
   const agent = useAgentStore()
   const pres = usePresidentStore()
+  const career = usePlayerCareerStore()
+  const ultras = useUltrasStore()
 
   const alerts = useMemo<Alert[]>(() => {
     const out: Alert[] = []
@@ -70,6 +75,20 @@ export function ResumoApp({ mode }: { mode: PhoneMode }) {
       if (windowStatus(Date.now(), agent.cycleAnchor).open) out.push({ id: 'win', text: 'Janela de transferências aberta: vendas e subidas liberadas.', level: 'info' })
       if (agent.offers.length > 0) out.push({ id: 'off', text: `${agent.offers.length} proposta(s) de clube esperando resposta.`, level: 'warn' })
       if (agent.resources.dirtyCash >= 1000) out.push({ id: 'dirty', text: 'Caixa 2 parado: esquente pelo Bank para usar.', level: 'info' })
+    } else if (mode === 'player') {
+      if (career.injury) out.push({ id: 'inj', text: 'Você está lesionado: foque na recuperação e na fisioterapia.', level: 'bad' })
+      if (career.status.energia < 25) out.push({ id: 'en', text: `Energia em ${Math.round(career.status.energia)}%: hora de descansar.`, level: 'warn' })
+      if (career.status.condicao < 40) out.push({ id: 'cond', text: `Condição física em ${Math.round(career.status.condicao)}%: risco de lesão alto.`, level: 'bad' })
+      if (career.status.relacaoTecnico < 35) out.push({ id: 'coach', text: 'A relação com o treinador está ruim. Vale conversar.', level: 'warn' })
+      if (career.offers.length > 0) out.push({ id: 'off', text: `${career.offers.length} proposta(s) de clube na mesa.`, level: 'warn' })
+      if (career.pendingEvent) out.push({ id: 'ev', text: 'Tem um assunto da carreira esperando decisão.', level: 'warn' })
+    } else if (mode === 'fans') {
+      if (ultras.status.calor >= 70) out.push({ id: 'heat', text: `Calor em ${Math.round(ultras.status.calor)}%: a fiscalização está de olho na organizada.`, level: 'bad' })
+      else if (ultras.status.calor >= 40) out.push({ id: 'heat', text: `Calor em ${Math.round(ultras.status.calor)}%: cuidado com a pirotecnia.`, level: 'warn' })
+      if (ultras.sanctions.length > 0) out.push({ id: 'san', text: `${ultras.sanctions.length} sanção(ões) ativa(s) sobre a organizada.`, level: 'bad' })
+      if (ultras.status.unidade < 35) out.push({ id: 'uni', text: 'Alas brigando: a união da torcida está baixa.', level: 'warn' })
+      if (ultras.pendingEvent) out.push({ id: 'ev', text: 'Tem uma decisão da torcida esperando resposta.', level: 'warn' })
+      if (ultras.cash < 500) out.push({ id: 'cash', text: 'Caixa da organizada quase zerado.', level: 'warn' })
     } else {
       if (pres.resources.investigation >= 60) out.push({ id: 'inv', text: `Investigação da PF em ${Math.round(pres.resources.investigation)}%.`, level: 'bad' })
       if (pres.resources.approval < 35) out.push({ id: 'ap', text: `Aprovação em ${Math.round(pres.resources.approval)}%: o conselho ensaia o impeachment.`, level: 'bad' })
@@ -81,7 +100,7 @@ export function ResumoApp({ mode }: { mode: PhoneMode }) {
     }
     if (openThreads > 0) out.push({ id: 'zap', text: `${openThreads} conversa(s) no Zap aguardando resposta.`, level: 'info' })
     return out
-  }, [mode, agent, pres, openThreads])
+  }, [mode, agent, pres, career, ultras, openThreads])
 
   const mainDelta = base ? snap.main - base.main : 0
   const altDelta = base ? snap.alt - base.alt : 0
@@ -106,6 +125,18 @@ export function ResumoApp({ mode }: { mode: PhoneMode }) {
           </div>
         )
       })()
+    ) : mode === 'player' ? (
+      <div className="space-y-2.5">
+        <Goal label="Fama" value={career.status.fama} max={100} text={`${Math.round(career.status.fama)}/100`} />
+        <Goal label="Relação com o treinador" value={career.status.relacaoTecnico} max={100} text={`${Math.round(career.status.relacaoTecnico)}%`} />
+        <Goal label="Condição física" value={career.status.condicao} max={100} text={`${Math.round(career.status.condicao)}%`} />
+      </div>
+    ) : mode === 'fans' ? (
+      <div className="space-y-2.5">
+        <Goal label="Respeito da torcida" value={ultras.status.respeito} max={100} text={`${Math.round(ultras.status.respeito)}/100`} />
+        <Goal label="Membros" value={ultras.members} max={Math.max(1, getUltrasRank(ultras.rank).minMembers * 2)} text={`${ultras.members.toLocaleString('pt-BR')} sócios`} />
+        <Goal label="Longe do calor" value={100 - ultras.status.calor} max={100} text={`${Math.round(ultras.status.calor)}% de calor`} />
+      </div>
     ) : (
       <div className="space-y-2.5">
         <Goal label="Temporada" value={pres.round - 1} max={Math.max(1, pres.totalRounds)} text={`rodada ${pres.round}/${pres.totalRounds}`} />

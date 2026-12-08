@@ -42,7 +42,10 @@ export function PlantaoApp({ mode }: { mode: PhoneMode }) {
   }
   const affordable = (): boolean => {
     if (!current) return false
-    const pay = mode === 'agent' ? (current.kind === 'rival-crisis' ? { dirtyCash: -current.cost } : { cleanCash: -current.cost }) : current.kind === 'praise-boss' || current.kind === 'rival-crisis' ? { personal: -current.cost } : { vault: -current.cost }
+    const pay =
+      mode === 'player' || mode === 'fans'
+        ? { cash: -current.cost }
+        : mode === 'agent' ? (current.kind === 'rival-crisis' ? { dirtyCash: -current.cost } : { cleanCash: -current.cost }) : current.kind === 'praise-boss' || current.kind === 'rival-crisis' ? { personal: -current.cost } : { vault: -current.cost }
     return canAfford(mode, pay)
   }
 

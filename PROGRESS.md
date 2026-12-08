@@ -4,9 +4,9 @@ Arquivo de rastreio entre execuções. Leia antes de começar qualquer ciclo e a
 
 ## Estado atual
 
-- **Último ciclo concluído:** Ciclo 25B — Simulação do Modo 4 e auditoria de saves (2026-12-08)
+- **Último ciclo concluído:** Ciclo 25C — Bastidores Phone nos Modos 3 e 4 (2026-12-08)
 - **Extra (fora da numeração):** Bastidores Phone — smartphone flutuante nos modos Empresário e Cartola (2026-12-08), ver seção no fim
-- **Próximo ciclo:** **Ciclos 25+ — Polimento final** (auditoria de tipos, balanceamento entre os 4 modos, conquistas cruzadas, melhorias na partida ao vivo e no mercado)
+- **Próximo ciclo:** **Ciclo 25D — Polimento final** (melhorias na partida ao vivo e no mercado, balanceamento entre os 4 modos)
 - **Build:** `npm run build` passando sem erros de TypeScript
 
 ## Roadmap
@@ -38,7 +38,7 @@ Arquivo de rastreio entre execuções. Leia antes de começar qualquer ciclo e a
 - [x] Ciclo 22 — Engine e UI completa do Modo 3 (`playerCareerStore`, card liberado no Hub, saves)
 - [x] Ciclo 23 — Arquitetura e dados do Modo 4 (Rei da Arquibancada — Torcida Organizada)
 - [x] Ciclo 24 — Engine e UI completa do Modo 4 (`ultrasStore`, 4º card no Hub, saves e conquistas)
-- [ ] Ciclos 25+ — Polimento final & expansão (auditoria de tipos, balanceamento entre os 4 modos, conquistas cruzadas) — 25A e 25B feitos (balanceamento do Modo 4, conquista cruzada, auditoria de saves); faltam partida ao vivo/mercado e Bastidores Phone nos Modos 3 e 4
+- [ ] Ciclos 25+ — Polimento final & expansão (auditoria de tipos, balanceamento entre os 4 modos, conquistas cruzadas) — 25A e 25B feitos (balanceamento do Modo 4, conquista cruzada, auditoria de saves); 25C feito (Bastidores Phone nos Modos 3 e 4); faltam melhorias na partida ao vivo e no mercado
 
 **Redesign visual concluído (08/12):** Ciclo 20 inteiro e a parte visual do `ClubBadge` do Ciclo 19 estão feitos (ver "Redesign visual" no log). No Ciclo 19 falta só a parte de dados/mercado: usar `NamedClubBadge`/`badgeForName` (ou `ClubBadge` com cores do `REAL_CLUBS`) nas telas novas e nos clássicos do Empresário. Telas novas devem reaproveitar `src/components/ui/` (`PlayerCard`, `StatBar`, `NewsTicker`, `ClubBadge`), a classe `.glass` para cards e `font-display` (Rajdhani, caixa alta) para títulos.
 
@@ -607,3 +607,14 @@ O usuário pediu "mais futebol" com crime: negociação de contratos no estilo F
 **Verificação:** `npm run build` sem erros; simulação por `jiti` jogando `playWeek`/`resolveEvent` na store do Modo 4; fuzz dos 5 sanitizers (agent, president, player career, ultras, phone) com entradas nulas, vazias, antigas e corrompidas (sem exceções, resultado estável); Playwright abre o jogo sem erros de console.
 
 **Próximo passo exato (Ciclo 25C):** (1) Bastidores Phone nos Modos 3 e 4 (estender `PhoneMode`, `phoneModeFor`, `useModeSnapshot`, contatos e mensagens em `src/data/phone/`; chave nova já está em `SEALED_KEYS`); (2) melhorias na partida ao vivo e no mercado.
+
+
+## Ciclo 25C — Bastidores Phone nos Modos 3 e 4 ✅ (2026-12-08)
+
+**Para o jogador:** o smartphone flutuante (atalho C) agora existe também em "Da Várzea ao Topo" e "Rei da Arquibancada". No Modo 3: Zap com treinador, empresário, colegas, mãe e torcedores (patrocínio, balada, treino extra, reação à nota da partida e propostas de clube que podem ser aceitas ou recusadas pelo celular); Bank com conta pessoal e salário; Plantão com perfil e vídeo de lances; Contatos (Zé Comissão, Professor Almeida, Dona Lúcia Fisio, Dona Cida). No Modo 4: Zap com diretoria, policiamento, mestre de bateria, repórter e diretor da organizada (reação ao jogo e aviso de decisões pendentes); Bank com caixa da organizada e mensalidades; Plantão com reportagem e campanha social; Contatos (Sr. Vasconcelos, Tenente Rocha, Nana Microfone, Mestre Tamborim). Todos os personagens são fictícios e não há golpes nem crimes nos textos.
+
+**Arquivos:** `src/types/phone.ts` (`PhoneMode` com `player` e `fans`, `PHONE_MODES`, novos campos de `PhoneEffect`), `src/data/phone/messagesLife.ts` (conversas dos Modos 3 e 4), `src/data/phone/contacts.ts` (8 contatos novos, `pays: 'cash'`), `src/lib/phoneEngine.ts` (`phoneModeFor`, saldos, efeitos, Bank, Plantão, assinaturas das stores novas), `src/stores/phoneStore.ts` (sanitização por modo, limites de feed e extrato), `src/components/phone/` (host, snapshot, Resumo, Bank, Plantão, Contatos). Saves antigos carregam normalmente (nenhum campo obrigatório novo).
+
+**Verificação:** `npm run build` sem erros de TypeScript; simulação por `jiti` com as duas stores reais (mensagens espontâneas, ligações, Plantão, Bank, respostas no Zap, extrato, sanitização e save antigo sem os modos novos); Playwright abre o jogo sem erros de console.
+
+**Próximo passo exato (Ciclo 25D):** (1) melhorias na partida ao vivo (eventos e narração) e no mercado (filtros e comparação de atletas); (2) balanceamento final entre os 4 modos (ritmo de dinheiro e de fama); (3) teste de ponta a ponta no navegador abrindo o celular nos Modos 3 e 4.

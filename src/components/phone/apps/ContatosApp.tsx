@@ -24,7 +24,7 @@ export function ContatosApp({ mode }: { mode: PhoneMode }) {
         const wait = Math.max(0, Math.ceil(((cooldowns[c.id] ?? 0) - now) / 1000))
         const price = contactPrice(c)
         const gain = c.id === 'ag-parceiro'
-        const balance = c.pays === 'cleanCash' || c.pays === 'vault' ? snap.main : snap.alt
+        const balance = c.pays === 'cleanCash' || c.pays === 'vault' || c.pays === 'cash' ? snap.main : snap.alt
         const broke = !gain && price > balance
         return (
           <li key={c.id} className="rounded-2xl border border-white/10 bg-white/5 p-3">

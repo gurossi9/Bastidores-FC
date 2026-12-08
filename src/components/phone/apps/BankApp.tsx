@@ -20,7 +20,7 @@ export function BankApp({ mode }: { mode: PhoneMode }) {
 
   const rows = useMemo(() => {
     const own: PhoneLedgerEntry[] = ledger.filter((l) => l.mode === mode)
-    if (mode === 'agent') return own.slice(0, 12)
+    if (mode !== 'president') return own.slice(0, 12)
     const rounds: PhoneLedgerEntry[] = finances.slice(-4).map((f) => ({
       id: `round-${f.round}`,
       at: 0,

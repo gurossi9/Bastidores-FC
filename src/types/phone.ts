@@ -1,6 +1,8 @@
-/** Tipos do Bastidores Phone: o celular flutuante dos modos Empresário e Cartola. */
+/** Tipos do Bastidores Phone: o celular flutuante dos quatro modos. */
 
-export type PhoneMode = 'agent' | 'president'
+export type PhoneMode = 'agent' | 'president' | 'player' | 'fans'
+
+export const PHONE_MODES: readonly PhoneMode[] = ['agent', 'president', 'player', 'fans']
 
 export type PhoneAppId = 'resumo' | 'zap' | 'bank' | 'plantao' | 'contatos'
 
@@ -21,6 +23,21 @@ export interface PhoneEffect {
   pressure?: number
   investigation?: number
   politicalEnergy?: number
+  // Carreira de jogador (Modo 3)
+  fame?: number
+  discipline?: number
+  coachRel?: number
+  condition?: number
+  mood?: number
+  // Torcida organizada (Modo 4)
+  respect?: number
+  heat?: number
+  image?: number
+  boardRel?: number
+  authRel?: number
+  unity?: number
+  // Dinheiro do Modo 3 e do Modo 4 (conta pessoal do atleta, caixa da organizada)
+  cash?: number
   // Atleta citado na conversa (ou todo o elenco, no caso de `teamMorale`)
   morale?: number
   hype?: number

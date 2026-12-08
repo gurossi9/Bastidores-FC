@@ -1,9 +1,12 @@
 import { useEffect } from 'react'
 import { phoneModeFor, phoneTick, startPhoneEngine } from '../../lib/phoneEngine'
 import { useAgentStore } from '../../stores/agentStore'
+import { usePlayerCareerStore } from '../../stores/playerCareerStore'
+import { useUltrasStore } from '../../stores/ultrasStore'
 import { usePhoneStore } from '../../stores/phoneStore'
 import { usePresidentStore } from '../../stores/presidentStore'
 import { useSharedStore } from '../../stores/sharedStore'
+import type { PhoneMode } from '../../types/phone'
 import { BastidoresPhone } from './BastidoresPhone'
 import { PhoneLauncher } from './PhoneLauncher'
 
@@ -12,15 +15,26 @@ const isTyping = (el: EventTarget | null): boolean => {
   return el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName)
 }
 
-/** Monta o celular quando o jogador está nos modos Empresário ou Cartola com carreira iniciada. */
+/** Monta o celular quando o jogador está em um dos quatro modos com carreira iniciada. */
 export function PhoneHost() {
   const screen = useSharedStore((s) => s.screen)
   const agentStarted = useAgentStore((s) => s.profile !== null)
   const presidentStarted = usePresidentStore((s) => s.profile !== null && s.gameOver === null)
+  const playerStarted = usePlayerCareerStore((s) => s.profile !== null && !s.retired)
+  const fansStarted = useUltrasStore((s) => s.leader !== null && !s.retired)
   const open = usePhoneStore((s) => s.open)
   const setOpen = usePhoneStore((s) => s.setOpen)
   const toggle = usePhoneStore((s) => s.toggle)
-  const mode = screen === 'agent' && agentStarted ? 'agent' : screen === 'president' && presidentStarted ? 'president' : null
+  const mode: PhoneMode | null =
+    screen === 'agent' && agentStarted
+      ? 'agent'
+      : screen === 'president' && presidentStarted
+        ? 'president'
+        : screen === 'player' && playerStarted
+          ? 'player'
+          : screen === 'fans' && fansStarted
+            ? 'fans'
+            : null
 
   useEffect(() => startPhoneEngine(), [])
 

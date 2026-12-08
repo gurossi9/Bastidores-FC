@@ -1,18 +1,48 @@
 import { useMemo } from 'react'
 import { useAgentStore } from '../../stores/agentStore'
 import { usePhoneStore } from '../../stores/phoneStore'
+import { usePlayerCareerStore } from '../../stores/playerCareerStore'
 import { usePresidentStore } from '../../stores/presidentStore'
+import { useUltrasStore } from '../../stores/ultrasStore'
+import { getUltrasRank } from '../../data/ultras/ranks'
 import type { PhoneMode } from '../../types/phone'
 
-export const MODE_LABEL: Record<PhoneMode, string> = { agent: 'Empresário', president: 'Cartola' }
+export const MODE_LABEL: Record<PhoneMode, string> = { agent: 'Empresário', president: 'Cartola', player: 'Jogador', fans: 'Torcida' }
 
 /** Saldos e indicadores do modo, já prontos para os apps. */
 export function useModeSnapshot(mode: PhoneMode) {
   const agent = useAgentStore((s) => s.resources)
   const president = usePresidentStore((s) => s.resources)
+  const playerCash = usePlayerCareerStore((s) => s.cash)
+  const playerStatus = usePlayerCareerStore((s) => s.status)
+  const playerSalary = usePlayerCareerStore((s) => s.contract?.salary ?? 0)
+  const ultrasCash = useUltrasStore((s) => s.cash)
+  const ultrasStatus = useUltrasStore((s) => s.status)
+  const ultrasMembers = useUltrasStore((s) => s.members)
+  const ultrasRank = useUltrasStore((s) => s.rank)
   return useMemo(
     () =>
-      mode === 'agent'
+      mode === 'player'
+        ? {
+            main: playerCash,
+            alt: playerSalary,
+            mainLabel: 'Conta pessoal',
+            altLabel: 'Salário mensal',
+            energyPct: Math.round(playerStatus.energia),
+            heat: 100 - playerStatus.condicao,
+            heatLabel: 'Desgaste físico',
+          }
+        : mode === 'fans'
+          ? {
+              main: ultrasCash,
+              alt: Math.round(ultrasMembers * getUltrasRank(ultrasRank).monthlyFee),
+              mainLabel: 'Caixa da organizada',
+              altLabel: 'Mensalidades/mês',
+              energyPct: Math.round(ultrasStatus.energia),
+              heat: ultrasStatus.calor,
+              heatLabel: 'Calor',
+            }
+          : mode === 'agent'
         ? {
             main: agent.cleanCash,
             alt: agent.dirtyCash,
@@ -31,7 +61,7 @@ export function useModeSnapshot(mode: PhoneMode) {
             heat: president.investigation,
             heatLabel: 'Investigação PF',
           },
-    [mode, agent, president],
+    [mode, agent, president, playerCash, playerStatus, playerSalary, ultrasCash, ultrasStatus, ultrasMembers, ultrasRank],
   )
 }
 

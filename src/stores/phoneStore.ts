@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 import { arrayOr, finiteOr, intInRange, recordOr } from '../lib/safe'
 import { sanitizeText } from '../utils/saveSecurity'
+import { PHONE_MODES } from '../types/phone'
 import type {
   PhoneAppId,
   PhoneBaseline,
@@ -18,8 +19,8 @@ import type {
 export const PHONE_VERSION = 1
 const MAX_THREADS_PER_MODE = 14
 const MAX_MESSAGES = 40
-const MAX_FEED = 40
-const MAX_LEDGER = 50
+const MAX_FEED = 80
+const MAX_LEDGER = 100
 
 const uid = (prefix: string): string => `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`
 
@@ -34,7 +35,7 @@ export const PHONE_DEFAULTS: PhonePersistedState = {
   sent: 0,
 }
 
-const isMode = (v: unknown): v is PhoneMode => v === 'agent' || v === 'president'
+const isMode = (v: unknown): v is PhoneMode => PHONE_MODES.includes(v as PhoneMode)
 const TONES: PhoneTone[] = ['good', 'bad', 'neutral', 'scandal']
 const KINDS = ['player', 'club', 'contact', 'crowd'] as const
 const FEED_KINDS = ['rumor', 'torcida', 'oficial', 'plantada'] as const
@@ -129,7 +130,7 @@ export const sanitizePhone = (raw: unknown): PhonePersistedState => {
   const threads = arrayOr<unknown>(data.threads)
     .map(sanitizeThread)
     .filter((t): t is PhoneThread => t !== null)
-    .slice(0, MAX_THREADS_PER_MODE * 2)
+    .slice(0, MAX_THREADS_PER_MODE * PHONE_MODES.length)
   const feed = arrayOr<unknown>(data.feed)
     .map((f): PhoneFeedItem | null => {
       const r = recordOr<unknown>(f)
@@ -171,7 +172,7 @@ export const sanitizePhone = (raw: unknown): PhonePersistedState => {
   }
   const baselines: PhonePersistedState['baselines'] = {}
   const nextMessageAt: PhonePersistedState['nextMessageAt'] = {}
-  for (const mode of ['agent', 'president'] as const) {
+  for (const mode of PHONE_MODES) {
     const b = recordOr<unknown>(recordOr<unknown>(data.baselines)[mode])
     if (typeof b.at === 'number') {
       baselines[mode] = {
@@ -249,7 +250,7 @@ export const selectPhonePersisted = persistedOf
 
 const trimThreads = (threads: PhoneThread[]): PhoneThread[] => {
   const out: PhoneThread[] = []
-  const counts: Record<PhoneMode, number> = { agent: 0, president: 0 }
+  const counts: Record<PhoneMode, number> = { agent: 0, president: 0, player: 0, fans: 0 }
   // Mais recentes primeiro; conversas com pendência de resposta sobrevivem ao corte.
   for (const t of [...threads].sort((a, b) => b.updatedAt - a.updatedAt)) {
     if (counts[t.mode] >= MAX_THREADS_PER_MODE && t.options.length === 0) continue
