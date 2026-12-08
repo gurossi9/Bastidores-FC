@@ -78,7 +78,8 @@ export const applyUltrasEffects = (s: UltrasState, fx: UltrasEffects | undefined
 export const weeklyExpenses = (rank: UltrasRankId, wings: readonly UltrasWingState[], members = 0): number => {
   const r = getUltrasRank(rank).index
   // Custo por associado (camisas, sede, segurança de evento) cresce com o patamar: evita caixa infinito nas fases altas.
-  const perMember = members * (0.12 + r * 0.05)
+  // Proporcional à mensalidade do patamar: ~50% do que cada associado rende (sobra margem pequena com organização média).
+  const perMember = members * (getUltrasRank(rank).monthlyFee / 4) * 0.5
   return Math.round(40 + r * r * 160 + perMember + wings.reduce((sum, w) => sum + 15 * w.level, 0))
 }
 

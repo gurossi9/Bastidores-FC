@@ -4,7 +4,7 @@ Arquivo de rastreio entre execuções. Leia antes de começar qualquer ciclo e a
 
 ## Estado atual
 
-- **Último ciclo concluído:** Ciclo 24 — Engine e UI do Modo 4 (Rei da Arquibancada) (2026-12-08)
+- **Último ciclo concluído:** Ciclo 25B — Simulação do Modo 4 e auditoria de saves (2026-12-08)
 - **Extra (fora da numeração):** Bastidores Phone — smartphone flutuante nos modos Empresário e Cartola (2026-12-08), ver seção no fim
 - **Próximo ciclo:** **Ciclos 25+ — Polimento final** (auditoria de tipos, balanceamento entre os 4 modos, conquistas cruzadas, melhorias na partida ao vivo e no mercado)
 - **Build:** `npm run build` passando sem erros de TypeScript
@@ -38,7 +38,7 @@ Arquivo de rastreio entre execuções. Leia antes de começar qualquer ciclo e a
 - [x] Ciclo 22 — Engine e UI completa do Modo 3 (`playerCareerStore`, card liberado no Hub, saves)
 - [x] Ciclo 23 — Arquitetura e dados do Modo 4 (Rei da Arquibancada — Torcida Organizada)
 - [x] Ciclo 24 — Engine e UI completa do Modo 4 (`ultrasStore`, 4º card no Hub, saves e conquistas)
-- [ ] Ciclos 25+ — Polimento final & expansão (auditoria de tipos, balanceamento entre os 4 modos, conquistas cruzadas) — 25A feito (despesa por associado no Modo 4 + conquista "Faixa na Sala da Diretoria"); faltam auditoria de saves antigos, partida ao vivo/mercado e Bastidores Phone nos Modos 3 e 4
+- [ ] Ciclos 25+ — Polimento final & expansão (auditoria de tipos, balanceamento entre os 4 modos, conquistas cruzadas) — 25A e 25B feitos (balanceamento do Modo 4, conquista cruzada, auditoria de saves); faltam partida ao vivo/mercado e Bastidores Phone nos Modos 3 e 4
 
 **Redesign visual concluído (08/12):** Ciclo 20 inteiro e a parte visual do `ClubBadge` do Ciclo 19 estão feitos (ver "Redesign visual" no log). No Ciclo 19 falta só a parte de dados/mercado: usar `NamedClubBadge`/`badgeForName` (ou `ClubBadge` com cores do `REAL_CLUBS`) nas telas novas e nos clássicos do Empresário. Telas novas devem reaproveitar `src/components/ui/` (`PlayerCard`, `StatBar`, `NewsTicker`, `ClubBadge`), a classe `.glass` para cards e `font-display` (Rajdhani, caixa alta) para títulos.
 
@@ -598,3 +598,12 @@ O usuário pediu "mais futebol" com crime: negociação de contratos no estilo F
 **Verificação:** `npm run build` sem erros de TypeScript. Sem teste de Playwright neste ciclo (mudança só de fórmula e conquista); saves antigos não mudam de formato.
 
 **Próximo passo exato (Ciclo 25B):** (1) simular 3 temporadas do Modo 4 pela store para conferir o novo equilíbrio de caixa e calor; (2) auditoria de saves antigos nos 4 modos; (3) melhorias na partida ao vivo e no mercado; (4) Bastidores Phone nos Modos 3 e 4 (líder de torcida e diretoria como contatos).
+
+
+## Ciclo 25B — Simulação do Modo 4 e auditoria de saves ✅ (2026-12-08)
+
+**Para o jogador:** a despesa por associado da organizada passou a ser 50% da mensalidade do patamar (`weeklyExpenses` em `src/lib/ultrasEngine.ts`). Simulação passiva de 400 semanas (5 estilos × 2 origens, sem gastar nada): antes o caixa chegava a R$ 5–11 mi; agora fica em R$ 1–5 mi, com raros momentos no vermelho. Saves antigos do Empresário com atleta, proposta ou olheirado de região desconhecida não derrubam mais o carregamento: entradas corrompidas são descartadas em `sanitizeAgent`.
+
+**Verificação:** `npm run build` sem erros; simulação por `jiti` jogando `playWeek`/`resolveEvent` na store do Modo 4; fuzz dos 5 sanitizers (agent, president, player career, ultras, phone) com entradas nulas, vazias, antigas e corrompidas (sem exceções, resultado estável); Playwright abre o jogo sem erros de console.
+
+**Próximo passo exato (Ciclo 25C):** (1) Bastidores Phone nos Modos 3 e 4 (estender `PhoneMode`, `phoneModeFor`, `useModeSnapshot`, contatos e mensagens em `src/data/phone/`; chave nova já está em `SEALED_KEYS`); (2) melhorias na partida ao vivo e no mercado.

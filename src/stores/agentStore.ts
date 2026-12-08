@@ -34,7 +34,7 @@ import {
   getAgentRank,
   RANK_SCALE,
 } from '../data/agent/ranks'
-import { getNextRegion, getRegion } from '../data/agent/regions'
+import { REGIONS, getNextRegion, getRegion } from '../data/agent/regions'
 import { getStaff } from '../data/agent/staff'
 import {
   actionSuccessChance,
@@ -185,6 +185,10 @@ const freshState = (now: number): AgentPersistedState => ({
 
 export const AGENT_DEFAULTS: AgentPersistedState = freshState(0)
 
+/** Atleta salvo só é aceito se tiver região conhecida (entradas corrompidas são descartadas, nunca derrubam o carregamento). */
+const validPlayer = (pl: unknown): pl is AgentPlayer =>
+  typeof pl === 'object' && pl !== null && REGIONS.some((r) => r.id === (pl as { region?: unknown }).region)
+
 /** Normaliza um estado salvo (versão antiga, editado ou corrompido) para valores sempre válidos. */
 export const sanitizeAgent = (raw: unknown): AgentPersistedState => {
   const now = Date.now()
@@ -215,11 +219,11 @@ export const sanitizeAgent = (raw: unknown): AgentPersistedState => {
     resources,
     attributes,
     businesses,
-    roster: arrayOr<AgentPlayer>(data.roster).map((pl) =>
+    roster: arrayOr<AgentPlayer>(data.roster).filter(validPlayer).map((pl) =>
       normalizeTraits({ ...pl, club: migrateLegacyClubName(String(pl.club ?? '')) }, playerMarketValue(pl)),
     ),
     scouted: Array.isArray(data.scouted)
-      ? arrayOr<ScoutedPlayer>(data.scouted).map((sp) => ({
+      ? arrayOr<ScoutedPlayer>(data.scouted).filter((sp) => sp && validPlayer(sp.player)).map((sp) => ({
           ...sp,
           player: normalizeTraits(
             { ...sp.player, club: migrateLegacyClubName(String(sp.player.club ?? '')) },
@@ -241,7 +245,7 @@ export const sanitizeAgent = (raw: unknown): AgentPersistedState => {
     windowSalesCycle: finiteOr(data.windowSalesCycle, -1),
     windowSalesCount: intInRange(data.windowSalesCount, 0, 1000, 0),
     talksBlocked: recordOr(data.talksBlocked),
-    offers: arrayOr<AgentOffer>(data.offers).map((o) => ({ ...o, club: migrateLegacyClubName(String(o.club ?? '')) })),
+    offers: arrayOr<AgentOffer>(data.offers).filter((o) => o && REGIONS.some((r) => r.id === o.region)).map((o) => ({ ...o, club: migrateLegacyClubName(String(o.club ?? '')) })),
   }
 }
 
