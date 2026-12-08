@@ -107,7 +107,8 @@ export const buildRealSquad = (clubId: string, division: LeagueDivisionId, fillB
  *   (reservas e veteranos que topam descer);
  * - Série C: elenco da Série C inteira e, da Série B, só quem tem overall até 63
  *   (quem perdeu espaço e aceita a terceira divisão);
- * - Série D: da Série C, só quem tem overall até 56 (reservas que aceitam a quarta divisão).
+ * - Série D: elenco da Série D inteira e, da Série C, só quem tem overall até 56 (reservas que
+ *   aceitam a quarta divisão).
  */
 const REAL_MARKET_SOURCES: Partial<Record<LeagueDivisionId, { from: RealClubDivision; maxOverall: number }[]>> = {
   'serie-a': [
@@ -122,7 +123,10 @@ const REAL_MARKET_SOURCES: Partial<Record<LeagueDivisionId, { from: RealClubDivi
     { from: 'serie-c', maxOverall: 99 },
     { from: 'serie-b', maxOverall: 63 },
   ],
-  'serie-d': [{ from: 'serie-c', maxOverall: 56 }],
+  'serie-d': [
+    { from: 'serie-d', maxOverall: 99 },
+    { from: 'serie-c', maxOverall: 56 },
+  ],
 }
 
 /** Jogadores reais de outros clubes à venda no mercado do Cartola (ver `REAL_MARKET_SOURCES`). */
