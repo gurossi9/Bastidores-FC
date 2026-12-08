@@ -686,3 +686,12 @@ O usuário pediu "mais futebol" com crime: negociação de contratos no estilo F
 **Verificação:** `npm run build` sem erros; mudança só em dados, sem teste de navegador. Elencos parciais (Ferroviária, Amazonas, Guarani, CSA, Juventus-SP, Santo André, Rio Branco-AC) seguem pendentes: sem fonte confirmada pesquisada.
 
 **Próximo passo exato (Ciclo 26D):** (1) revisar textos das jogadas e eventos do Modo 1; (2) completar elencos parciais com fonte confirmada; (3) opcional: tours curtos para os Modos 3 e 4.
+
+
+## Ciclo 26D — Verificação de saúde e pesquisa de elencos parciais ✅ parcial (2026-12-08)
+
+**Para o jogador:** sem mudança de jogo. O roadmap 18–26 não tem mais itens pendentes; este ciclo conferiu que a main continua saudável: `npm run build` sem erros e smoke test no navegador (390 px, preview do Vite) abrindo a tela de termos sem erros de console.
+
+**Elencos parciais:** nova pesquisa por Ferroviária (SP) não trouxe lista de nomes verificável (só resultados misturando Ferroviário-CE e Desportiva-ES, sem nomes confirmados para o clube-alvo). Nada foi inventado; Ferroviária, Amazonas, Guarani, CSA, Juventus-SP, Santo André e Rio Branco-AC seguem completados com atletas fictícios.
+
+**Próximo passo exato (Ciclo 26E):** (1) tours curtos para os Modos 3 e 4 (exige novo `TourId`, flags em `tutorialStore`, `normalizeTutorial`, selo/hash de save); (2) revisar textos das jogadas e eventos do Modo 1; (3) completar elencos parciais só com fonte confirmada (ex.: página de elenco no site oficial do clube).
