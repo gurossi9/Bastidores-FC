@@ -59,6 +59,7 @@ import {
 } from '../lib/agentEngine'
 import { clamp, formatMoney } from '../lib/format'
 import { chance, pick, randInt, uid, weightedPick } from '../lib/random'
+import { sanitizeTextOr } from '../utils/saveSecurity'
 import type {
   ActionResult,
   AgentOffer,
@@ -194,9 +195,15 @@ export const sanitizeAgent = (raw: unknown): AgentPersistedState => {
   const resources = mergeNumbers(base.resources, data.resources)
   resources.risk = Math.min(100, Math.max(0, resources.risk))
   resources.energy = Math.max(0, resources.energy)
+  const rawProfile = recordOr<unknown>(data.profile)
   return {
     ...base,
     ...data,
+    profile: {
+      agentName: sanitizeTextOr(rawProfile.agentName, 'Empresário', 32),
+      agencyName: sanitizeTextOr(rawProfile.agencyName, 'Agência sem nome', 40),
+      startedAt: typeof rawProfile.startedAt === 'number' && Number.isFinite(rawProfile.startedAt) ? rawProfile.startedAt : now,
+    },
     resources,
     attributes,
     businesses,
@@ -265,7 +272,11 @@ export const useAgentStore = create<AgentState>()(
 
       startCareer: (agentName, agencyName) => {
         const now = Date.now()
-        const profile: AgentProfile = { agentName: agentName.trim(), agencyName: agencyName.trim(), startedAt: now }
+        const profile: AgentProfile = {
+          agentName: sanitizeTextOr(agentName, 'Empresário', 32),
+          agencyName: sanitizeTextOr(agencyName, 'Agência sem nome', 40),
+          startedAt: now,
+        }
         set({
           ...freshState(now),
           profile,

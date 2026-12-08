@@ -53,7 +53,7 @@ export const SCHEMES: SchemeDef[] = [
     scandalChance: 0.1,
     cooldownRounds: 2,
     effectText: 'O concorrente direto fica em desvantagem na rodada.',
-    successText: 'A mala foi entregue num posto de gasolina da BR. O adversário do concorrente prometeu "jogar a vida".',
+    successText: 'A mala foi entregue num posto de gasolina a um intermediário do clube-satélite fictício. O resto é "motivação extra" que ninguém confirma.',
     scandalText: 'O "patrocinador" do clube-satélite comemorou o resultado no Instagram marcando você. Na frente de todo mundo.',
   },
   {
@@ -77,7 +77,7 @@ export const SCHEMES: SchemeDef[] = [
     scandalChance: 0.14,
     cooldownRounds: 6,
     effectText: `O concorrente direto perde ${ALICIAR_STRENGTH} de força até o fim da temporada.`,
-    successText: 'O craque deles postou foto de chinelo com a legenda "foco na recuperação". Missão cumprida.',
+    successText: 'Um "empresário" de fachada encheu o vestiário deles de propostas falsas da Arábia. O ambiente rachou; o craque não aceitou nada, mas perdeu o foco.',
     scandalText: 'O craque printou a conversa com o "empresário" e mandou para a imprensa. O telefone estava no seu nome.',
   },
 ]

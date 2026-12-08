@@ -26,7 +26,12 @@ export function SchemesSection() {
   const scale = DIVISION_SCALE[division]
   const opponentId = currentOpponentId({ fixtures, round })
   const rivalId = directRivalId({ fixtures, round, table })
-  const nameOf = (id: string | null) => rivals.find((r) => r.id === id)?.name ?? '—'
+  // Separação de narrativa: no painel de esquemas, clube real nunca aparece pelo nome.
+  const nameOf = (id: string | null) => {
+    const rival = rivals.find((r) => r.id === id)
+    if (!rival) return '—'
+    return rival.realId ? "clube real (não citado)" : rival.name
+  }
   const blocked = totalRounds < blockedUntil
   const stage = JUSTICE_STAGES.find((j) => j.level === justiceLevel)
   const nextStage = JUSTICE_STAGES.find((j) => j.level === justiceLevel + 1)

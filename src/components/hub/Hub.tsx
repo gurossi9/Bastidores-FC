@@ -1,5 +1,9 @@
 import { HardDrive, LogOut, Trophy, Volume2, VolumeX } from 'lucide-react'
+import { useEffect } from 'react'
+import { CloudSyncBadge } from '../auth/CloudSyncBadge'
 import { lockAccess } from '../shared/AccessGate'
+import { FICTION_DISCLAIMER } from '../../data/legal/texts'
+import { useAuthStore } from '../../stores/authStore'
 import { ClubBadge } from '../ui/ClubBadge'
 import { NewsTicker, type TickerItem } from '../ui/NewsTicker'
 import { GAME_MODES, getModeById } from '../../data/shared/modes'
@@ -38,6 +42,14 @@ export function Hub() {
     if (p) ticker.push({ id: p.id, text: p.headline, tone: p.tone })
   }
   const saves = (agentProfile ? 1 : 0) + (presidentProfile ? 1 : 0)
+  const authStatus = useAuthStore((s) => s.status)
+  const guestChosen = useAuthStore((s) => s.guestChosen)
+  const openAuth = useAuthStore((s) => s.openModal)
+
+  // Primeira visita com nuvem disponível: oferece login ou modo convidado uma única vez.
+  useEffect(() => {
+    if (authStatus === 'guest' && !guestChosen) openAuth('login')
+  }, [authStatus, guestChosen, openAuth])
 
   const statusFor = (id: GameModeId): string | null => {
     if (id === 'agent' && agentProfile) {
@@ -72,6 +84,7 @@ export function Hub() {
             <span className="hidden sm:inline">· {achievements} conquista{achievements === 1 ? '' : 's'}</span>
           </div>
         </div>
+        <CloudSyncBadge compact />
         <button
           type="button"
           onClick={toggleSound}
@@ -104,6 +117,9 @@ export function Hub() {
         <p className="mx-auto mt-3 max-w-md text-sm text-muted sm:text-base">
           O que acontece longe das câmeras decide o campeonato. Escolha de que lado do poder você vai jogar.
         </p>
+        <p className="mx-auto mt-4 max-w-2xl rounded-2xl border border-white/5 bg-black/20 px-4 py-2 text-[11px] leading-relaxed text-muted italic">
+          {FICTION_DISCLAIMER}
+        </p>
       </header>
 
       <main className="mt-10 grid flex-1 gap-4 sm:grid-cols-2">
@@ -123,9 +139,6 @@ export function Hub() {
         <SaveControls />
       </div>
 
-      <footer className="mt-6 text-center text-[11px] text-muted">
-        Jogo de ficção. Clubes reais aparecem só como cenário esportivo, com escudos genéricos; esquemas e escândalos envolvem apenas personagens inventados. Progresso salvo neste navegador.
-      </footer>
 
       <LockedPreviewModal mode={previewModeId ? getModeById(previewModeId) : null} onClose={closePreview} />
       </div>

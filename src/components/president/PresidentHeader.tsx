@@ -1,3 +1,4 @@
+import { CloudSyncBadge } from '../auth/CloudSyncBadge'
 import { ArrowLeft, Landmark, Megaphone, PiggyBank, Siren, Users, Zap } from 'lucide-react'
 import { getDivision, IMPEACHMENT_THRESHOLD, ROUNDS_PER_SEASON } from '../../data/president/divisions'
 import { formatCompactMoney, formatMoney } from '../../lib/format'
@@ -33,6 +34,7 @@ export function PresidentHeader({ onBack }: { onBack: () => void }) {
               {getDivision(division).short} · Temporada {season} · Rodada {Math.min(round, ROUNDS_PER_SEASON)}/{ROUNDS_PER_SEASON}
             </div>
           </div>
+          <CloudSyncBadge compact />
         </div>
 
         <div className="mt-2 grid grid-cols-12 gap-1.5 text-[11px] sm:grid-cols-6">

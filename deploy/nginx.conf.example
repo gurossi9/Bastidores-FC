@@ -1,0 +1,73 @@
+# ═══════════════════════════════════════════════════════════════════════════
+# BASTIDORES FC — Exemplo de Nginx para domínio próprio com HTTPS
+# Troque seudominio.com.br pelo domínio real. Certificado: Let's Encrypt (certbot) ou
+# Cloudflare Origin Certificate (se usar Cloudflare com SSL "Full (strict)").
+# Publique o conteúdo de dist/ (gerado por `npm run build`) em /var/www/bastidores-fc.
+# ═══════════════════════════════════════════════════════════════════════════
+
+# HTTP → HTTPS
+server {
+    listen 80;
+    listen [::]:80;
+    server_name seudominio.com.br www.seudominio.com.br;
+    return 301 https://seudominio.com.br$request_uri;
+}
+
+# www → domínio raiz
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    http2 on;
+    server_name www.seudominio.com.br;
+    ssl_certificate     /etc/letsencrypt/live/seudominio.com.br/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/seudominio.com.br/privkey.pem;
+    return 301 https://seudominio.com.br$request_uri;
+}
+
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    http2 on;
+    server_name seudominio.com.br;
+
+    ssl_certificate     /etc/letsencrypt/live/seudominio.com.br/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/seudominio.com.br/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_prefer_server_ciphers off;
+    ssl_session_cache shared:SSL:10m;
+
+    server_tokens off;
+    root /var/www/bastidores-fc;
+    index index.html;
+
+    # Cabeçalhos de segurança (copie deploy/security-headers.conf para /etc/nginx/snippets/).
+    include /etc/nginx/snippets/bastidores-security-headers.conf;
+
+    gzip on;
+    gzip_types text/css application/javascript application/json image/svg+xml;
+
+    # Arquivos com hash no nome: cache longo e imutável.
+    # (add_header dentro de location substitui os do server: por isso o include se repete.)
+    location /assets/ {
+        include /etc/nginx/snippets/bastidores-security-headers.conf;
+        add_header Cache-Control "public, max-age=31536000, immutable" always;
+        try_files $uri =404;
+    }
+
+    # Nunca servir source maps, mesmo que algum vá parar no servidor por engano.
+    location ~* \.map$ {
+        return 404;
+    }
+
+    # Arquivos ocultos (.env, .git) nunca saem.
+    location ~ /\. {
+        deny all;
+    }
+
+    # App de página única: rotas desconhecidas voltam ao index.html (sem cache, para pegar deploys novos).
+    location / {
+        include /etc/nginx/snippets/bastidores-security-headers.conf;
+        add_header Cache-Control "no-cache" always;
+        try_files $uri $uri/ /index.html;
+    }
+}

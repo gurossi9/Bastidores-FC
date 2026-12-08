@@ -1,3 +1,4 @@
+import { CloudSyncBadge } from '../auth/CloudSyncBadge'
 import { ArrowLeft, Banknote, Gavel, ShieldAlert, Siren, Star, Wallet, Zap } from 'lucide-react'
 import { getAgentRank, getNextAgentRank } from '../../data/agent/ranks'
 import { useNow } from '../../hooks/useGameClock'
@@ -51,6 +52,7 @@ export function AgentHeader({ onBack }: AgentHeaderProps) {
               ) : null}
             </div>
           </div>
+          <CloudSyncBadge compact />
           <div
             className={`rounded-xl border px-2 py-1 text-center text-[10px] leading-tight font-semibold ${
               ws.open ? 'border-money/50 bg-money/10 text-money shadow-[0_0_14px_-4px_rgb(16_185_129/0.8)]' : 'border-white/10 text-muted'

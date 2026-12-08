@@ -1,12 +1,19 @@
 import { lazy, Suspense, useEffect } from 'react'
+import { AuthModal } from './components/auth/AuthModal'
+import { SyncConflictModal } from './components/auth/SyncConflictModal'
 import { Hub } from './components/hub/Hub'
+import { LegalFooter } from './components/legal/LegalFooter'
+import { LegalModal } from './components/legal/LegalModal'
 import { NegotiationModal } from './components/shared/NegotiationModal'
 import { Toaster } from './components/shared/Toaster'
 import { FloatingNumbers } from './components/ui/FloatingNumbers'
 import { NewspaperModal } from './components/ui/NewspaperModal'
 import { getModeById } from './data/shared/modes'
 import { startGameEvents } from './lib/gameEvents'
+import { signLegacySlots } from './lib/saveSystem'
+import { useAuthStore } from './stores/authStore'
 import { useSharedStore } from './stores/sharedStore'
+import { startProgressSealWatch } from './utils/progressSealWatch'
 
 // Cada modo vira um pacote separado, carregado só quando o jogador entra nele.
 const AgentMode = lazy(() => import('./components/agent/AgentMode').then((m) => ({ default: m.AgentMode })))
@@ -26,6 +33,18 @@ export default function App() {
   const goTo = useSharedStore((s) => s.goTo)
 
   useEffect(() => startGameEvents(), [])
+  useEffect(() => startProgressSealWatch(), [])
+  useEffect(() => {
+    let cancelled = false
+    let stop: (() => void) | undefined
+    void signLegacySlots().then(() => {
+      if (!cancelled) stop = useAuthStore.getState().init()
+    })
+    return () => {
+      cancelled = true
+      stop?.()
+    }
+  }, [])
 
   useEffect(() => {
     if (screen !== 'hub' && getModeById(screen).availability === 'locked') goTo('hub')
@@ -37,10 +56,14 @@ export default function App() {
       <Suspense fallback={<ModeLoading />}>
         {screen === 'agent' ? <AgentMode /> : screen === 'president' ? <PresidentMode /> : <Hub />}
       </Suspense>
+      <LegalFooter className={screen === 'hub' ? 'pb-8' : 'pb-28 sm:pb-10 lg:pl-64'} />
       <NegotiationModal />
       <Toaster />
       <NewspaperModal />
       <FloatingNumbers />
+      <AuthModal />
+      <SyncConflictModal />
+      <LegalModal />
     </>
   )
 }

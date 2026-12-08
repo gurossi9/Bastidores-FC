@@ -45,6 +45,45 @@ Arquivo de rastreio entre execuções. Leia antes de começar qualquer ciclo e a
 
 **Regra editorial (clubes reais):** nomes, estádios, cores e rivalidades reais em tabela, copas, mercado e escolha de clube. Golpes, esquemas e escândalos criminais ficam com entidades fictícias (consultorias de fachada, clubes-satélite, intermediários genéricos).
 
+## Produção: domínio próprio, login, segurança e compliance (2026-12-08)
+
+O jogo não depende de nenhum host específico: build estático em `dist/`, links de login calculados a partir de `window.location.origin` (ou `VITE_SITE_URL`) e cabeçalhos de segurança em arquivos de referência para Nginx, Cloudflare, Netlify e Vercel. `netlify.toml` foi removido (o Netlify detecta Vite sozinho: `npm run build`, pasta `dist`); `public/_headers` vale para Netlify e Cloudflare Pages.
+
+**Regras para os próximos ciclos (não quebrar):**
+- Todo save que sai do jogo (slot, nuvem, JSON) passa por `signSave` (`src/utils/saveSecurity.ts`). Import só aceita save **assinado** e validado por `validateImportedData` (sem `__proto__`/`constructor`, sem NaN/Infinity, sem HTML em texto, dinheiro ≤ R$ 1 tri, percentuais 0–100). Campo novo de dinheiro ou percentual: acrescente a chave em `MONEY_KEYS`/`PERCENT_KEYS`.
+- O progresso automático (`bastidores-fc:shared|agent|president`) tem selo síncrono em `bastidores-fc:seal` (`src/utils/progressSeal.ts`, carregado primeiro no `main.tsx`). **Nova store persistida (Modo 3/4): inclua a chave em `SEALED_KEYS` e a store em `progressSealWatch.ts`**, senão a edição manual dela não é detectada.
+- Texto livre do jogador sempre por `sanitizeText`/`sanitizeTextOr` na store (início de carreira e `sanitizeX` de hidratação).
+- Separação de narrativa: notícias e textos de ilícitos (apostas, manipulação, propina, inquérito, PF, STJD, prisão, aliciamento) **nunca** citam clube, atleta ou dirigente real. Use o personagem fictício do jogador, consultorias de fachada e clubes-satélite inventados (`crimeClubRef` em `presidentStore.ts`; `SchemesSection` esconde nomes de rivais reais). Vale para o Empresário quando o Ciclo 19 levar clubes/atletas reais para lá.
+- Mudança relevante nos textos legais (`src/data/legal/texts.ts`): suba `TERMS_VERSION` (todos aceitam de novo).
+
+**Arquivos novos:** `src/lib/supabase.ts` (cliente opcional), `src/lib/cloudSave.ts`, `src/stores/authStore.ts` (sessão, sync, conflitos, autosave do slot ativo), `src/stores/legalStore.ts`, `src/components/auth/` (`AuthModal`, `SyncConflictModal`, `CloudSyncBadge`), `src/components/legal/` (`LegalModal` + `TermsAcceptance`, `TermsGate`, `LegalFooter`), `src/data/legal/texts.ts`, `src/utils/` (`saveSecurity`, `progressSeal`, `progressSealWatch`), `supabase/schema.sql`, `deploy/security-headers.conf`, `deploy/nginx.conf.example`, `public/_headers`, `.env.example`.
+
+### Guia rápido: deploy em domínio próprio
+
+1. **Supabase (opcional; sem ele o jogo roda offline):**
+   - Crie o projeto em supabase.com (região São Paulo, `sa-east-1`, de preferência por causa da LGPD e da latência).
+   - SQL Editor → cole e rode `supabase/schema.sql` inteiro (tabelas, RLS, limite de 500 KB, trava de 10 s entre gravações, perfil automático e `delete_my_account`).
+   - Authentication → URL Configuration: **Site URL** = `https://seudominio.com.br`; **Redirect URLs**: `https://seudominio.com.br/**`, `https://www.seudominio.com.br/**`, `http://localhost:5173/**` (dev) e, enquanto existir, `https://bastidores-fc.netlify.app/**`.
+   - Authentication → Providers → Email: mantenha "Confirm email" ligado; em Auth → Policies/Passwords defina mínimo 8 caracteres.
+   - Authentication → Providers → Google: crie um OAuth Client (tipo Web) no Google Cloud Console; em "Authorized redirect URIs" coloque `https://SEU-PROJETO.supabase.co/auth/v1/callback`; cole Client ID/Secret no Supabase. Na tela de consentimento do Google, informe o domínio próprio e os links de Termos/Privacidade.
+   - Project Settings → API: copie `Project URL` e a chave `anon` (nunca a `service_role`).
+2. **Variáveis no build** (painel do host ou `.env.local`, ver `.env.example`): `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_SITE_URL=https://seudominio.com.br`, `VITE_CONTACT_EMAIL=contato@seudominio.com.br`. Rode `npm run build` e publique `dist/` (sem source maps).
+3. **DNS + HTTPS na Cloudflare:** adicione o domínio, troque os nameservers no registro.br, crie os registros apontando para o host (CNAME `@`/`www` para Cloudflare Pages/Netlify/Vercel, ou A/AAAA para o seu servidor) com proxy laranja. SSL/TLS → modo **Full (strict)**; Edge Certificates → "Always Use HTTPS" e "Automatic HTTPS Rewrites" ligados, TLS mínimo 1.2, HSTS ligado (max-age 2 anos, includeSubDomains; preload só depois de testar todos os subdomínios).
+4. **Cabeçalhos de segurança:** Cloudflare Pages/Netlify já leem `public/_headers`. Servidor próprio: copie `deploy/security-headers.conf` para `/etc/nginx/snippets/bastidores-security-headers.conf` e use `deploy/nginx.conf.example`. Cloudflare na frente de outra origem: Rules → Transform Rules → Modify Response Header com os pares do arquivo. Confira em securityheaders.com.
+5. **Teste:** abrir o domínio, aceitar termos, "Continuar com Google", criar conta por e-mail (link de confirmação deve voltar para o domínio), "Esqueci minha senha", salvar slot logado (indicador "Nuvem Sincronizada ✓"), logar em outro navegador e ver o slot baixar, e "Excluir Minha Conta e Todos os Dados".
+
+### Produção, auth e compliance — 2026-12-08
+**Construído:**
+- Login Supabase opcional (Google OAuth, e-mail/senha com confirmação, senha forte com 4 regras, "Esqueci minha senha" com troca de senha no retorno, modo convidado). Redirecionamentos por `window.location.origin`/`VITE_SITE_URL`.
+- Cloud save dos 3 slots: login sobe os slots do modo convidado, baixa os que só existem na nuvem e abre a resolução de conflitos (local × nuvem, mais recente pré-marcado). Slot salvo/carregado vira "ativo" e é salvo sozinho a cada minuto e ao sair da aba. Apagar slot logado apaga na nuvem. Indicador no Hub e nos headers dos modos ("Nuvem Sincronizada ✓", "Modo Offline", "Convidado", "Falha na nuvem").
+- `supabase/schema.sql`: `profiles` e `game_saves` com RLS (dono só vê o seu), `pg_column_size < 512000`, trigger anti-spam (10 s por slot, `updated_at` e `version` do servidor, máx. 3 slots), perfil criado no cadastro com aceite dos termos, `delete_my_account()`.
+- Anti-tampering: selo SHA-256 (Web Crypto) em slots, nuvem e JSON exportado; selo síncrono do progresso automático detecta edição do LocalStorage com o jogo fechado e bloqueia salvar/exportar/subir até carregar save íntegro ou recomeçar. Slots antigos são assinados uma vez na primeira abertura (`signLegacySlots`).
+- Import blindado (tamanho, Prototype Pollution, NaN/Infinity, limites, HTML/script) e sanitização XSS dos nomes do empresário, agência, presidente, clube e sigla.
+- Build: `sourcemap: false`; CSP e Referrer-Policy em meta no `index.html` gerado (só no build, para não quebrar o HMR); cabeçalhos completos em `deploy/` e `public/_headers`.
+- Compliance: aviso de obra ficcional na tela de aceite, no Hub e no rodapé global; aceite obrigatório (Termos, Isenção, Privacidade) antes do primeiro jogo e antes de criar conta, gravado no perfil; textos completos de Termos, Isenção Esportiva, Privacidade LGPD e Contato/Remoção; botão "Excluir Minha Conta e Todos os Dados". Notícias de crime com clube real deixaram de citar o clube; esquemas não nomeiam rivais reais. `ClubBadge` já era só geometria e cores.
+
+**Pendências do dono do projeto:** criar o projeto Supabase e as variáveis; definir `VITE_CONTACT_EMAIL`; revisão dos textos por advogado. Atenção ao uso de nomes de atletas reais (Ciclos 18B–D): direito de imagem/nome de atleta costuma exigir licença (sindicato/FIFPro); considere alternativa de nomes fictícios antes do lançamento público.
+
 ## Stack
 
 Vite 8 + React 19 + TypeScript 7 + Tailwind CSS 4 (`@tailwindcss/vite`, tema via `@theme` em `src/index.css`) + Lucide-React + Zustand 5 (`persist` em LocalStorage).
@@ -77,7 +116,7 @@ src/
   components/president/       PresidentMode (posse + visão geral do clube)
 ```
 
-Chaves de LocalStorage: `bastidores-fc:shared`, `bastidores-fc:agent`, `bastidores-fc:president`. Cada store expõe `hydrateX(data)` usado pelo `saveSystem` na importação. Novos modos (Jogador, Torcida) devem seguir o mesmo padrão: `src/stores/<modo>Store.ts` + entrada em `GAME_MODES` + `case` em `App.tsx` + campo no `SaveFile`.
+Chaves de LocalStorage: `bastidores-fc:shared`, `bastidores-fc:agent`, `bastidores-fc:president` (seladas em `bastidores-fc:seal`), `bastidores-fc:slot:N`, `bastidores-fc:legal`, `bastidores-fc:auth` (sessão Supabase), `bastidores-fc:active-slot`. Cada store expõe `hydrateX(data)` usado pelo `saveSystem` na importação. Novos modos (Jogador, Torcida) devem seguir o mesmo padrão: `src/stores/<modo>Store.ts` + entrada em `GAME_MODES` + `case` em `App.tsx` + campo no `SaveFile`.
 
 ## Log de ciclos
 

@@ -101,6 +101,7 @@ import {
   wagesPerRound,
 } from '../lib/presidentEngine'
 import { chance, pick, randInt, uid, weightedPick } from '../lib/random'
+import { sanitizeText, sanitizeTextOr } from '../utils/saveSecurity'
 import type {
   ActiveCrisis,
   IncomingOffer,
@@ -424,9 +425,16 @@ export const sanitizePresident = (raw: unknown): PresidentPersistedState => {
     if (round <= CUPS.estadual.rounds[0]!) cups.estadual = newCupState()
     if (round <= CUPS['copa-do-brasil'].rounds[0]!) cups['copa-do-brasil'] = newCupState()
   }
+  const rawProfile = data.profile as PresidentProfile
   return {
     ...base,
     ...data,
+    profile: {
+      ...rawProfile,
+      presidentName: sanitizeTextOr(rawProfile.presidentName, 'Presidente', 32),
+      clubName: sanitizeTextOr(rawProfile.clubName, 'Clube', 40),
+      clubShort: sanitizeText(rawProfile.clubShort, 3).replace(/[^A-Za-zÀ-ÿ0-9]/g, '').toUpperCase() || 'CLB',
+    },
     division,
     fixtures,
     rivals: arrayOr(data.rivals),
@@ -473,6 +481,14 @@ const makeNews = (s: { round: number; season: number }, headline: string, tone: 
   headline,
   tone,
 })
+
+/**
+ * Separação estrita de narrativa: notícias de ilícitos (aposta, manipulação, inquérito, prisão) nunca
+ * citam o nome de um clube real. Quando o personagem preside um clube real, o texto fala só do
+ * personagem fictício e da consultoria de fachada dele.
+ */
+const crimeClubRef = (s: PresidentPersistedState): string =>
+  s.profile?.realClubId ? `o time presidido por ${s.profile.presidentName}` : `o ${s.profile?.clubName ?? 'clube'}`
 
 const clubName = (s: PresidentPersistedState, id: string): string =>
   id === USER_CLUB_ID ? (s.profile?.clubName ?? 'Seu clube') : (s.rivals.find((r) => r.id === id)?.name ?? id)
@@ -544,7 +560,7 @@ export const usePresidentStore = create<PresidentState>()(
         if (real) {
           const start = clubStartFor(real)
           const profile: PresidentProfile = {
-            presidentName: presidentName.trim(),
+            presidentName: sanitizeTextOr(presidentName, 'Presidente', 32),
             clubName: real.name,
             clubShort: real.short,
             colors: realClubColors(real),
@@ -589,9 +605,9 @@ export const usePresidentStore = create<PresidentState>()(
         const season = buildSeason('serie-d', 1)
         const squad = autoLineup(generateStartingSquad())
         const profile: PresidentProfile = {
-          presidentName: presidentName.trim(),
-          clubName: name.trim(),
-          clubShort: clubShort.trim().toUpperCase().slice(0, 3),
+          presidentName: sanitizeTextOr(presidentName, 'Presidente', 32),
+          clubName: sanitizeTextOr(name, 'Clube', 40),
+          clubShort: sanitizeText(clubShort, 3).replace(/[^A-Za-zÀ-ÿ0-9]/g, '').toUpperCase() || 'CLB',
           colors,
           startedAt: Date.now(),
         }
@@ -1011,7 +1027,7 @@ export const usePresidentStore = create<PresidentState>()(
             news.push(
               makeNews(
                 ctx,
-                `Derrota "inexplicável" do ${s.profile.clubName}. Uma casa de apostas de Curaçao registra prejuízo atípico.`,
+                `Derrota "inexplicável" d${crimeClubRef(s)}. Uma casa de apostas fictícia de Curaçao registra prejuízo atípico.`,
                 'neutral',
               ),
             )
@@ -1038,7 +1054,9 @@ export const usePresidentStore = create<PresidentState>()(
             news.push(
               makeNews(
                 ctx,
-                `INQUÉRITO: Ministério Público investiga as contas do ${s.profile.clubName}. ${s.profile.presidentName} diz estar "à disposição da Justiça".`,
+                s.profile.realClubId
+                  ? `INQUÉRITO: Ministério Público investiga as contas pessoais de ${s.profile.presidentName} e da consultoria de fachada ligada a ele. Ele diz estar "à disposição da Justiça".`
+                  : `INQUÉRITO: Ministério Público investiga as contas do ${s.profile.clubName}. ${s.profile.presidentName} diz estar "à disposição da Justiça".`,
                 'scandal',
               ),
             )
@@ -1063,7 +1081,9 @@ export const usePresidentStore = create<PresidentState>()(
             news.push(
               makeNews(
                 ctx,
-                `STJD: ${s.profile.clubName} perde ${STJD_POINTS} pontos por manipulação. O advogado promete recorrer "até a última instância e um pouco além".`,
+                s.profile.realClubId
+                  ? `STJD: ${s.profile.presidentName} é denunciado e ${crimeClubRef(s)} perde ${STJD_POINTS} pontos. O advogado promete recorrer "até a última instância e um pouco além".`
+                  : `STJD: ${s.profile.clubName} perde ${STJD_POINTS} pontos por manipulação. O advogado promete recorrer "até a última instância e um pouco além".`,
                 'scandal',
               ),
             )
@@ -1075,7 +1095,7 @@ export const usePresidentStore = create<PresidentState>()(
           news.push(
             makeNews(
               ctx,
-              `PRESO: ${s.profile.presidentName} deixa a sede do ${s.profile.clubName} algemado. Na saída, pediu respeito "à instituição".`,
+              `PRESO: ${s.profile.presidentName} deixa a sede ${s.profile.realClubId ? 'do clube' : `do ${s.profile.clubName}`} algemado. Na saída, pediu respeito "à instituição".`,
               'scandal',
             ),
           )
@@ -1934,7 +1954,9 @@ export const usePresidentStore = create<PresidentState>()(
           if (id === 'aliciar-rival')
             rivals = rivals.map((r) => (r.id === rivalId ? { ...r, strength: Math.max(30, r.strength - ALICIAR_STRENGTH) } : r))
         }
-        const target = rivalId ? clubName(s, rivalId) : ''
+        // Alvo real nunca é citado em esquema ilícito: só clubes fictícios aparecem pelo nome.
+        const targetRival = rivalId ? s.rivals.find((r) => r.id === rivalId) : undefined
+        const target = targetRival?.realId ? 'o concorrente direto' : rivalId ? clubName(s, rivalId) : ''
         set({
           resources: res,
           pendingSchemes,

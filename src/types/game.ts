@@ -32,4 +32,6 @@ export interface SaveFile {
   shared: unknown
   agent: unknown
   president: unknown
+  /** Selo SHA-256 de integridade (saves a partir da v0.2). */
+  integrity?: { alg: 'SHA-256'; hash: string; signedAt: string }
 }
