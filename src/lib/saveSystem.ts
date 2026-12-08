@@ -9,6 +9,7 @@ import {
 } from '../stores/presidentStore'
 import { PLAYER_DEFAULTS, selectPlayerPersisted, usePlayerCareerStore, type PlayerCareerPersistedState } from '../stores/playerCareerStore'
 import { getCareerTier } from '../data/playerCareer/tiers'
+import { PHONE_DEFAULTS, selectPhonePersisted, usePhoneStore } from '../stores/phoneStore'
 import { SHARED_DEFAULTS, useSharedStore, type SharedPersistedState } from '../stores/sharedStore'
 import type { SaveFile } from '../types/game'
 import { clearTamper, isProgressTampered } from '../utils/progressSeal'
@@ -54,6 +55,7 @@ export const buildSaveFile = (): SaveFile => {
     agent: selectAgentPersisted(useAgentStore.getState()),
     president: selectPresidentPersisted(usePresidentStore.getState()),
     player: selectPlayerPersisted(usePlayerCareerStore.getState()),
+    phone: selectPhonePersisted(usePhoneStore.getState()),
   }
 }
 
@@ -128,6 +130,7 @@ const applySave = (parsed: unknown): ImportResult => {
   const agent = isRecord(parsed.agent) ? parsed.agent : {}
   const president = isRecord(parsed.president) ? parsed.president : {}
   const player = isRecord(parsed.player) ? parsed.player : {}
+  const phone = isRecord(parsed.phone) ? parsed.phone : {}
   const presidentData = { ...PRESIDENT_DEFAULTS, ...president } as PresidentPersistedState
   // Saves da v1 não tinham calendário: a gestão do presidente precisa recomeçar.
   if (!Array.isArray(presidentData.fixtures) || presidentData.fixtures.length === 0) presidentData.profile = null
@@ -136,6 +139,7 @@ const applySave = (parsed: unknown): ImportResult => {
   useAgentStore.getState().hydrateAgent({ ...AGENT_DEFAULTS, ...agent } as AgentPersistedState)
   usePresidentStore.getState().hydratePresident(presidentData)
   usePlayerCareerStore.getState().hydratePlayer({ ...PLAYER_DEFAULTS, ...player } as PlayerCareerPersistedState)
+  usePhoneStore.getState().hydratePhone({ ...PHONE_DEFAULTS, ...phone } as typeof PHONE_DEFAULTS)
   clearTamper()
   return { ok: true }
 }
@@ -276,6 +280,7 @@ export const resetAllProgress = (): void => {
   useAgentStore.getState().resetCareer()
   usePresidentStore.getState().resetCareer()
   usePlayerCareerStore.getState().resetCareer()
+  usePhoneStore.getState().resetPhone()
   useSharedStore.getState().hydrateShared({ ...SHARED_DEFAULTS })
   clearTamper()
 }

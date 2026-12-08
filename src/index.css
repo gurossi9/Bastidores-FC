@@ -25,6 +25,8 @@
   --animate-shine: shine 3.2s ease-in-out infinite;
   --animate-stamp: stamp 0.55s cubic-bezier(0.2, 1.4, 0.4, 1) both;
   --animate-score-pop: score-pop 0.6s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+  --animate-phone-buzz: phone-buzz 0.7s ease-in-out 2;
+  --animate-phone-in: phone-in 0.28s cubic-bezier(0.2, 1, 0.3, 1) both;
 }
 
 @layer base {
@@ -225,6 +227,47 @@
   .animate-danger-glow,
   .animate-shine,
   .animate-stamp {
+    animation: none;
+  }
+}
+
+/* Bastidores Phone: o ícone vibra de leve quando chega mensagem; a moldura sobe do canto. */
+@keyframes phone-buzz {
+  0%,
+  100% {
+    transform: rotate(0) translateX(0);
+  }
+  15% {
+    transform: rotate(-9deg) translateX(-2px);
+  }
+  30% {
+    transform: rotate(8deg) translateX(2px);
+  }
+  45% {
+    transform: rotate(-6deg) translateX(-1px);
+  }
+  60% {
+    transform: rotate(5deg) translateX(1px);
+  }
+  80% {
+    transform: rotate(-2deg);
+  }
+}
+
+@keyframes phone-in {
+  from {
+    opacity: 0;
+    transform: translateY(24px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-phone-buzz,
+  .animate-phone-in {
     animation: none;
   }
 }

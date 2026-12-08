@@ -1,6 +1,6 @@
 import { useSharedStore } from '../stores/sharedStore'
 
-export type SoundName = 'whistle' | 'coins' | 'camera' | 'cheer' | 'boo' | 'fanfare' | 'click'
+export type SoundName = 'whistle' | 'coins' | 'camera' | 'cheer' | 'boo' | 'fanfare' | 'click' | 'ping'
 
 let ctx: AudioContext | null = null
 
@@ -98,6 +98,11 @@ const SOUNDS: Record<SoundName, (ac: AudioContext, out: AudioNode, t: number) =>
   },
   click: (ac, out, t) => {
     tone(ac, out, 900, t, 0.05, 'square', 0.08)
+  },
+  // Notificação discreta do celular: dois toques suaves, bem mais baixos que o resto.
+  ping: (ac, out, t) => {
+    tone(ac, out, 1318, t, 0.14, 'sine', 0.1)
+    tone(ac, out, 1760, t + 0.1, 0.22, 'sine', 0.08)
   },
 }
 

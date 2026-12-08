@@ -16,7 +16,7 @@ const LEGACY_SEALED_KEYS = ['bastidores-fc:shared', 'bastidores-fc:agent', 'bast
  * Chaves seladas. As novas (Modo 3 em diante) só entram no cálculo quando têm conteúdo, para que o
  * selo de quem ainda não abriu o modo novo continue idêntico ao gravado pela versão anterior.
  */
-export const SEALED_KEYS = [...LEGACY_SEALED_KEYS, 'bastidores-fc:player'] as const
+export const SEALED_KEYS = [...LEGACY_SEALED_KEYS, 'bastidores-fc:player', 'bastidores-fc:phone'] as const
 
 interface SealRecord {
   hash: string
