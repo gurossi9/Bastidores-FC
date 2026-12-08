@@ -30,6 +30,27 @@ import { PlayerSheet } from '../../shared/PlayerSheet'
 import { ActionButton, MiniBar, Pill, Section } from '../../shared/ui'
 import { PlayRoundButton } from '../PlayRoundButton'
 import { ClubCrest, RivalBadge } from '../ClubCrest'
+import { PlayerCard, rarityOf, type CardRarity } from '../../ui/PlayerCard'
+import { NamedClubBadge } from '../../ui/ClubBadge'
+
+const RARITY_CHIP: Record<CardRarity, string> = {
+  bronze: 'bg-[linear-gradient(160deg,#c08457,#4a2b16)] text-[#fff3e6] border-[#d7a47a]/60',
+  prata: 'bg-[linear-gradient(160deg,#f4f4f5,#5d636e)] text-zinc-900 border-white/70',
+  ouro: 'bg-[linear-gradient(160deg,#fff1b8,#c98a0b)] text-[#2b1a00] border-[#ffe28a]',
+  craque: 'bg-[radial-gradient(circle_at_50%_0%,#0f5c47,#030c09)] text-[#fde68a] border-gold shadow-[0_0_10px_rgb(245_158_11/0.6)]',
+}
+
+/** Overall em selo com a cor da raridade da carta. */
+function OverallChip({ overall }: { overall: number }) {
+  return (
+    <span
+      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border font-display text-xl font-bold ${RARITY_CHIP[rarityOf(overall)]}`}
+      style={{ fontFamily: 'var(--font-display)' }}
+    >
+      {overall}
+    </span>
+  )
+}
 
 const POSITION_ORDER: Position[] = ['GOL', 'ZAG', 'LAT', 'VOL', 'MEI', 'PNT', 'ATA']
 
@@ -47,7 +68,7 @@ function PlayerRow({
   return (
     <li
       className={`flex items-center gap-2 rounded-xl border px-2.5 py-2 ${
-        p.starter ? 'border-money/40 bg-money/5' : 'border-line bg-bg/40'
+        p.starter ? 'border-money/40 bg-money/5' : 'border-white/5 bg-black/30'
       } ${!isAvailable(p) ? 'opacity-60' : ''}`}
     >
       <button
@@ -83,7 +104,7 @@ function PlayerRow({
           <span className={p.contractYears <= 1 ? 'text-crisis' : ''}>Contrato {p.contractYears}a</span>
         </div>
       </div>
-      <span className="font-display text-2xl text-white tabular-nums">{p.overall}</span>
+      <OverallChip overall={p.overall} />
       <button
         type="button"
         onClick={onSell}
@@ -118,6 +139,7 @@ export function FootballTab() {
   const agentRoster = useAgentStore((s) => s.roster)
   const agencyPlayers = useMemo(() => agencyListings(), [agentRoster, division])
   const [crossBuy, setCrossBuy] = useState<AgentPlayer | null>(null)
+  const [squadView, setSquadView] = useState<'lista' | 'cartas'>('lista')
 
   /** Compra em duas etapas: passe com o clube vendedor, depois contrato com o atleta. */
   const startPurchase = (p: SquadPlayer) => {
@@ -216,20 +238,83 @@ export function FootballTab() {
             <p className="mb-2 text-[11px] text-muted">
               Toque na posição para escalar ou tirar do time. Medalhões vendem ingresso, mas nem sempre correm.
             </p>
-            <ul className="space-y-1.5">
-              {bySquadOrder.map((p) => (
-                <PlayerRow
-                  key={p.id}
-                  p={p}
-                  onToggle={() => {
-                    const r = st().toggleStarter(p.id)
-                    if (!r.ok) notify(r)
-                  }}
-                  onSell={() => notify(st().sellPlayer(p.id))}
-                  onOpen={() => setSheet(p)}
-                />
+            <div className="mb-2 inline-flex rounded-xl border border-white/10 bg-black/30 p-0.5" role="group" aria-label="Visualização do elenco">
+              {(['lista', 'cartas'] as const).map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  onClick={() => setSquadView(v)}
+                  aria-pressed={squadView === v}
+                  className={`rounded-lg px-3 py-1 font-display text-xs font-bold tracking-wider uppercase transition ${
+                    squadView === v ? 'bg-gold text-black' : 'text-muted hover:text-white'
+                  }`}
+                >
+                  {v === 'lista' ? 'Lista' : 'Cartas'}
+                </button>
               ))}
-            </ul>
+            </div>
+            {squadView === 'lista' ? (
+              <ul className="space-y-1.5">
+                {bySquadOrder.map((p) => (
+                  <PlayerRow
+                    key={p.id}
+                    p={p}
+                    onToggle={() => {
+                      const r = st().toggleStarter(p.id)
+                      if (!r.ok) notify(r)
+                    }}
+                    onSell={() => notify(st().sellPlayer(p.id))}
+                    onOpen={() => setSheet(p)}
+                  />
+                ))}
+              </ul>
+            ) : (
+              <ul className="grid grid-cols-[repeat(auto-fill,minmax(104px,1fr))] justify-items-center gap-x-2 gap-y-3">
+                {bySquadOrder.map((p) => (
+                  <li key={p.id} className="flex flex-col items-center gap-1">
+                    <PlayerCard
+                      size="sm"
+                      player={p}
+                      selected={p.starter}
+                      dimmed={!isAvailable(p)}
+                      tag={{ label: 'Sal.', value: formatCompactMoney(p.salary) }}
+                      status={
+                        p.injuredRounds > 0 || p.suspendedRounds > 0 ? (
+                          <span className="rounded bg-crisis px-1 text-[9px] font-bold text-white">
+                            {p.injuredRounds > 0 ? `LESÃO ${p.injuredRounds}R` : 'SUSPENSO'}
+                          </span>
+                        ) : null
+                      }
+                      onClick={() => setSheet(p)}
+                      ariaLabel={`Abrir ficha de ${p.nickname}`}
+                    />
+                    <div className="flex w-[104px] gap-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const r = st().toggleStarter(p.id)
+                          if (!r.ok) notify(r)
+                        }}
+                        aria-pressed={p.starter}
+                        className={`flex-1 rounded-md border py-0.5 font-display text-[11px] font-bold tracking-wide uppercase ${
+                          p.starter ? 'border-money bg-money text-black' : 'border-white/10 text-muted hover:text-white'
+                        }`}
+                      >
+                        {p.starter ? 'Titular' : 'Escalar'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => notify(st().sellPlayer(p.id))}
+                        title={`Vender por ${formatCompactMoney(Math.round(transferValue(p) * 0.85))}`}
+                        className="rounded-md border border-white/10 px-1.5 py-0.5 text-[10px] text-muted hover:border-crisis/50 hover:text-crisis"
+                      >
+                        Vender
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
           </Section>
 
           <Section
@@ -284,15 +369,22 @@ export function FootballTab() {
                 return (
                   <li
                     key={p.id}
-                    className={`rounded-2xl border p-3 ${p.isStar ? 'border-gold/50 bg-gold/5' : 'border-line bg-bg/40'}`}
+                    className={`rounded-2xl border p-3 ${p.isStar ? 'border-gold/50 bg-gold/5' : 'border-white/5 bg-black/30'}`}
                   >
-                    <div className="flex items-start gap-2">
-                      <span className="font-display text-3xl leading-none tabular-nums">{p.overall}</span>
+                    <div className="flex items-start gap-3">
+                      <PlayerCard
+                        size="sm"
+                        player={p}
+                        tag={{ label: 'Val.', value: formatCompactMoney(fee) }}
+                        club={p.fromClub ? <NamedClubBadge name={p.fromClub} size={16} /> : undefined}
+                        onClick={() => setSheet(p)}
+                        ariaLabel={`Abrir ficha de ${p.nickname}`}
+                      />
                       <div className="min-w-0 flex-1">
                         <button
                           type="button"
                           onClick={() => setSheet(p)}
-                          className="flex max-w-full items-center gap-1 truncate text-left font-semibold underline decoration-line underline-offset-4 hover:decoration-gold"
+                          className="flex max-w-full items-center gap-1 truncate text-left font-display text-lg leading-tight font-bold underline decoration-white/10 underline-offset-4 hover:decoration-gold"
                         >
                           {p.isStar ? <Crown size={12} className="text-gold" aria-label="Medalhão" /> : null}
                           {p.nickname}
@@ -367,7 +459,9 @@ export function FootballTab() {
                               <ClubCrest short={profile.clubShort} colors={profile.colors} size={22} />
                             ) : rival ? (
                               <RivalBadge short={rival.short} color={rival.color} colors={rival.colors} size={22} />
-                            ) : null}
+                            ) : (
+                              <NamedClubBadge name={row.clubId} size={19} />
+                            )}
                             <span className="truncate">{isUser ? profile.clubName : (rival?.name ?? row.clubId)}</span>
                           </span>
                         </td>

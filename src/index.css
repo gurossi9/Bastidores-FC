@@ -1,34 +1,92 @@
 @import 'tailwindcss';
 
 @theme {
-  --color-bg: #09090b;
-  --color-card: #121216;
-  --color-card-hover: #17171c;
+  --color-bg: #07090e;
+  --color-card: rgb(20 20 26 / 0.82);
+  --color-card-hover: rgb(30 30 38 / 0.9);
   --color-line: #27272a;
   --color-money: #10b981;
   --color-gold: #f59e0b;
   --color-vip: #3b82f6;
   --color-crisis: #ef4444;
   --color-muted: #a1a1aa;
-  --font-display: 'Bebas Neue', 'Oswald', 'Arial Narrow', Impact, sans-serif;
+  /* Tipografia de placar: títulos, nomes, placares e manchetes. */
+  --font-display: 'Rajdhani', 'Bebas Neue', 'Arial Narrow', Impact, sans-serif;
+  /* Leitura: textos e descrições. */
   --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  /* Números: dinheiro, porcentagens, salários e cronômetros. */
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --animate-live-pulse: live-pulse 1.4s ease-in-out infinite;
+  --animate-ticker: ticker 40s linear infinite;
+  --animate-float-up: float-up 1.6s ease-out forwards;
+  --animate-goal-flash: goal-flash 2.2s ease-out forwards;
+  --animate-danger-glow: danger-glow 1.6s ease-in-out infinite;
+  --animate-shine: shine 3.2s ease-in-out infinite;
+  --animate-stamp: stamp 0.55s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+  --animate-score-pop: score-pop 0.6s cubic-bezier(0.2, 1.6, 0.4, 1) both;
 }
 
-html,
-body,
-#root {
-  min-height: 100%;
-  background-color: var(--color-bg);
-  color: #f4f4f5;
-  font-family: var(--font-sans);
-  -webkit-font-smoothing: antialiased;
+@layer base {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+    background-color: var(--color-bg);
+    color: #f4f4f5;
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  html,
+  body {
+    overflow-x: hidden;
+  }
+
+  /* Atmosfera de estádio à noite: refletores esmeralda e dourado sobre o gramado escuro. */
+  body {
+    background-image:
+      radial-gradient(ellipse 70% 45% at 15% -8%, rgb(16 185 129 / 0.08), transparent 70%),
+      radial-gradient(ellipse 60% 40% at 85% -5%, rgb(245 158 11 / 0.06), transparent 70%),
+      radial-gradient(ellipse 90% 60% at 50% 115%, rgb(16 185 129 / 0.05), transparent 70%),
+      linear-gradient(180deg, #07090e 0%, #080b11 55%, #06080c 100%);
+    background-attachment: fixed;
+  }
+
+  /* Títulos em caixa alta no estilo placar de TV. Utilitários (peso, espaçamento) continuam mandando. */
+  .font-display {
+    text-transform: uppercase;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+  }
+
+  /* Números alinhados em fonte mono, salvo quando o elemento pede a fonte de placar. */
+  .tabular-nums {
+    font-family: var(--font-mono);
+    letter-spacing: -0.02em;
+  }
 }
 
-body {
-  background-image:
-    radial-gradient(ellipse 80% 50% at 50% -10%, rgb(16 185 129 / 0.12), transparent 70%),
-    radial-gradient(ellipse 60% 40% at 100% 100%, rgb(245 158 11 / 0.06), transparent 70%);
-  background-attachment: fixed;
+@layer components {
+  /* Card VIP Lounge: vidro fosco, borda superior iluminada e sombra profunda. */
+  .glass {
+    background-color: rgb(24 24 27 / 0.75);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+    border-width: 1px;
+    border-color: rgb(255 255 255 / 0.05);
+    border-top-color: rgb(255 255 255 / 0.15);
+    box-shadow:
+      0 18px 40px -18px rgb(0 0 0 / 0.85),
+      inset 0 1px 0 0 rgb(255 255 255 / 0.04);
+  }
+
+  /* Faixa de luz de refletor para cabeçalhos e barras. */
+  .glass-bar {
+    background-color: rgb(7 9 14 / 0.78);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+  }
 }
 
 .pitch-lines {
@@ -36,6 +94,15 @@ body {
     linear-gradient(to right, rgb(255 255 255 / 0.03) 1px, transparent 1px),
     linear-gradient(to bottom, rgb(255 255 255 / 0.03) 1px, transparent 1px);
   background-size: 32px 32px;
+}
+
+/* Gramado listrado para o HUD da partida. */
+.pitch-stripes {
+  background-image: repeating-linear-gradient(
+    90deg,
+    rgb(16 185 129 / 0.07) 0 28px,
+    rgb(16 185 129 / 0.03) 28px 56px
+  );
 }
 
 @keyframes fade-up {
@@ -49,12 +116,115 @@ body {
   }
 }
 
+@keyframes live-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    box-shadow: 0 0 0 0 rgb(239 68 68 / 0.55);
+  }
+  50% {
+    opacity: 0.75;
+    box-shadow: 0 0 0 6px rgb(239 68 68 / 0);
+  }
+}
+
+@keyframes ticker {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes float-up {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 6px) scale(0.9);
+  }
+  15% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1.05);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -64px) scale(1);
+  }
+}
+
+@keyframes goal-flash {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  12% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+  22% {
+    transform: scale(1);
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.04);
+  }
+}
+
+@keyframes danger-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgb(239 68 68 / 0);
+  }
+  50% {
+    box-shadow: 0 0 14px 1px rgb(239 68 68 / 0.55);
+  }
+}
+
+@keyframes shine {
+  0% {
+    transform: translateX(-120%) skewX(-18deg);
+  }
+  60%,
+  100% {
+    transform: translateX(220%) skewX(-18deg);
+  }
+}
+
+@keyframes score-pop {
+  from {
+    transform: scale(1.9);
+    color: #10b981;
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+@keyframes stamp {
+  from {
+    opacity: 0;
+    transform: scale(1.6) rotate(-8deg);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) rotate(-4deg);
+  }
+}
+
 .animate-fade-up {
   animation: fade-up 0.45s ease-out both;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-fade-up {
+  .animate-fade-up,
+  .animate-live-pulse,
+  .animate-ticker,
+  .animate-danger-glow,
+  .animate-shine,
+  .animate-stamp {
     animation: none;
   }
 }

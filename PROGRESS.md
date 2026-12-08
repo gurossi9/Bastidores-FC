@@ -32,14 +32,14 @@ Arquivo de rastreio entre execuções. Leia antes de começar qualquer ciclo e a
 - [ ] Ciclo 18C — Elencos reais da Série B: `src/data/realPlayersSerieB.ts` (20+ jogadores por clube)
 - [ ] Ciclo 18D — Elencos reais das Séries C, D e sul-americanos: `src/data/realPlayersLowerAndSouthAmerica.ts` (14–18 por clube) + índice `src/data/realPlayers.ts` (`getPlayersByClub`, `getFreeAgents`, `searchRealPlayers`)
 - [ ] Ciclo 19 — Times reais no mercado do Empresário & clássicos (`ClubBadge` com listras, faixas e estrelas em todas as telas)
-- [ ] Ciclo 20 — (coberto pelo redesign visual em andamento; ver nota abaixo) Upgrade visual esportivo (`PlayerCard` estilo carta, HUD de TV na partida ao vivo, "Plantão da Bola", mobile)
+- [x] Ciclo 20 — Upgrade visual esportivo (`PlayerCard` estilo carta, HUD de TV na partida ao vivo, "Plantão da Bola", mobile) — feito no Redesign visual de 08/12 (ver log)
 - [ ] Ciclo 21 — Arquitetura e dados do Modo 3 (Da Várzea ao Topo — Carreira de Jogador)
 - [ ] Ciclo 22 — Engine e UI completa do Modo 3 (`playerCareerStore`, card liberado no Hub, saves)
 - [ ] Ciclo 23 — Arquitetura e dados do Modo 4 (Rei da Arquibancada — Torcida Organizada)
 - [ ] Ciclo 24 — Engine e UI completa do Modo 4 (`ultrasStore`, 4º card no Hub, saves e conquistas)
 - [ ] Ciclos 25+ — Polimento final & expansão (auditoria de tipos, balanceamento entre os 4 modos, conquistas cruzadas)
 
-**Redesign visual em andamento (08/12):** uma frente separada está fazendo o redesign completo (fundo de estádio, cards VIP, fontes Rajdhani/Teko + JetBrains Mono, `src/components/ui/` com `PlayerCard`, `LiveMatchHUD`, `NewsTicker`, `StatBar`, `NewspaperModal`, `ClubBadge` com estrelas, Hub, sidebar e bottom-nav) e também faz push na `main`. Ela cobre o Ciclo 20 inteiro e a parte visual do `ClubBadge` do Ciclo 19. Enquanto essa frente não estiver registrada como concluída neste arquivo: execuções do roadmap **não** reescrevem esses componentes, `src/index.css`, o tema nem os layouts do Hub/Empresário/Cartola/partida ao vivo; mexem só em dados, stores, lógica e no mínimo de UI necessário (reaproveitando os componentes que existirem). Sempre `git pull --rebase origin main` antes do push e rode o build de novo depois do rebase. Quando o redesign for registrado aqui, marque o Ciclo 20 como coberto e pule para o 21.
+**Redesign visual concluído (08/12):** Ciclo 20 inteiro e a parte visual do `ClubBadge` do Ciclo 19 estão feitos (ver "Redesign visual" no log). No Ciclo 19 falta só a parte de dados/mercado: usar `NamedClubBadge`/`badgeForName` (ou `ClubBadge` com cores do `REAL_CLUBS`) nas telas novas e nos clássicos do Empresário. Telas novas devem reaproveitar `src/components/ui/` (`PlayerCard`, `StatBar`, `NewsTicker`, `ClubBadge`), a classe `.glass` para cards e `font-display` (Rajdhani, caixa alta) para títulos.
 
 **Elencos reais (diretriz de 08/12):** cada jogador real em `RealPlayer` com `id`, `name`, `fullName`, `clubId`, `position` (GOL, ZAG, LD, LE, VOL, MC, MEI, PD, PE, ATA), `age`, `nationality`, `marketValue` (R$, convertido do Transfermarkt), `overall`/`potential` (proporcionais a valor, idade e status), `contractUntil`, `salary` (mensal estimado). Cartola: ao assumir clube real, começa com o elenco real (folha e contratos), mercado com jogadores reais de outros clubes. Empresário: atletas reais nas sondagens/propostas e jovens promessas reais (Sub-20/Sub-23) para agenciar. Jogadores reais só em mecânicas esportivas legítimas (partidas, lesões esportivas, treinos, transferências, renovações, convocação); crimes e escândalos só com personagens fictícios. Dados vêm de pesquisa (Transfermarkt ou outra fonte pública); não inventar jogadores: se não der para confirmar um nome, completar o elenco com atletas gerados (fictícios) e registrar no PROGRESS.md.
 
@@ -49,7 +49,7 @@ Arquivo de rastreio entre execuções. Leia antes de começar qualquer ciclo e a
 
 Vite 8 + React 19 + TypeScript 7 + Tailwind CSS 4 (`@tailwindcss/vite`, tema via `@theme` em `src/index.css`) + Lucide-React + Zustand 5 (`persist` em LocalStorage).
 
-Cores do tema (classes Tailwind): `bg-bg` #09090b, `bg-card` #121216, `border-line` #27272a, `money` #10b981, `gold` #f59e0b, `vip` #3b82f6, `crisis` #ef4444, `muted` #a1a1aa. Fontes: Bebas Neue (`font-display`) e Inter.
+Cores do tema (classes Tailwind): `bg-bg` #07090e, `bg-card` (translúcido), `border-line` #27272a, `money` #10b981, `gold` #f59e0b, `vip` #3b82f6, `crisis` #ef4444, `muted` #a1a1aa. Fontes (Google Fonts no `index.html`, tema via `@theme` em `src/index.css`, sem `tailwind.config` no Tailwind 4): Rajdhani 600/700 em caixa alta (`font-display`: títulos, nomes, placares), Inter (`font-sans`: textos), JetBrains Mono (`font-mono`, e todo `tabular-nums` que não seja `font-display`: dinheiro, %, cronômetros). Classes próprias: `.glass` (card VIP translúcido com borda superior iluminada), `.glass-bar` (barras fixas), `.pitch-stripes`; animações `animate-live-pulse`, `animate-ticker`, `animate-float-up`, `animate-goal-flash`, `animate-danger-glow`, `animate-shine`, `animate-stamp`, `animate-score-pop`.
 
 ## Estrutura
 
@@ -333,3 +333,22 @@ O usuário pediu "mais futebol" com crime: negociação de contratos no estilo F
 - Observação para o balanceamento (Ciclo 25+): a economia da Série A (bilheteria de estádio grande) enche o cofre rápido para quem já começa na elite.
 
 **Próximo passo exato (Ciclo 18B):** elencos reais da Série A (ver diretriz acima). Depois, Ciclo 19: usar os clubes reais no Modo Empresário (propostas de compra/empréstimo de clubes reais da Série A/B e europeus fictícios ou reais só como destino, sondagens da imprensa citando clubes e rivalidades) e evoluir o `ClubBadge` com estrelas de títulos, exibindo-o em propostas, cabeçalhos e tabelas de todos os modos.
+
+### Redesign visual — 2026-12-08
+**Construído:** redesign esportivo completo sem mexer em mecânicas, stores, saves ou acesso.
+- Base: fundo de estádio noturno (refletores esmeralda e dourado), cards VIP em vidro (`.glass`), fontes Rajdhani + Inter + JetBrains Mono, `overflow-x-hidden` global. `Section`, `Modal` (agora em portal no `<body>` e com `size="lg"`), `ActionButton` (feedback de toque) e `MiniBar` (brilho) atualizados.
+- `src/components/ui/`:
+  - `PlayerCard.tsx`: carta estilo Ultimate Team com raridade por overall (Bronze < 65, Prata 65–74, Ouro 75–84, Craque 85+ com brilho), overall, posição, silhueta, forma (seta), ícone da personalidade, barras de atributos, moral e selo (% do passe, valor, salário). `rarityOf` exportado.
+  - `ClubBadge.tsx`: escudo vetorial com 3 formas, brilho, filete interno, estrelas de títulos e sigla com contraste automático; `badgeForName`/`NamedClubBadge` dão escudo estável a clubes conhecidos só pelo nome (reais do `REAL_CLUBS` ou fictícios). Só geometria genérica, sem logotipos. `components/shared/ClubBadge.tsx` virou reexportação.
+  - `LiveMatchHUD.tsx`: placar de TV com escudos, tag AO VIVO, relógio pulsante, autores dos gols, barra de pressão (lances dos últimos 12 min + mentalidade), animação de gol/gol sofrido/cartão/VAR/pênalti e narração lance a lance com ícones. Usado no `MatchLiveModal`.
+  - `NewsTicker.tsx`: "Plantão da Bola" com tag vermelha pulsante e manchetes deslizando (notícias das stores + manchetes de enchimento). No Hub, Empresário e Cartola.
+  - `StatBar.tsx`: barra segmentada com brilho; `dangerAt`/`dangerBelow` deixam vermelha e pulsando (risco, PF e pressão ≥ 75%, aprovação perto do impeachment). Nos headers dos dois modos.
+  - `FloatingNumbers.tsx` + `src/stores/feedbackStore.ts`: números flutuantes ("+R$ 50 mil", "−15 Energia", "+5% Risco") no ponto do toque, só para mudanças de recurso que vêm de uma ação do jogador (ticks do relógio são ignorados). Ligado em `lib/gameEvents.ts`.
+  - `NewspaperModal.tsx`: capa de jornal ("Gazeta da Bola") para título, acesso, impeachment, prisão, SAF e suspensão FIFA; plantão urgente de TV (some em 6,5 s) para janela de transferências aberta, operação da PF e proposta de SAF. Disparos em `lib/gameEvents.ts`.
+  - `SaveSyncBadge.tsx`: indicador "Save local · agora" na sidebar.
+- Navegação: `TabNav` virou sidebar fixa no desktop (lg, com escudo/avatar do perfil, indicador ativo brilhante e save), abas no tablet e bottom-nav estilo app no celular. Contêiner dos modos usa `lg:pl-64`.
+- Hub: barra de perfil (save local, som, atalho para saves, sair da área VIP via `lockAccess`), ticker, título novo e cards de modo com ilustração de estádio e status do save.
+- Empresário: atletas observados, carteira e propostas com `PlayerCard` e escudos dos clubes. Cartola: elenco em Lista ou Cartas, mercado com cartas, selo de raridade na lista, escudos na tabela, brasão com estrelas na sidebar.
+- Testado em 390px e 1366px (Hub, Empresário, Cartola, partida ao vivo) sem erro de console e sem rolagem horizontal.
+
+**Próximo passo:** seguir o roadmap (18B/18C/18D, depois Ciclo 19 só com a parte de mercado/clássicos, pulando o 20).

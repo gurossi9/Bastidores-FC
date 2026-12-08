@@ -1,4 +1,7 @@
-import { Trophy } from 'lucide-react'
+import { HardDrive, LogOut, Trophy, Volume2, VolumeX } from 'lucide-react'
+import { lockAccess } from '../shared/AccessGate'
+import { ClubBadge } from '../ui/ClubBadge'
+import { NewsTicker, type TickerItem } from '../ui/NewsTicker'
 import { GAME_MODES, getModeById } from '../../data/shared/modes'
 import { getAgentRank } from '../../data/agent/ranks'
 import { DIVISIONS } from '../../data/president/divisions'
@@ -22,6 +25,19 @@ export function Hub() {
   const division = usePresidentStore((s) => s.division)
   const season = usePresidentStore((s) => s.season)
   const presidentOver = usePresidentStore((s) => s.gameOver)
+  const agentNews = useAgentStore((s) => s.news)
+  const presidentNews = usePresidentStore((s) => s.news)
+  const soundEnabled = useSharedStore((s) => s.soundEnabled)
+  const toggleSound = useSharedStore((s) => s.toggleSound)
+  const achievements = useSharedStore((s) => Object.keys(s.achievements).length)
+  const ticker: TickerItem[] = []
+  for (let i = 0; i < 6; i++) {
+    const a = agentNews[i]
+    const p = presidentNews[i]
+    if (a) ticker.push({ id: a.id, text: a.headline, tone: a.tone })
+    if (p) ticker.push({ id: p.id, text: p.headline, tone: p.tone })
+  }
+  const saves = (agentProfile ? 1 : 0) + (presidentProfile ? 1 : 0)
 
   const statusFor = (id: GameModeId): string | null => {
     if (id === 'agent' && agentProfile) {
@@ -42,13 +58,48 @@ export function Hub() {
   }
 
   return (
-    <div className="mx-auto flex min-h-dvh max-w-5xl flex-col px-4 pt-10 pb-8 sm:pt-16">
-      <header className="animate-fade-up text-center">
-        <div className="mx-auto mb-4 inline-flex items-center gap-2 rounded-full border border-gold/30 bg-gold/10 px-3 py-1 text-[11px] font-semibold tracking-widest text-gold uppercase">
-          <Trophy size={12} aria-hidden="true" /> Área VIP · Acesso restrito
+    <div className="min-h-dvh overflow-x-hidden">
+      <NewsTicker items={ticker} tag="AO VIVO" />
+      <div className="mx-auto flex min-h-[calc(100dvh-2rem)] max-w-5xl flex-col px-4 pt-4 pb-8">
+      {/* Perfil e acesso rápido */}
+      <div className="glass flex items-center gap-3 rounded-2xl px-3 py-2">
+        <ClubBadge short="BFC" colors={{ primary: '#0b3b2e', secondary: '#10b981', tertiary: '#f59e0b', pattern: 'sash' }} size={26} highlight />
+        <div className="min-w-0 flex-1">
+          <div className="truncate font-display text-sm font-bold tracking-widest text-gold">Área VIP · Camarote</div>
+          <div className="flex items-center gap-1.5 truncate text-[11px] text-muted">
+            <HardDrive size={11} aria-hidden="true" />
+            {saves > 0 ? `${saves} carreira${saves > 1 ? 's' : ''} salva${saves > 1 ? 's' : ''} no navegador` : 'Nenhuma carreira salva'}
+            <span className="hidden sm:inline">· {achievements} conquista{achievements === 1 ? '' : 's'}</span>
+          </div>
         </div>
-        <h1 className="font-display text-6xl leading-[0.9] tracking-wide sm:text-8xl">
-          BASTIDORES <span className="text-money">FC</span>
+        <button
+          type="button"
+          onClick={toggleSound}
+          aria-label={soundEnabled ? 'Desligar som' : 'Ligar som'}
+          className="rounded-xl border border-white/10 p-2 text-muted transition hover:text-white"
+        >
+          {soundEnabled ? <Volume2 size={16} /> : <VolumeX size={16} />}
+        </button>
+        <a href="#save" className="hidden rounded-xl border border-white/10 px-3 py-2 text-xs text-muted transition hover:text-white sm:block">
+          Saves
+        </a>
+        <button
+          type="button"
+          onClick={lockAccess}
+          aria-label="Sair da área VIP"
+          title="Sair da área VIP (o progresso fica salvo)"
+          className="rounded-xl border border-white/10 p-2 text-muted transition hover:border-crisis/50 hover:text-crisis"
+        >
+          <LogOut size={16} />
+        </button>
+      </div>
+
+      <header className="animate-fade-up mt-8 text-center sm:mt-12">
+        <div className="mx-auto mb-4 inline-flex items-center gap-2 rounded-full border border-gold/30 bg-gold/10 px-3 py-1 font-display text-xs font-bold tracking-[0.25em] text-gold uppercase">
+          <Trophy size={12} aria-hidden="true" /> Temporada 2026 · Acesso restrito
+        </div>
+        <h1 className="font-display text-[3.4rem] leading-[0.85] font-bold tracking-tight drop-shadow-[0_4px_30px_rgb(16_185_129/0.25)] sm:text-8xl">
+          BASTIDORES <span className="bg-gradient-to-b from-emerald-300 to-money bg-clip-text text-transparent">FC</span>
         </h1>
         <p className="mx-auto mt-3 max-w-md text-sm text-muted sm:text-base">
           O que acontece longe das câmeras decide o campeonato. Escolha de que lado do poder você vai jogar.
@@ -67,16 +118,17 @@ export function Hub() {
         ))}
       </main>
 
-      <div className="mt-6 space-y-4">
+      <div id="save" className="mt-6 scroll-mt-4 space-y-4">
         <Achievements />
         <SaveControls />
       </div>
 
       <footer className="mt-6 text-center text-[11px] text-muted">
-        Jogo de ficção. Clubes, atletas e situações são inventados. Progresso salvo neste navegador.
+        Jogo de ficção. Clubes reais aparecem só como cenário esportivo, com escudos genéricos; esquemas e escândalos envolvem apenas personagens inventados. Progresso salvo neste navegador.
       </footer>
 
       <LockedPreviewModal mode={previewModeId ? getModeById(previewModeId) : null} onClose={closePreview} />
+      </div>
     </div>
   )
 }

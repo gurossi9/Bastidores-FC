@@ -12,7 +12,9 @@ import {
   Users,
   X,
 } from 'lucide-react'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
+import { PlayerCard } from '../../ui/PlayerCard'
+import { NamedClubBadge } from '../../ui/ClubBadge'
 import { OWNERSHIP_OPTIONS, playerMarketSalary, playerMarketValue, POSITION_LABELS } from '../../../data/agent/players'
 import { getAgentRank } from '../../../data/agent/ranks'
 import { getRegion } from '../../../data/agent/regions'
@@ -39,20 +41,36 @@ const potentialLabel = (player: AgentPlayer, olhoClinico: number): string => {
   return `${Math.max(player.overall, center - spread)}–${Math.min(99, center + spread)}`
 }
 
-function PlayerHeader({ player, potential, onOpen }: { player: AgentPlayer; potential: string; onOpen: () => void }) {
+function PlayerHeader({
+  player,
+  potential,
+  onOpen,
+  tag,
+  children,
+}: {
+  player: AgentPlayer
+  potential: string
+  onOpen: () => void
+  tag?: { label: string; value: string }
+  children?: ReactNode
+}) {
   const region = getRegion(player.region)
   const form = formLabel(player.form)
   return (
     <div className="flex items-start gap-3">
-      <div className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-2xl border border-line bg-bg">
-        <span className="font-display text-2xl leading-none text-white tabular-nums">{player.overall}</span>
-        <span className="text-[9px] text-muted">OVR</span>
-      </div>
+      <PlayerCard
+        size="sm"
+        player={player}
+        tag={tag}
+        club={<NamedClubBadge name={player.club} size={16} />}
+        onClick={onOpen}
+        ariaLabel={`Abrir ficha de ${player.nickname}`}
+      />
       <div className="min-w-0 flex-1">
         <button
           type="button"
           onClick={onOpen}
-          className="max-w-full truncate text-left font-semibold underline decoration-line underline-offset-4 hover:decoration-money"
+          className="max-w-full truncate text-left font-display text-lg leading-tight font-bold tracking-wide underline decoration-white/10 underline-offset-4 hover:decoration-money"
         >
           {player.nickname}
         </button>
@@ -66,6 +84,7 @@ function PlayerHeader({ player, potential, onOpen }: { player: AgentPlayer; pote
           <Pill>{PERSONALITIES[player.personality].label}</Pill>
           <Pill accent={form.tone}>Forma {player.form.toFixed(1)}</Pill>
         </div>
+        {children}
       </div>
     </div>
   )
@@ -189,9 +208,12 @@ export function AthletesTab({ windowOpen }: { windowOpen: boolean }) {
                   className={`rounded-2xl border p-3 ${o.fromUserClub ? 'border-crisis/40 bg-crisis/5' : 'border-money/30 bg-money/5'}`}
                 >
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <div className="text-sm">
+                    <div className="flex items-center gap-2 text-sm">
+                      <NamedClubBadge name={o.club} size={22} />
+                      <span>
                       <span className="font-semibold">{o.club}</span> ({getRegion(o.region).short}) quer{' '}
                       <span className="font-semibold">{player.nickname}</span>
+                      </span>
                     </div>
                     <div className="font-display text-2xl leading-none text-money tabular-nums">{formatCompactMoney(o.fee)}</div>
                   </div>
@@ -248,13 +270,14 @@ export function AthletesTab({ windowOpen }: { windowOpen: boolean }) {
             {scouted.map((sp) => {
               const value = playerMarketValue(sp.player)
               return (
-                <li key={sp.player.id} className="rounded-2xl border border-line bg-bg/50 p-3">
+                <li key={sp.player.id} className="rounded-2xl border border-white/5 bg-black/30 p-3">
                   <div className="flex items-start gap-2">
                     <div className="flex-1">
                       <PlayerHeader
                         player={sp.player}
                         potential={potentialLabel(sp.player, attrs.olhoClinico)}
                         onOpen={() => setSheet(sp.player)}
+                        tag={{ label: 'Val.', value: formatCompactMoney(value) }}
                       />
                     </div>
                     <button
@@ -323,12 +346,17 @@ export function AthletesTab({ windowOpen }: { windowOpen: boolean }) {
               const up = transferUpInfo(p, rank.index, attrs.labia)
               const atCeiling = p.overall >= p.potential
               return (
-                <li key={p.id} className="flex flex-col rounded-2xl border border-line bg-bg/50 p-3">
-                  <PlayerHeader player={p} potential={potentialLabel(p, attrs.olhoClinico)} onOpen={() => setSheet(p)} />
-                  <div className="mt-3 space-y-1.5 text-[11px]">
+                <li key={p.id} className="flex flex-col rounded-2xl border border-white/5 bg-black/30 p-3">
+                  <PlayerHeader
+                    player={p}
+                    potential={potentialLabel(p, attrs.olhoClinico)}
+                    onOpen={() => setSheet(p)}
+                    tag={{ label: 'Passe', value: `${p.ownership}%` }}
+                  >
+                    <div className="mt-2 space-y-1.5 text-[11px]">
                     <div className="flex items-center gap-2">
                       <Dumbbell size={11} className="text-vip" aria-hidden="true" />
-                      <span className="w-14 text-muted">Treino</span>
+                      <span className="w-11 text-muted">Treino</span>
                       <div className="flex-1">
                         <MiniBar value={atCeiling ? 100 : p.trainingXp} accent="vip" />
                       </div>
@@ -336,7 +364,7 @@ export function AthletesTab({ windowOpen }: { windowOpen: boolean }) {
                     </div>
                     <div className="flex items-center gap-2">
                       <Smile size={11} className="text-money" aria-hidden="true" />
-                      <span className="w-14 text-muted">Moral</span>
+                      <span className="w-11 text-muted">Moral</span>
                       <div className="flex-1">
                         <MiniBar value={p.morale} accent={p.morale < 40 ? 'crisis' : 'money'} />
                       </div>
@@ -344,13 +372,14 @@ export function AthletesTab({ windowOpen }: { windowOpen: boolean }) {
                     </div>
                     <div className="flex items-center gap-2">
                       <Flame size={11} className="text-gold" aria-hidden="true" />
-                      <span className="w-14 text-muted">Hype</span>
+                      <span className="w-11 text-muted">Hype</span>
                       <div className="flex-1">
                         <MiniBar value={p.hype} accent="gold" />
                       </div>
                       <span className="w-8 text-right tabular-nums">{Math.round(p.hype)}</span>
                     </div>
                   </div>
+                  </PlayerHeader>
                   <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted">
                     <span>{p.club}</span>
                     <span>{p.ownership}% do passe</span>

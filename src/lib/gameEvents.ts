@@ -3,7 +3,11 @@ import { selectAgentPersisted, useAgentStore } from '../stores/agentStore'
 import { selectPresidentPersisted, usePresidentStore } from '../stores/presidentStore'
 import { useSharedStore } from '../stores/sharedStore'
 import { useToastStore } from '../stores/toastStore'
-import { WINDOW_CYCLE_SECONDS, WINDOW_OPEN_SECONDS } from './agentEngine'
+import { recentPointer, trackPointer, useFeedbackStore, type HeadlineFlash } from '../stores/feedbackStore'
+import type { AccentColor } from '../types/game'
+import { WINDOW_CYCLE_SECONDS, WINDOW_OPEN_SECONDS, windowStatus } from './agentEngine'
+import { formatCompactMoney } from './format'
+import { isWindowOpen } from './presidentEngine'
 import { playSound } from './audio'
 import { maybeOfferFromOwnClub } from './crossMode'
 
@@ -24,13 +28,95 @@ const checkAchievements = (silent: boolean): void => {
 
 let started = false
 
+type FloatSpec = { key: string; label: string; accent: AccentColor; money?: boolean; invert?: boolean; suffix?: string }
+
+/** Diferenças relevantes entre dois estados de recursos, como textos flutuantes. */
+const floatsFor = <T extends object>(prev: T, next: T, specs: FloatSpec[]): { text: string; accent: AccentColor }[] => {
+  const out: { text: string; accent: AccentColor }[] = []
+  for (const spec of specs) {
+    const a = (prev as Record<string, unknown>)[spec.key]
+    const b = (next as Record<string, unknown>)[spec.key]
+    if (typeof a !== 'number' || typeof b !== 'number') continue
+    const delta = b - a
+    if (Math.abs(delta) < (spec.money ? 1 : 0.5)) continue
+    const sign = delta > 0 ? '+' : '−'
+    const amount = spec.money ? formatCompactMoney(Math.abs(delta)) : `${Math.round(Math.abs(delta))}${spec.suffix ?? ''}`
+    const good = spec.invert ? delta < 0 : delta > 0
+    out.push({ text: `${sign}${amount} ${spec.label}`.trim(), accent: good ? spec.accent : 'crisis' })
+  }
+  return out
+}
+
+const AGENT_FLOATS: FloatSpec[] = [
+  { key: 'cleanCash', label: '', accent: 'money', money: true },
+  { key: 'dirtyCash', label: 'Caixa 2', accent: 'gold', money: true },
+  { key: 'energy', label: 'Energia', accent: 'vip' },
+  { key: 'risk', label: 'Risco', accent: 'money', invert: true, suffix: '%' },
+  { key: 'prestige', label: 'XP', accent: 'gold' },
+]
+
+const PRESIDENT_FLOATS: FloatSpec[] = [
+  { key: 'clubVault', label: 'Cofre', accent: 'money', money: true },
+  { key: 'personalWealth', label: 'Patrimônio', accent: 'gold', money: true },
+  { key: 'politicalEnergy', label: 'Política', accent: 'vip' },
+  { key: 'approval', label: 'Aprovação', accent: 'money', suffix: '%' },
+  { key: 'investigation', label: 'PF', accent: 'money', invert: true, suffix: '%' },
+]
+
+/** Números flutuantes só para mudanças que vieram de um toque do jogador agora há pouco. */
+const spawnFloats = (items: { text: string; accent: AccentColor }[]): void => {
+  if (items.length === 0) return
+  const at = recentPointer()
+  if (!at) return
+  const x = Math.min(window.innerWidth - 80, Math.max(80, at.x))
+  useFeedbackStore.getState().pushFloat(items, { x, y: at.y })
+}
+
+const flash = (f: Omit<HeadlineFlash, 'id'>): void => useFeedbackStore.getState().pushFlash(f)
+
+let agentWindowWasOpen: boolean | null = null
+
 /** Liga conquistas e efeitos sonoros aos eventos das stores. Chamado uma vez pelo App. */
 export const startGameEvents = (): (() => void) => {
   if (started) return () => undefined
   started = true
   checkAchievements(true)
+  const stopPointer = trackPointer()
 
   const unsubAgent = useAgentStore.subscribe((s, prev) => {
+    // Tick do relógio: só a janela de transferências interessa aqui; o resto é renda passiva.
+    if (s.profile) {
+      const open = windowStatus(Date.now(), s.cycleAnchor).open
+      if (agentWindowWasOpen === false && open && !s.suspendedUntil) {
+        flash({
+          style: 'urgente',
+          kicker: 'Janela de transferências',
+          headline: 'A janela abriu! Clubes com dinheiro na mão',
+          sub: 'Vendas, subidas de região e propostas liberadas por tempo limitado.',
+          tone: 'good',
+        })
+      }
+      agentWindowWasOpen = open
+    } else agentWindowWasOpen = null
+    if (s.lastTick === prev.lastTick && s.profile && prev.profile) spawnFloats(floatsFor(prev.resources, s.resources, AGENT_FLOATS))
+    if (s.stats.raids > prev.stats.raids) {
+      flash({
+        style: 'urgente',
+        kicker: 'Operação da PF',
+        headline: 'Polícia Federal bate na porta da agência',
+        sub: 'Agentes saem com malotes do Caixa 2. O telefone do advogado não para de tocar.',
+        tone: 'bad',
+      })
+    }
+    if (s.stats.suspensions > prev.stats.suspensions && s.profile) {
+      flash({
+        style: 'jornal',
+        kicker: 'Escândalo no mercado',
+        headline: `${s.profile.agentName} é suspenso pela FIFA`,
+        sub: `Investigação expõe a ${s.profile.agencyName}. Empresário fica fora das negociações e os clubes fogem do telefone.`,
+        tone: 'bad',
+      })
+    }
     if (s.lastResult && s.lastResult !== prev.lastResult) playSound(s.lastResult.success ? 'coins' : 'boo')
     if (s.stats.playersSold > prev.stats.playersSold || s.stats.windowSales > prev.stats.windowSales) playSound('coins')
     if (s.stats.suspensions > prev.stats.suspensions) playSound('camera')
@@ -43,6 +129,82 @@ export const startGameEvents = (): (() => void) => {
   })
 
   const unsubPresident = usePresidentStore.subscribe((s, prev) => {
+    if (s.profile && prev.profile) spawnFloats(floatsFor(prev.resources, s.resources, PRESIDENT_FLOATS))
+    const club = s.profile?.clubName ?? 'O clube'
+    if (s.profile && prev.profile && s.round !== prev.round && isWindowOpen(s.round) && !isWindowOpen(prev.round)) {
+      flash({
+        style: 'urgente',
+        kicker: 'Janela de transferências',
+        headline: 'Mercado aberto: hora de reforçar o elenco',
+        sub: 'Contratações e vendas liberadas até o fechamento da janela.',
+        tone: 'good',
+      })
+    }
+    if (s.gameOver && s.gameOver !== prev.gameOver && s.profile) {
+      const covers = {
+        impeachment: {
+          kicker: 'Impeachment',
+          headline: `Conselho derruba ${s.profile.presidentName}`,
+          sub: `Em sessão tumultuada, conselheiros do ${club} aprovam o afastamento do presidente. Torcida comemora na porta da sede.`,
+        },
+        prisao: {
+          kicker: 'Operação da PF',
+          headline: `Presidente do ${club} é preso`,
+          sub: 'Investigação chega ao gabinete. Dirigente sai de camburão e o vice assume com promessa de "transparência total".',
+        },
+        saf: {
+          kicker: 'Venda do clube',
+          headline: `${club} vira SAF`,
+          sub: 'Investidores assumem o futebol. O ex-presidente sai com o cheque e com a fama de quem vendeu a história.',
+        },
+      } as const
+      flash({ style: 'jornal', tone: 'bad', ...covers[s.gameOver] })
+    } else if (s.stats.raids > prev.stats.raids) {
+      flash({
+        style: 'urgente',
+        kicker: 'Operação da PF',
+        headline: `Busca e apreensão na sede do ${club}`,
+        sub: 'Agentes levam computadores e a agenda do presidente.',
+        tone: 'bad',
+      })
+    }
+    const cupWins: [keyof typeof s.stats, string][] = [
+      ['libertadores', 'Libertadores'],
+      ['copasDoBrasil', 'Copa do Brasil'],
+      ['estaduais', 'Estadual'],
+      ['titles', 'Campeonato'],
+    ]
+    for (const [key, name] of cupWins) {
+      if (s.stats[key] > prev.stats[key]) {
+        flash({
+          style: 'jornal',
+          kicker: `Título · ${name}`,
+          headline: `${club} é campeão!`,
+          sub: `A taça vai para a sala de troféus e a festa toma a cidade. Nos bastidores, o presidente já fala em reeleição.`,
+          tone: 'good',
+        })
+        break
+      }
+    }
+    if (s.stats.promotions > prev.stats.promotions && s.stats.titles === prev.stats.titles) {
+      flash({
+        style: 'jornal',
+        kicker: 'Acesso garantido',
+        headline: `${club} sobe de divisão!`,
+        sub: 'Elenco, comissão e diretoria dividem os méritos. A cota de TV agradece.',
+        tone: 'good',
+      })
+    }
+    const newSaf = s.crises.find((c) => c.crisisId === 'proposta-saf' && !prev.crises.some((p) => p.uid === c.uid))
+    if (newSaf) {
+      flash({
+        style: 'urgente',
+        kicker: 'Proposta de SAF',
+        headline: `Fundo estrangeiro quer comprar o ${club}`,
+        sub: 'A proposta está na mesa do Gabinete. Conselho e torcida já se dividem.',
+        tone: 'neutral',
+      })
+    }
     if (s.lastReport && s.lastReport !== prev.lastReport) {
       const r = s.lastReport
       playSound('whistle')
@@ -57,6 +219,7 @@ export const startGameEvents = (): (() => void) => {
   })
 
   return () => {
+    stopPointer()
     unsubAgent()
     unsubPresident()
     started = false

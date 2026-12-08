@@ -16,9 +16,9 @@ export function Section({
   className?: string
 }) {
   return (
-    <section className={`rounded-3xl border border-line bg-card p-4 sm:p-5 ${className}`}>
+    <section className={`glass rounded-3xl p-4 sm:p-5 ${className}`}>
       <div className="mb-3 flex items-center justify-between gap-2">
-        <h2 className="flex items-center gap-2 text-xs font-semibold tracking-widest text-muted uppercase">
+        <h2 className="flex items-center gap-2 font-display text-sm font-bold tracking-[0.18em] text-zinc-300 uppercase">
           {icon}
           {title}
         </h2>
@@ -47,7 +47,7 @@ export function ActionButton({
 }: ActionButtonProps) {
   const a = ACCENTS[accent]
   const base =
-    'inline-flex items-center justify-center gap-1.5 rounded-xl font-semibold transition focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40'
+    'inline-flex items-center justify-center gap-1.5 rounded-xl font-semibold transition active:scale-[0.97] focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40 disabled:active:scale-100'
   const sizes = size === 'sm' ? 'px-2.5 py-1.5 text-xs' : 'px-3.5 py-2.5 text-sm'
   const variants: Record<Variant, string> = {
     solid: a.button,
@@ -84,7 +84,10 @@ export function MiniBar({ value, max = 100, accent }: { value: number; max?: num
   const pct = max > 0 ? Math.min(100, Math.max(0, (value / max) * 100)) : 0
   return (
     <div className="h-1.5 overflow-hidden rounded-full bg-line" aria-hidden="true">
-      <div className={`h-full rounded-full ${ACCENTS[accent].bar} transition-all duration-500`} style={{ width: `${pct}%` }} />
+      <div
+        className={`h-full rounded-full ${ACCENTS[accent].bar} shadow-[0_0_8px_currentColor] transition-all duration-500 ${ACCENTS[accent].text}`}
+        style={{ width: `${pct}%` }}
+      />
     </div>
   )
 }

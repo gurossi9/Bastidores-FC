@@ -12,7 +12,7 @@ export function Achievements() {
   const count = ACHIEVEMENTS.filter((a) => unlocked[a.id]).length
 
   return (
-    <section aria-label="Conquistas" className="rounded-3xl border border-gold/30 bg-card/60 p-4">
+    <section aria-label="Conquistas" className="glass rounded-3xl p-4">
       <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="flex w-full items-center gap-3 text-left">
         <Trophy size={20} className="shrink-0 text-gold" aria-hidden="true" />
         <div className="flex-1">

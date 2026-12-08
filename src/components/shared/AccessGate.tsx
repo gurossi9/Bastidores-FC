@@ -25,6 +25,16 @@ const readUnlocked = (): boolean => {
   }
 }
 
+/** Sai da área VIP: apaga a liberação deste navegador e volta para a tela de senha. O progresso fica salvo. */
+export const lockAccess = (): void => {
+  try {
+    localStorage.removeItem(STORAGE_KEY)
+  } catch {
+    // Sem armazenamento: a recarga já pede a senha de novo.
+  }
+  window.location.reload()
+}
+
 export function AccessGate({ children }: { children: ReactNode }) {
   const [unlocked, setUnlocked] = useState(readUnlocked)
   const [value, setValue] = useState('')
@@ -52,7 +62,7 @@ export function AccessGate({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex min-h-dvh items-center justify-center px-4">
-      <form onSubmit={submit} className="animate-fade-up w-full max-w-sm rounded-3xl border border-gold/30 bg-card p-6 text-center">
+      <form onSubmit={submit} className="glass animate-fade-up w-full max-w-sm rounded-3xl p-6 text-center">
         <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-gold/40 bg-gold/10">
           <Lock size={22} className="text-gold" aria-hidden="true" />
         </div>
@@ -71,7 +81,7 @@ export function AccessGate({ children }: { children: ReactNode }) {
               setValue(e.target.value)
               setError(false)
             }}
-            className={`mt-1.5 w-full rounded-xl border bg-bg px-4 py-3 text-base outline-none transition focus:border-gold ${
+            className={`mt-1.5 w-full rounded-xl border bg-black/40 px-4 py-3 text-base outline-none transition focus:border-gold ${
               error ? 'border-crisis' : 'border-line'
             }`}
           />

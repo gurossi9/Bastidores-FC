@@ -2,6 +2,8 @@ import { lazy, Suspense, useEffect } from 'react'
 import { Hub } from './components/hub/Hub'
 import { NegotiationModal } from './components/shared/NegotiationModal'
 import { Toaster } from './components/shared/Toaster'
+import { FloatingNumbers } from './components/ui/FloatingNumbers'
+import { NewspaperModal } from './components/ui/NewspaperModal'
 import { getModeById } from './data/shared/modes'
 import { startGameEvents } from './lib/gameEvents'
 import { useSharedStore } from './stores/sharedStore'
@@ -12,8 +14,9 @@ const PresidentMode = lazy(() => import('./components/president/PresidentMode').
 
 function ModeLoading() {
   return (
-    <div className="flex min-h-dvh items-center justify-center text-sm text-muted" role="status">
-      Entrando nos bastidores…
+    <div className="flex min-h-dvh flex-col items-center justify-center gap-3 text-sm text-muted" role="status">
+      <span className="animate-live-pulse h-2.5 w-2.5 rounded-full bg-crisis" aria-hidden="true" />
+      <span className="font-display text-lg tracking-[0.2em]">Entrando nos bastidores…</span>
     </div>
   )
 }
@@ -36,6 +39,8 @@ export default function App() {
       </Suspense>
       <NegotiationModal />
       <Toaster />
+      <NewspaperModal />
+      <FloatingNumbers />
     </>
   )
 }

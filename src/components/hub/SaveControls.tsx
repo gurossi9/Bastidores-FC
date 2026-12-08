@@ -48,7 +48,7 @@ export function SaveControls() {
     'flex items-center justify-center gap-2 rounded-xl border border-line bg-card px-3 py-2.5 text-sm text-zinc-300 transition hover:bg-card-hover hover:text-white focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none'
 
   return (
-    <section aria-label="Save e configurações" className="rounded-3xl border border-line bg-card/60 p-4">
+    <section aria-label="Save e configurações" className="glass rounded-3xl p-4">
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         <button type="button" className={btn} onClick={openSlots}>
           <FolderOpen size={16} aria-hidden="true" /> Slots de save

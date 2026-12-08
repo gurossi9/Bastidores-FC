@@ -6,6 +6,9 @@ import { useSharedStore } from '../../stores/sharedStore'
 import { ConfirmModal } from '../shared/ConfirmModal'
 import { ModeTopBar } from '../shared/ModeTopBar'
 import { TabNav, type TabDef } from '../shared/TabNav'
+import { NewsTicker } from '../ui/NewsTicker'
+import { SaveSyncBadge } from '../ui/SaveSyncBadge'
+import { getDivision } from '../../data/president/divisions'
 import { ClubCrest } from './ClubCrest'
 import { ClubBadge } from '../shared/ClubBadge'
 import { realClubColors } from '../../data/president/clubs'
@@ -98,7 +101,7 @@ function PresidentSetup() {
   }
 
   const input =
-    'mt-1.5 w-full rounded-xl border border-line bg-bg px-4 py-3 text-base outline-none transition placeholder:text-zinc-600 focus:border-gold'
+    'mt-1.5 w-full rounded-xl border border-white/10 bg-black/40 px-4 py-3 text-base outline-none transition placeholder:text-zinc-600 focus:border-gold focus:shadow-[0_0_0_3px_rgb(245_158_11/0.2)]'
   const crestShort = mode === 'real' ? (realClub?.short ?? '???') : clubShort.toUpperCase()
   const crestColors = mode === 'real' && realClub ? realClubColors(realClub) : colors
   const subtitle =
@@ -107,7 +110,7 @@ function PresidentSetup() {
       : 'Série D · dívida de R$ 400 mil · conselho desconfiado'
 
   return (
-    <form onSubmit={submit} className="animate-fade-up mx-auto max-w-xl rounded-3xl border border-gold/30 bg-card p-6">
+    <form onSubmit={submit} className="glass animate-fade-up mx-auto max-w-xl rounded-3xl p-6">
       <div className="flex items-center gap-3">
         <ClubCrest short={crestShort} colors={crestColors} />
         <div className="min-w-0">
@@ -281,6 +284,12 @@ function PresidentGame() {
   const crises = usePresidentStore((s) => s.crises.length)
   const gameOver = usePresidentStore((s) => s.gameOver)
   const [confirmReset, setConfirmReset] = useState(false)
+  const profile = usePresidentStore((s) => s.profile)
+  const division = usePresidentStore((s) => s.division)
+  const season = usePresidentStore((s) => s.season)
+  const titles = usePresidentStore((s) => s.stats.titles + s.stats.libertadores + s.stats.copasDoBrasil)
+  const news = usePresidentStore((s) => s.news)
+  const ticker = news.slice(0, 10).map((n) => ({ id: n.id, text: n.headline, tone: n.tone }))
 
   const tabs: TabDef<PresidentTab>[] = [
     { id: 'gabinete', label: 'Gabinete', icon: Landmark, badge: crises || undefined },
@@ -291,15 +300,37 @@ function PresidentGame() {
   ]
 
   return (
-    <div className="min-h-dvh pb-24 sm:pb-10">
+    <div className={`min-h-dvh overflow-x-hidden pb-24 sm:pb-10 ${gameOver ? '' : 'lg:pl-64'}`}>
       <PresidentHeader onBack={() => goTo('hub')} />
+      <NewsTicker items={ticker} tag="AO VIVO" />
       {gameOver ? (
         <main className="mx-auto max-w-5xl px-3 py-6 sm:px-4">
           <GameOverScreen onNewCareer={resetCareer} />
         </main>
       ) : (
         <>
-          <TabNav tabs={tabs} active={tab} onChange={setTab} accent="gold" />
+          <TabNav
+            tabs={tabs}
+            active={tab}
+            onChange={setTab}
+            accent="gold"
+            onBack={() => goTo('hub')}
+            brand={
+              profile ? (
+                <div className="flex items-center gap-3">
+                  <ClubBadge short={profile.clubShort} colors={profile.colors} size={44} highlight stars={titles} />
+                  <div className="min-w-0">
+                    <div className="truncate font-display text-lg leading-tight font-bold text-white">{profile.clubName}</div>
+                    <div className="truncate text-[11px] text-gold">
+                      {getDivision(division).short} · Temporada {season}
+                    </div>
+                    <div className="truncate text-[11px] text-muted">Pres. {profile.presidentName}</div>
+                  </div>
+                </div>
+              ) : null
+            }
+            footer={<SaveSyncBadge subscribe={usePresidentStore.subscribe} />}
+          />
           <main className="animate-fade-up mx-auto max-w-5xl px-3 py-4 sm:px-4" key={tab}>
             {tab === 'gabinete' ? <CabinetTab /> : null}
             {tab === 'futebol' ? <FootballTab /> : null}

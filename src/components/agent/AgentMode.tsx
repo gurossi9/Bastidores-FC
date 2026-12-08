@@ -9,6 +9,9 @@ import { useSharedStore } from '../../stores/sharedStore'
 import { ConfirmModal } from '../shared/ConfirmModal'
 import { ModeTopBar } from '../shared/ModeTopBar'
 import { TabNav, type TabDef } from '../shared/TabNav'
+import { NewsTicker } from '../ui/NewsTicker'
+import { SaveSyncBadge } from '../ui/SaveSyncBadge'
+import { getAgentRank } from '../../data/agent/ranks'
 import { AgentHeader } from './AgentHeader'
 import { ActionsTab } from './tabs/ActionsTab'
 import { AthletesTab } from './tabs/AthletesTab'
@@ -30,10 +33,10 @@ function AgentSetup() {
   }
 
   const input =
-    'mt-1.5 w-full rounded-xl border border-line bg-bg px-4 py-3 text-base outline-none transition placeholder:text-zinc-600 focus:border-money'
+    'mt-1.5 w-full rounded-xl border border-white/10 bg-black/40 px-4 py-3 text-base outline-none transition placeholder:text-zinc-600 focus:border-money focus:shadow-[0_0_0_3px_rgb(16_185_129/0.2)]'
 
   return (
-    <form onSubmit={submit} className="animate-fade-up mx-auto max-w-md rounded-3xl border border-money/30 bg-card p-6">
+    <form onSubmit={submit} className="glass animate-fade-up mx-auto max-w-md rounded-3xl p-6">
       <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-money/40 bg-money/10">
         <Briefcase size={24} className="text-money" aria-hidden="true" />
       </div>
@@ -84,6 +87,16 @@ function AgentGame() {
   const anchor = useAgentStore((s) => s.cycleAnchor)
   const now = useNow(2000)
   const windowOpen = windowStatus(now, anchor).open
+  const profile = useAgentStore((s) => s.profile)
+  const prestige = useAgentStore((s) => s.resources.prestige)
+  const news = useAgentStore((s) => s.news)
+  const ticker = news.slice(0, 10).map((n) => ({ id: n.id, text: n.headline, tone: n.tone }))
+  const initials = (profile?.agentName ?? '?')
+    .split(/\s+/)
+    .map((w) => w[0] ?? '')
+    .join('')
+    .slice(0, 2)
+    .toUpperCase()
 
   const tabs: TabDef<AgentTab>[] = [
     { id: 'qg', label: 'QG', icon: Home },
@@ -94,9 +107,28 @@ function AgentGame() {
   ]
 
   return (
-    <div className="min-h-dvh pb-24 sm:pb-10">
+    <div className="min-h-dvh overflow-x-hidden pb-24 sm:pb-10 lg:pl-64">
       <AgentHeader onBack={() => goTo('hub')} />
-      <TabNav tabs={tabs} active={tab} onChange={setTab} accent="money" />
+      <NewsTicker items={ticker} tag="BASTIDORES" />
+      <TabNav
+        tabs={tabs}
+        active={tab}
+        onChange={setTab}
+        accent="money"
+        onBack={() => goTo('hub')}
+        brand={
+          <div className="flex items-center gap-3">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-money to-emerald-900 font-display text-lg font-bold text-white ring-2 ring-gold/70 ring-offset-2 ring-offset-bg">
+              {initials}
+            </div>
+            <div className="min-w-0">
+              <div className="truncate font-display text-lg leading-tight font-bold text-white">{profile?.agencyName}</div>
+              <div className="truncate text-[11px] text-gold">{getAgentRank(prestige).name}</div>
+            </div>
+          </div>
+        }
+        footer={<SaveSyncBadge subscribe={useAgentStore.subscribe} />}
+      />
       <main className="animate-fade-up mx-auto max-w-5xl px-3 py-4 sm:px-4" key={tab}>
         {tab === 'qg' ? <QGTab /> : null}
         {tab === 'bastidores' ? <ActionsTab /> : null}
