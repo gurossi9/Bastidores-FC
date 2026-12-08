@@ -3,6 +3,7 @@ import { usePhoneStore } from '../stores/phoneStore'
 import { usePlayerCareerStore } from '../stores/playerCareerStore'
 import { usePresidentStore } from '../stores/presidentStore'
 import { useSharedStore } from '../stores/sharedStore'
+import { useTutorialStore } from '../stores/tutorialStore'
 import { useUltrasStore } from '../stores/ultrasStore'
 import { resealProgress } from './progressSeal'
 
@@ -22,6 +23,6 @@ export const startProgressSealWatch = (): (() => void) => {
     })
   }
   resealProgress()
-  const unsubs = [useSharedStore.subscribe(schedule), useAgentStore.subscribe(schedule), usePresidentStore.subscribe(schedule), usePlayerCareerStore.subscribe(schedule), usePhoneStore.subscribe(schedule), useUltrasStore.subscribe(schedule)]
+  const unsubs = [useSharedStore.subscribe(schedule), useAgentStore.subscribe(schedule), usePresidentStore.subscribe(schedule), usePlayerCareerStore.subscribe(schedule), usePhoneStore.subscribe(schedule), useUltrasStore.subscribe(schedule), useTutorialStore.subscribe(schedule)]
   return () => unsubs.forEach((u) => u())
 }

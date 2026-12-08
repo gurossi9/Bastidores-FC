@@ -1,4 +1,5 @@
 import { CloudSyncBadge } from '../auth/CloudSyncBadge'
+import { HelpButton } from '../tutorial/HelpButton'
 import { ArrowLeft, Banknote, Gavel, ShieldAlert, Siren, Star, Wallet, Zap } from 'lucide-react'
 import { getAgentRank, getNextAgentRank } from '../../data/agent/ranks'
 import { useNow } from '../../hooks/useGameClock'
@@ -30,7 +31,7 @@ export function AgentHeader({ onBack }: AgentHeaderProps) {
 
   return (
     <header className="glass-bar sticky top-0 z-30 border-b border-white/5 shadow-[0_10px_30px_-15px_rgb(0_0_0/0.9)]">
-      <div className="mx-auto max-w-5xl px-3 pt-2.5 pb-2 sm:px-4">
+      <div data-tutorial="agent-hud" className="mx-auto max-w-5xl px-3 pt-2.5 pb-2 sm:px-4">
         <div className="flex items-center gap-2">
           <button
             type="button"
@@ -52,6 +53,7 @@ export function AgentHeader({ onBack }: AgentHeaderProps) {
               ) : null}
             </div>
           </div>
+          <HelpButton />
           <CloudSyncBadge compact />
           <div
             className={`rounded-xl border px-2 py-1 text-center text-[10px] leading-tight font-semibold ${

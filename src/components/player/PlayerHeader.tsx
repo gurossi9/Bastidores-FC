@@ -4,6 +4,7 @@ import { formatCompactMoney, formatMoney } from '../../lib/format'
 import { overallOf, seasonYear } from '../../lib/playerCareerEngine'
 import { usePlayerCareerStore } from '../../stores/playerCareerStore'
 import { CloudSyncBadge } from '../auth/CloudSyncBadge'
+import { HelpButton } from '../tutorial/HelpButton'
 import { StatBar } from '../ui/StatBar'
 import { CareerClubBadge, formatFollowers } from './shared'
 
@@ -35,6 +36,7 @@ export function PlayerHeader({ onBack }: { onBack: () => void }) {
               {club ? club.name : s.tier === 'varzea' ? 'Várzea' : 'Sem clube'} · {tier.short} · {s.profile.age} anos · Temporada {seasonYear(s.season)}, semana {s.week}/{tier.weeksPerSeason}
             </div>
           </div>
+          <HelpButton />
           <CloudSyncBadge compact />
           <div className="rounded-xl border border-vip/40 bg-vip/10 px-2 py-1 text-center" title="Overall atual">
             <div className="font-display text-xl leading-none font-bold text-vip tabular-nums">{ovr}</div>

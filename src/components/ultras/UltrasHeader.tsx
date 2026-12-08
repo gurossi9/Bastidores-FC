@@ -5,6 +5,7 @@ import { seasonYear } from '../../lib/ultrasEngine'
 import { ULTRAS_WEEKS_PER_SEASON } from '../../data/ultras'
 import { useUltrasStore } from '../../stores/ultrasStore'
 import { CloudSyncBadge } from '../auth/CloudSyncBadge'
+import { HelpButton } from '../tutorial/HelpButton'
 import { StatBar } from '../ui/StatBar'
 import { GroupBadge, formatMembers } from './shared'
 
@@ -33,6 +34,7 @@ export function UltrasHeader({ onBack }: { onBack: () => void }) {
               {rank.name} · {s.leader.nickname}, {s.leader.age} anos · Temporada {seasonYear(s.season)}, semana {Math.min(s.week, ULTRAS_WEEKS_PER_SEASON)}/{ULTRAS_WEEKS_PER_SEASON}
             </div>
           </div>
+          <HelpButton />
           <CloudSyncBadge compact />
         </div>
         <div className="mt-2 grid grid-cols-4 gap-1.5 text-[11px]">

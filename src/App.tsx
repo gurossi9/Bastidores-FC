@@ -7,6 +7,8 @@ import { LegalModal } from './components/legal/LegalModal'
 import { NegotiationModal } from './components/shared/NegotiationModal'
 import { Toaster } from './components/shared/Toaster'
 import { FloatingNumbers } from './components/ui/FloatingNumbers'
+import { QuickGuideModal } from './components/tutorial/QuickGuideModal'
+import { TutorialOverlay } from './components/tutorial/TutorialOverlay'
 import { NewspaperModal } from './components/ui/NewspaperModal'
 import { getModeById } from './data/shared/modes'
 import { startGameEvents } from './lib/gameEvents'
@@ -70,6 +72,8 @@ export default function App() {
       <AuthModal />
       <SyncConflictModal />
       <LegalModal />
+      <QuickGuideModal />
+      <TutorialOverlay />
     </>
   )
 }

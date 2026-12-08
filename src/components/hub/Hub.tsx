@@ -1,6 +1,7 @@
 import { HardDrive, LogOut, Trophy, Volume2, VolumeX } from 'lucide-react'
 import { useEffect } from 'react'
 import { CloudSyncBadge } from '../auth/CloudSyncBadge'
+import { HelpButton } from '../tutorial/HelpButton'
 import { lockAccess } from '../shared/AccessGate'
 import { FICTION_DISCLAIMER } from '../../data/legal/texts'
 import { useAuthStore } from '../../stores/authStore'
@@ -110,6 +111,7 @@ export function Hub() {
             <span className="hidden sm:inline">· {achievements} conquista{achievements === 1 ? '' : 's'}</span>
           </div>
         </div>
+        <HelpButton />
         <CloudSyncBadge compact />
         <button
           type="button"

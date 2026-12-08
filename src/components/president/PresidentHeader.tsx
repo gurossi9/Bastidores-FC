@@ -1,4 +1,5 @@
 import { CloudSyncBadge } from '../auth/CloudSyncBadge'
+import { HelpButton } from '../tutorial/HelpButton'
 import { ArrowLeft, Landmark, Megaphone, PiggyBank, Siren, Users, Zap } from 'lucide-react'
 import { getDivision, IMPEACHMENT_THRESHOLD, ROUNDS_PER_SEASON } from '../../data/president/divisions'
 import { formatCompactMoney, formatMoney } from '../../lib/format'
@@ -17,7 +18,7 @@ export function PresidentHeader({ onBack }: { onBack: () => void }) {
 
   return (
     <header className="glass-bar sticky top-0 z-30 border-b border-white/5 shadow-[0_10px_30px_-15px_rgb(0_0_0/0.9)]">
-      <div className="mx-auto max-w-5xl px-3 pt-2.5 pb-2 sm:px-4">
+      <div data-tutorial="president-hud" className="mx-auto max-w-5xl px-3 pt-2.5 pb-2 sm:px-4">
         <div className="flex items-center gap-2">
           <button
             type="button"
@@ -34,6 +35,7 @@ export function PresidentHeader({ onBack }: { onBack: () => void }) {
               {getDivision(division).short} · Temporada {season} · Rodada {Math.min(round, ROUNDS_PER_SEASON)}/{ROUNDS_PER_SEASON}
             </div>
           </div>
+          <HelpButton />
           <CloudSyncBadge compact />
         </div>
 

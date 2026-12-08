@@ -68,6 +68,7 @@ export function TabNav<T extends string>({ tabs, active, onChange, accent, brand
                 key={t.id}
                 type="button"
                 onClick={() => onChange(t.id)}
+                data-tutorial={`tab-${t.id}`}
                 aria-current={isActive ? 'page' : undefined}
                 className={`group relative flex w-full items-center gap-3 rounded-xl px-3 py-2.5 font-display text-base font-bold tracking-wider transition ${
                   isActive ? `bg-white/[0.06] ${a.text}` : 'text-zinc-400 hover:bg-white/[0.04] hover:text-white'
@@ -98,6 +99,7 @@ export function TabNav<T extends string>({ tabs, active, onChange, accent, brand
               key={t.id}
               type="button"
               onClick={() => onChange(t.id)}
+              data-tutorial={`tab-${t.id}`}
               aria-current={isActive ? 'page' : undefined}
               className={`relative flex items-center gap-2 rounded-xl px-3 py-2 font-display text-sm font-bold tracking-wider transition ${
                 isActive ? `${a.softBg} ${a.text} ring-1 ring-current/30` : 'text-muted hover:bg-white/5 hover:text-white'
@@ -124,6 +126,7 @@ export function TabNav<T extends string>({ tabs, active, onChange, accent, brand
                 key={t.id}
                 type="button"
                 onClick={() => onChange(t.id)}
+                data-tutorial={`tab-${t.id}`}
                 aria-current={isActive ? 'page' : undefined}
                 className={`relative flex min-w-0 flex-col items-center gap-1 pt-2.5 pb-2 transition active:scale-95 ${isActive ? a.text : 'text-zinc-500'}`}
               >

@@ -83,7 +83,7 @@ export function QGTab() {
           </dl>
         </section>
 
-        <Section title="Treinar atributos" icon={<Brain size={14} className="text-vip" aria-hidden="true" />}>
+        <Section tutorial="agent-training" title="Treinar atributos" icon={<Brain size={14} className="text-vip" aria-hidden="true" />}>
           <ul className="grid gap-2 sm:grid-cols-2">
             {(Object.keys(base) as AgentAttributeKey[]).map((key) => {
               const Icon = ATTR_ICONS[key]

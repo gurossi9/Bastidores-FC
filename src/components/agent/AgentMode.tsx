@@ -12,6 +12,7 @@ import { TabNav, type TabDef } from '../shared/TabNav'
 import { NewsTicker } from '../ui/NewsTicker'
 import { SaveSyncBadge } from '../ui/SaveSyncBadge'
 import { getAgentRank } from '../../data/agent/ranks'
+import { useTutorialTour } from '../tutorial/useTutorialTour'
 import { AgentHeader } from './AgentHeader'
 import { ActionsTab } from './tabs/ActionsTab'
 import { AthletesTab } from './tabs/AthletesTab'
@@ -80,6 +81,7 @@ function AgentSetup() {
 
 function AgentGame() {
   const [tab, setTab] = useState<AgentTab>('qg')
+  useTutorialTour('agent', (t) => setTab(t as AgentTab))
   const goTo = useSharedStore((s) => s.goTo)
   const resetCareer = useAgentStore((s) => s.resetCareer)
   const [confirmReset, setConfirmReset] = useState(false)
@@ -129,7 +131,7 @@ function AgentGame() {
         }
         footer={<SaveSyncBadge subscribe={useAgentStore.subscribe} />}
       />
-      <main className="animate-fade-up mx-auto max-w-5xl px-3 py-4 sm:px-4" key={tab}>
+      <main data-tutorial="mode-main" className="animate-fade-up mx-auto max-w-5xl px-3 py-4 sm:px-4" key={tab}>
         {tab === 'qg' ? <QGTab /> : null}
         {tab === 'bastidores' ? <ActionsTab /> : null}
         {tab === 'atletas' ? <AthletesTab windowOpen={windowOpen} /> : null}

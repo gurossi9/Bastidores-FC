@@ -192,10 +192,10 @@ let lastAutosaveHash: string | null = null
 const savedAtOf = (save: SaveFile | null): string | null => (save && typeof save.exportedAt === 'string' ? save.exportedAt : null)
 
 const liveProgressHash = (): string => {
-  const { shared, agent, president, player, phone, ultras } = buildSaveFile()
+  const { shared, agent, president, player, phone, ultras, tutorial } = buildSaveFile()
   const sharedRest = { ...(shared as Record<string, unknown>) }
   delete sharedRest.screen
-  return sha256HexSync(canonicalJson({ sharedRest, agent, president, player, phone, ultras }))
+  return sha256HexSync(canonicalJson({ sharedRest, agent, president, player, phone, ultras, tutorial }))
 }
 
 const hasLiveCareer = (): boolean => {

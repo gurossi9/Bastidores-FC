@@ -1,5 +1,6 @@
 import { ArrowLeft, RotateCcw } from 'lucide-react'
 import type { AccentColor } from '../../types/game'
+import { HelpButton } from '../tutorial/HelpButton'
 import { ACCENTS } from './accent'
 
 interface ModeTopBarProps {
@@ -27,6 +28,7 @@ export function ModeTopBar({ title, subtitle, accent, onBack, onReset }: ModeTop
           <div className={`truncate font-display text-xl leading-none tracking-wide ${a.text}`}>{title}</div>
           <div className="truncate text-xs text-muted">{subtitle}</div>
         </div>
+        <HelpButton />
         {onReset ? (
           <button
             type="button"

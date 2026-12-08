@@ -11,6 +11,7 @@ import { PLAYER_DEFAULTS, selectPlayerPersisted, usePlayerCareerStore, type Play
 import { getCareerTier } from '../data/playerCareer/tiers'
 import { ULTRAS_DEFAULTS, selectUltrasPersisted, useUltrasStore, type UltrasPersistedState } from '../stores/ultrasStore'
 import { PHONE_DEFAULTS, selectPhonePersisted, usePhoneStore } from '../stores/phoneStore'
+import { normalizeTutorial, selectTutorialPersisted, useTutorialStore } from '../stores/tutorialStore'
 import { SHARED_DEFAULTS, useSharedStore, type SharedPersistedState } from '../stores/sharedStore'
 import type { SaveFile } from '../types/game'
 import { clearTamper, isProgressTampered } from '../utils/progressSeal'
@@ -58,6 +59,7 @@ export const buildSaveFile = (): SaveFile => {
     player: selectPlayerPersisted(usePlayerCareerStore.getState()),
     phone: selectPhonePersisted(usePhoneStore.getState()),
     ultras: selectUltrasPersisted(useUltrasStore.getState()),
+    tutorial: selectTutorialPersisted(useTutorialStore.getState()),
   }
 }
 
@@ -136,6 +138,10 @@ const applySave = (parsed: unknown): ImportResult => {
   const player = isRecord(parsed.player) ? parsed.player : {}
   const phone = isRecord(parsed.phone) ? parsed.phone : {}
   const ultras = isRecord(parsed.ultras) ? parsed.ultras : {}
+  // Saves anteriores ao tutorial: quem já tem carreira iniciada não precisa do tour.
+  const tutorial = isRecord(parsed.tutorial)
+    ? parsed.tutorial
+    : { hasCompletedAgentTutorial: isRecord(agent) && Boolean(agent.profile), hasCompletedPresidentTutorial: isRecord(president) && Boolean(president.profile) }
   const presidentData = { ...PRESIDENT_DEFAULTS, ...president } as PresidentPersistedState
   // Saves da v1 não tinham calendário: a gestão do presidente precisa recomeçar.
   if (!Array.isArray(presidentData.fixtures) || presidentData.fixtures.length === 0) presidentData.profile = null
@@ -146,6 +152,7 @@ const applySave = (parsed: unknown): ImportResult => {
   usePlayerCareerStore.getState().hydratePlayer({ ...PLAYER_DEFAULTS, ...player } as PlayerCareerPersistedState)
   useUltrasStore.getState().hydrateUltras({ ...ULTRAS_DEFAULTS, ...ultras } as UltrasPersistedState)
   usePhoneStore.getState().hydratePhone({ ...PHONE_DEFAULTS, ...phone } as typeof PHONE_DEFAULTS)
+  useTutorialStore.getState().hydrateTutorial(normalizeTutorial(tutorial))
   clearTamper()
   return { ok: true }
 }
@@ -288,6 +295,7 @@ export const resetAllProgress = (): void => {
   usePlayerCareerStore.getState().resetCareer()
   useUltrasStore.getState().resetGroup()
   usePhoneStore.getState().resetPhone()
+  useTutorialStore.getState().resetTutorial()
   useSharedStore.getState().hydrateShared({ ...SHARED_DEFAULTS })
   clearTamper()
 }

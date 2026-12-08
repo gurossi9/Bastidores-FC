@@ -20,6 +20,7 @@ import type { RealClub } from '../../types/clubs'
 import type { LeagueDivisionId } from '../../types/president'
 import { MatchLiveModal } from './MatchLiveModal'
 import { GameOverScreen, MatchReportModal, SeasonSummaryModal } from './PresidentModals'
+import { useTutorialTour } from '../tutorial/useTutorialTour'
 import { PresidentHeader } from './PresidentHeader'
 import { CabinetTab } from './tabs/CabinetTab'
 import { FootballTab } from './tabs/FootballTab'
@@ -296,6 +297,7 @@ function PresidentGame() {
   const resetCareer = usePresidentStore((s) => s.resetCareer)
   const crises = usePresidentStore((s) => s.crises.length)
   const gameOver = usePresidentStore((s) => s.gameOver)
+  useTutorialTour('president', (t) => setTab(t as PresidentTab), !gameOver)
   const [confirmReset, setConfirmReset] = useState(false)
   const profile = usePresidentStore((s) => s.profile)
   const division = usePresidentStore((s) => s.division)
@@ -344,7 +346,7 @@ function PresidentGame() {
             }
             footer={<SaveSyncBadge subscribe={usePresidentStore.subscribe} />}
           />
-          <main className="animate-fade-up mx-auto max-w-5xl px-3 py-4 sm:px-4" key={tab}>
+          <main data-tutorial="mode-main" className="animate-fade-up mx-auto max-w-5xl px-3 py-4 sm:px-4" key={tab}>
             {tab === 'gabinete' ? <CabinetTab /> : null}
             {tab === 'futebol' ? <FootballTab /> : null}
             {tab === 'politica' ? <PoliticsTab /> : null}

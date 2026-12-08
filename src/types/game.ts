@@ -38,6 +38,8 @@ export interface SaveFile {
   phone?: unknown
   /** Modo 4 (Rei da Arquibancada). Ausente em saves anteriores ao Ciclo 24. */
   ultras?: unknown
+  /** Progresso do tutorial interativo. Ausente em saves anteriores ao tutorial. */
+  tutorial?: unknown
   /** Selo SHA-256 de integridade (saves a partir da v0.2). */
   integrity?: { alg: 'SHA-256'; hash: string; signedAt: string }
 }

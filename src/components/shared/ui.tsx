@@ -8,7 +8,9 @@ export function Section({
   action,
   children,
   className = '',
+  tutorial,
 }: {
+  tutorial?: string
   title: string
   icon?: ReactNode
   action?: ReactNode
@@ -16,7 +18,7 @@ export function Section({
   className?: string
 }) {
   return (
-    <section className={`glass rounded-3xl p-4 sm:p-5 ${className}`}>
+    <section data-tutorial={tutorial} className={`glass rounded-3xl p-4 sm:p-5 ${className}`}>
       <div className="mb-3 flex items-center justify-between gap-2">
         <h2 className="flex items-center gap-2 font-display text-sm font-bold tracking-[0.18em] text-zinc-300 uppercase">
           {icon}

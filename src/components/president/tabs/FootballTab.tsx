@@ -202,7 +202,9 @@ export function FootballTab() {
 
   return (
     <div className="space-y-4">
-      <PlayRoundButton />
+      <div data-tutorial="president-play">
+        <PlayRoundButton />
+      </div>
 
       <div className="grid gap-4 lg:grid-cols-[1fr_400px]">
         <div className="space-y-4">

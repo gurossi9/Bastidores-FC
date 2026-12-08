@@ -651,3 +651,16 @@ O usuário pediu "mais futebol" com crime: negociação de contratos no estilo F
 **Verificação:** `npm ci` + `npm run build` sem erros de TypeScript. Teste no navegador não foi repetido neste ciclo (mudança só em dados de conquista).
 
 **Próximo passo exato (Ciclo 26B):** (1) revisar textos e balanceamento do Modo 1 (Empresário) com a simulação de 3 temporadas pela store; (2) completar elencos parciais (Ferroviária, Amazonas, Guarani, CSA, Juventus-SP, Santo André, Rio Branco-AC) se houver fonte confirmada.
+
+
+## Tutorial interativo com Seu Zeca e Manual dos Bastidores ✅ (2026-12-08)
+
+**Para o jogador:** na primeira vez que a carreira abre no Empresário da Bola ou no Cartola, o Seu Zeca (veterano fictício dos bastidores) guia um tour de 6 passos com spotlight sobre os elementos reais da tela (rola sozinho até o alvo, funciona no celular e no desktop; as abas mudam sozinhas; o último passo abre o Bastidores Phone). Botões Próximo, Voltar e Pular Tutorial (com confirmação). Concluir entrega o bônus uma única vez por save: Empresário +R$ 15.000 no Caixa Limpo e +20 de Energia (limitada ao máximo; com a energia cheia só o dinheiro aparece), Cartola +R$ 50.000 no Cofre e +5% de Aprovação. Pular marca como visto e deixa o bônus disponível em "Rever". O botão `?` (Hub, cabeçalhos dos 4 modos e telas de criação) abre o Manual dos Bastidores: regras de prisão/PF/suspensão, janelas de transferência, conflito de interesses entre modos, dicas de economia, saves e atalhos, mais o botão "Rever Tutorial" do modo atual. Modos 3 e 4 só têm o manual (sem tour).
+
+**Arquivos:** `src/stores/tutorialStore.ts` (`hasCompletedAgentTutorial`, `hasCompletedPresidentTutorial`, `activeTour`, `currentStep`, `isHelpModalOpen`, flags de bônus; persiste em `bastidores-fc:tutorial`), `src/data/tutorial/{tours,guide}.ts`, `src/types/tutorial.ts`, `src/lib/tutorialBonus.ts`, `src/components/tutorial/{TutorialOverlay,QuickGuideModal,HelpButton,useTutorialTour}`, atributos `data-tutorial` em TabNav, cabeçalhos, `mode-main`, QG (treino), Futebol (rodada) e celular.
+
+**Persistência:** o progresso vai no campo `tutorial` dos saves (slots, JSON, nuvem), entra no hash de autosave, no selo de progresso e é zerado em "recomeçar tudo". Saves e navegadores antigos sem o campo: quem já tinha carreira no modo nasce com o tour como concluído (não é incomodado), sem quebrar validação nem selo.
+
+**Verificação:** `npm run build` sem erros; Playwright (390 px e 1280 px) percorreu os dois tours inteiros, conferiu pular com confirmação, bônus entregue uma vez, persistência após recarregar e abertura do manual, sem erros de console.
+
+**Próximo passo exato (Ciclo 26B):** (1) revisar textos e balanceamento do Modo 1 com a simulação de 3 temporadas; (2) completar elencos parciais se houver fonte confirmada; (3) opcional: tours curtos para os Modos 3 e 4.

@@ -59,6 +59,7 @@ export function BastidoresPhone({ mode }: { mode: PhoneMode }) {
   return (
     <div
       role="dialog"
+      data-tutorial="phone"
       aria-label="Bastidores Phone"
       className="animate-phone-in fixed right-2 bottom-2 z-[55] flex w-[min(360px,calc(100vw-1rem))] flex-col overflow-hidden rounded-[2.4rem] border-[7px] border-zinc-800 bg-black shadow-[0_30px_80px_-10px_rgb(0_0_0/0.95),0_0_0_1px_rgb(255_255_255/0.08),0_0_40px_-10px_rgb(16_185_129/0.4)] lg:right-6 lg:bottom-6"
       style={{ height: 'min(660px, calc(100dvh - 1rem))' }}
