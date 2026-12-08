@@ -30,6 +30,27 @@ export interface LiveEvent {
   text: string
 }
 
+export interface MatchStats {
+  shotsUser: number
+  shotsOpp: number
+  cornersUser: number
+  cornersOpp: number
+  penaltiesUser: number
+  penaltiesOpp: number
+}
+
+export const EMPTY_STATS: MatchStats = {
+  shotsUser: 0,
+  shotsOpp: 0,
+  cornersUser: 0,
+  cornersOpp: 0,
+  penaltiesUser: 0,
+  penaltiesOpp: 0,
+}
+
+/** Estatísticas da partida com migração: partidas salvas antes do Ciclo 25D não têm o campo. */
+export const statsOf = (m: LiveMatch): MatchStats => ({ ...EMPTY_STATS, ...(m.stats ?? {}) })
+
 export type LiveStatus = 'first' | 'halftime' | 'second' | 'finished'
 
 export interface LiveMatch {
@@ -51,7 +72,9 @@ export interface LiveMatch {
   yellow: string[]
   sentOff: string[]
   injured: string[]
-  goals: { playerId: string; minute: number }[]
+  goals: { playerId: string; minute: number; assistId?: string; penalty?: boolean }[]
+  /** Estatísticas da partida (saves antigos podem não ter; use `statsOf`). */
+  stats?: MatchStats
   oppStrength: number
   oppRedCards: number
   /** Vantagem extra (mando, arbitragem amiga, esquemas), somada à força do seu time. */
@@ -133,6 +156,25 @@ const INFO_LINES = [
   'Gandula demora a repor a bola. O banco adversário reclama, o seu aplaude.',
 ]
 
+const PENALTY_USER_LINES = [
+  'PÊNALTI para o seu time! {p} pega a bola, ajeita e chama a responsabilidade.',
+  'O árbitro aponta a marca da cal! {p} vai para a cobrança.',
+]
+const PENALTY_OPP_LINES = [
+  'Pênalti para o {o}! A zaga reclama, mas o árbitro não volta atrás.',
+  'O árbitro marca pênalti para o {o} depois de revisar o lance.',
+]
+const PENALTY_SCORE_LINES = ['{p} bate no canto e converte. Goleiro foi para o outro lado.', '{p} com a paradinha e converte, frio como gelo de camarote.']
+const PENALTY_MISS_LINES = ['{p} bate muito mal e a bola vai embora. A arquibancada fica em silêncio.', 'O goleiro adivinha o canto e defende a cobrança de {p}!']
+const CORNER_LINES = ['Escanteio para o seu time. A zaga adversária afasta de cabeça.', 'Bola na área, confusão, e sai mais um escanteio.']
+const COMEBACK_LINES = ['É A VIRADA! O estádio vem abaixo.', 'Virou! Ninguém mais senta na arquibancada.']
+const EQUALIZER_LINES = ['Empata o jogo! A partida recomeça do zero.', 'Está tudo igual de novo, e o técnico adversário se descabela.']
+const OPENING_LINES = ['Abre o placar e o jogo ganha outro clima.', 'Sai na frente e o banco inteiro corre para o abraço.']
+const LATE_LINES = [
+  'Pressão total nos minutos finais: a torcida empurra e o time joga com a faca nos dentes.',
+  'Cera, cera e mais cera: o adversário gasta cada segundo para segurar o resultado.',
+  'Último ataque do jogo? A bola sobe cruzada e sobra para o goleiro.',
+]
 const fill = (t: string, vars: Record<string, string>) => t.replace(/\{(\w)\}/g, (_, k: string) => vars[k] ?? '')
 
 /** Cria a partida a partir do time titular e do banco atuais. */
@@ -162,6 +204,7 @@ export const createLiveMatch = (input: {
   injured: [],
   goals: [],
   oppRedCards: 0,
+  stats: { ...EMPTY_STATS },
   events: [
     ev(0, 'whistle', 'none', input.derby ? 'Rola a bola no clássico! Clima de final, e o VAR já está suando.' : 'Rola a bola!'),
   ],
@@ -179,6 +222,7 @@ export const stepMinute = (match: LiveMatch, squad: SquadPlayer[]): LiveMatch =>
     injured: [...match.injured],
     goals: [...match.goals],
     events: [...match.events],
+    stats: statsOf(match),
     minute: match.minute + 1,
   }
   const mental = MENTALITIES[m.mentality]
@@ -189,25 +233,98 @@ export const stepMinute = (match: LiveMatch, squad: SquadPlayer[]): LiveMatch =>
   const oppGoalsPer90 = clamp(1.05 - diff * 0.075, 0.12, 4.2) * mental.exposure
   const minuteLabel = m.minute
 
+  const stats = m.stats ?? { ...EMPTY_STATS }
+  m.stats = stats
+  const lead = (): 'up' | 'down' | 'tied' => (m.scoreUser > m.scoreOpp ? 'up' : m.scoreUser < m.scoreOpp ? 'down' : 'tied')
+  const context = (before: 'up' | 'down' | 'tied', scoredByUser: boolean): string => {
+    const after = lead()
+    if (scoredByUser) {
+      if (before === 'down' && after === 'up') return ` ${pick(COMEBACK_LINES)}`
+      if (before === 'down' && after === 'tied') return ` ${pick(EQUALIZER_LINES)}`
+      if (m.scoreUser + m.scoreOpp === 1) return ` ${pick(OPENING_LINES)}`
+    } else {
+      if (before === 'up' && after === 'tied') return ` ${pick(EQUALIZER_LINES)}`
+      if (before === 'up' && after === 'down') return ' Vira o jogo e o silêncio toma conta do seu lado.'
+      if (m.scoreUser + m.scoreOpp === 1) return ' O adversário sai na frente.'
+    }
+    return ''
+  }
+
+  // Escanteios
+  if (chance((userGoalsPer90 * 4.5) / 90)) {
+    stats.cornersUser += 1
+    if (chance(0.25)) m.events.push(ev(minuteLabel, 'info', 'user', pick(CORNER_LINES)))
+  }
+  if (chance((oppGoalsPer90 * 4.5) / 90)) stats.cornersOpp += 1
+
+  // Pênaltis (raros; o time com mais ímpeto ofensivo sofre menos faltas dentro da área)
+  if (chance(0.0028 * mental.attack)) {
+    stats.penaltiesUser += 1
+    stats.shotsUser += 1
+    const taker = pickPlayer(m.onField, squad, (p) => (SCORER_WEIGHT[p.position] ?? 1) * (p.overall / 50))
+    const name = taker?.nickname ?? 'O camisa 9'
+    m.events.push(ev(minuteLabel, 'info', 'user', fill(pick(PENALTY_USER_LINES), { p: name })))
+    if (chance(0.78)) {
+      const before = lead()
+      m.scoreUser += 1
+      if (taker) m.goals.push({ playerId: taker.id, minute: minuteLabel, penalty: true })
+      m.events.push(ev(minuteLabel, 'goal', 'user', `GOL de pênalti! ${fill(pick(PENALTY_SCORE_LINES), { p: name })}${context(before, true)}`))
+    } else {
+      m.events.push(ev(minuteLabel, 'chance', 'user', fill(pick(PENALTY_MISS_LINES), { p: name })))
+    }
+  }
+  if (chance(0.0028 * mental.exposure)) {
+    stats.penaltiesOpp += 1
+    stats.shotsOpp += 1
+    m.events.push(ev(minuteLabel, 'info', 'opp', fill(pick(PENALTY_OPP_LINES), { o: m.opponentName })))
+    if (chance(0.76)) {
+      const before = lead()
+      m.scoreOpp += 1
+      m.events.push(ev(minuteLabel, 'goal', 'opp', `Gol de pênalti do ${m.opponentName}.${context(before, false)}`))
+    } else {
+      m.events.push(ev(minuteLabel, 'save', 'opp', 'O seu goleiro voa no canto e defende o pênalti! A arquibancada explode.'))
+    }
+  }
+
   // Chances (1 em cada 3 vira gol)
   if (chance((userGoalsPer90 * 3) / 90)) {
+    stats.shotsUser += 1
     const shooter = pickPlayer(m.onField, squad, (p) => (SCORER_WEIGHT[p.position] ?? 1) * (p.overall / 50) * (p.form / 6.5))
     const name = shooter?.nickname ?? 'Alguém'
     if (chance(0.34)) {
+      const before = lead()
       m.scoreUser += 1
-      if (shooter) m.goals.push({ playerId: shooter.id, minute: minuteLabel })
-      m.events.push(ev(minuteLabel, 'goal', 'user', fill(pick(GOAL_LINES), { p: name })))
+      const assist = pickPlayer(
+        m.onField.filter((id) => id !== shooter?.id),
+        squad,
+        (p) => ({ MEI: 4, PNT: 3, LAT: 2.5, VOL: 1.5, ATA: 1.5, ZAG: 0.4, GOL: 0.05 })[p.position] ?? 1,
+      )
+      const withAssist = assist && chance(0.7)
+      if (shooter) m.goals.push({ playerId: shooter.id, minute: minuteLabel, assistId: withAssist ? assist.id : undefined })
+      m.events.push(
+        ev(
+          minuteLabel,
+          'goal',
+          'user',
+          `${fill(pick(GOAL_LINES), { p: name })}${withAssist ? ` Passe de ${assist.nickname}.` : ''}${context(before, true)}`,
+        ),
+      )
     } else {
       m.events.push(ev(minuteLabel, 'chance', 'user', fill(pick(CHANCE_LINES), { p: name })))
     }
   }
   if (chance((oppGoalsPer90 * 3) / 90)) {
+    stats.shotsOpp += 1
     if (chance(0.34)) {
+      const before = lead()
       m.scoreOpp += 1
-      m.events.push(ev(minuteLabel, 'goal', 'opp', fill(pick(OPP_GOAL_LINES), { o: m.opponentName })))
+      m.events.push(ev(minuteLabel, 'goal', 'opp', `${fill(pick(OPP_GOAL_LINES), { o: m.opponentName })}${context(before, false)}`))
     } else {
       m.events.push(ev(minuteLabel, 'save', 'opp', fill(pick(SAVE_LINES), { o: m.opponentName })))
     }
+  }
+  if (m.minute === 85 || m.minute === 88) {
+    if (chance(0.5)) m.events.push(ev(minuteLabel, 'info', 'none', pick(LATE_LINES)))
   }
 
   // Cartões do seu time (mais em clássico e com mentalidade agressiva)

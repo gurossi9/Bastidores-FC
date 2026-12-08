@@ -32,6 +32,7 @@ import { PlayRoundButton } from '../PlayRoundButton'
 import { ClubCrest, RivalBadge } from '../ClubCrest'
 import { PlayerCard, rarityOf, type CardRarity } from '../../ui/PlayerCard'
 import { NamedClubBadge } from '../../ui/ClubBadge'
+import { ComparePanel, DEFAULT_MARKET_FILTERS, filterMarket, MarketToolbar, type MarketFilters } from './MarketControls'
 
 const RARITY_CHIP: Record<CardRarity, string> = {
   bronze: 'bg-[linear-gradient(160deg,#c08457,#4a2b16)] text-[#fff3e6] border-[#d7a47a]/60',
@@ -139,6 +140,8 @@ export function FootballTab() {
   const agentRoster = useAgentStore((s) => s.roster)
   const agencyPlayers = useMemo(() => agencyListings(), [agentRoster, division])
   const [crossBuy, setCrossBuy] = useState<AgentPlayer | null>(null)
+  const [marketFilters, setMarketFilters] = useState<MarketFilters>(DEFAULT_MARKET_FILTERS)
+  const [compareIds, setCompareIds] = useState<string[]>([])
   const [squadView, setSquadView] = useState<'lista' | 'cartas'>('lista')
 
   /** Compra em duas etapas: passe com o clube vendedor, depois contrato com o atleta. */
@@ -184,6 +187,10 @@ export function FootballTab() {
   }
 
   if (!profile) return null
+  const visibleMarket = filterMarket(market, marketFilters, vault)
+  const comparePicked = compareIds.map((id) => market.find((p) => p.id === id)).filter((p): p is SquadPlayer => p !== undefined)
+  const toggleCompare = (id: string) =>
+    setCompareIds((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur.slice(-1), id]))
   const strength = teamStrength(squad, coachId, bonusLevel)
   const coach = getCoach(coachId)
   const rules = LEAGUE_RULES[division]
@@ -363,8 +370,13 @@ export function FootballTab() {
                 </ul>
               </div>
             ) : null}
+            <MarketToolbar filters={marketFilters} onChange={setMarketFilters} shown={visibleMarket.length} total={market.length} />
+            <ComparePanel picked={comparePicked} squad={squad} onRemove={toggleCompare} onClear={() => setCompareIds([])} />
+            {visibleMarket.length === 0 ? (
+              <p className="rounded-2xl border border-dashed border-line p-4 text-center text-xs text-muted">Nenhum atleta com esses filtros.</p>
+            ) : null}
             <ul className="grid gap-2 sm:grid-cols-2">
-              {market.map((p) => {
+              {visibleMarket.map((p) => {
                 const fee = transferValue(p)
                 return (
                   <li
@@ -400,6 +412,15 @@ export function FootballTab() {
                       <Pill accent="crisis">Pede ~{formatCompactMoney(p.salary)}/rod.</Pill>
                       {p.isStar ? <Pill accent="gold">Fama {p.fame}</Pill> : null}
                     </div>
+                    <ActionButton
+                      size="sm"
+                      variant="ghost"
+                      className="mt-2 w-full"
+                      aria-pressed={compareIds.includes(p.id)}
+                      onClick={() => toggleCompare(p.id)}
+                    >
+                      {compareIds.includes(p.id) ? 'Remover da comparação' : 'Comparar'}
+                    </ActionButton>
                     <ActionButton
                       size="sm"
                       accent="gold"

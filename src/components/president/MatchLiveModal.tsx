@@ -1,7 +1,7 @@
 import { derbyName } from '../../data/realClubs'
 import { ArrowRightLeft, FastForward, Pause, Play, Square } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { MAX_SUBS, MENTALITIES, type Mentality } from '../../lib/matchEngine'
+import { MAX_SUBS, MENTALITIES, statsOf, type Mentality } from '../../lib/matchEngine'
 import { getDivision } from '../../data/president/divisions'
 import { LiveMatchHUD } from '../ui/LiveMatchHUD'
 import { usePresidentStore } from '../../stores/presidentStore'
@@ -15,6 +15,39 @@ const SPEEDS = [
   { label: '2x', ms: 330 },
   { label: '4x', ms: 140 },
 ]
+
+function StatRow({ label, a, b }: { label: string; a: number; b: number }) {
+  const total = a + b
+  const pa = total === 0 ? 50 : Math.round((a / total) * 100)
+  return (
+    <div className="grid grid-cols-[2rem_1fr_2rem] items-center gap-2 text-[11px]">
+      <span className="text-right font-semibold tabular-nums">{a}</span>
+      <div>
+        <div className="text-center text-[10px] tracking-widest text-muted uppercase">{label}</div>
+        <div className="mt-0.5 flex h-1.5 overflow-hidden rounded-full bg-white/10" role="img" aria-label={`${label}: ${a} a ${b}`}>
+          <div className="bg-money" style={{ width: `${pa}%` }} />
+          <div className="bg-crisis/70" style={{ width: `${100 - pa}%` }} />
+        </div>
+      </div>
+      <span className="font-semibold tabular-nums">{b}</span>
+    </div>
+  )
+}
+
+function MatchStatsBar({ stats, short, oppShort }: { stats: ReturnType<typeof statsOf>; short: string; oppShort: string }) {
+  return (
+    <div className="mt-3 space-y-1.5 rounded-xl border border-line bg-black/30 p-2.5">
+      <div className="flex justify-between text-[10px] font-semibold tracking-widest text-muted uppercase">
+        <span>{short}</span>
+        <span>Estatísticas</span>
+        <span>{oppShort}</span>
+      </div>
+      <StatRow label="Finalizações" a={stats.shotsUser} b={stats.shotsOpp} />
+      <StatRow label="Escanteios" a={stats.cornersUser} b={stats.cornersOpp} />
+      <StatRow label="Pênaltis" a={stats.penaltiesUser} b={stats.penaltiesOpp} />
+    </div>
+  )
+}
 
 export function MatchLiveModal() {
   const match = usePresidentStore((s) => s.liveMatch)
@@ -69,6 +102,8 @@ export function MatchLiveModal() {
             scorerName={name}
           />
         </div>
+
+        <MatchStatsBar stats={statsOf(match)} short={profile.clubShort} oppShort={match.opponentShort} />
 
         {!finished ? (
           <div className="mt-3 flex flex-wrap items-center gap-1.5">

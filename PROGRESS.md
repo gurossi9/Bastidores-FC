@@ -38,7 +38,7 @@ Arquivo de rastreio entre execuções. Leia antes de começar qualquer ciclo e a
 - [x] Ciclo 22 — Engine e UI completa do Modo 3 (`playerCareerStore`, card liberado no Hub, saves)
 - [x] Ciclo 23 — Arquitetura e dados do Modo 4 (Rei da Arquibancada — Torcida Organizada)
 - [x] Ciclo 24 — Engine e UI completa do Modo 4 (`ultrasStore`, 4º card no Hub, saves e conquistas)
-- [ ] Ciclos 25+ — Polimento final & expansão (auditoria de tipos, balanceamento entre os 4 modos, conquistas cruzadas) — 25A e 25B feitos (balanceamento do Modo 4, conquista cruzada, auditoria de saves); 25C feito (Bastidores Phone nos Modos 3 e 4); faltam melhorias na partida ao vivo e no mercado
+- [ ] Ciclos 25+ — Polimento final & expansão (auditoria de tipos, balanceamento entre os 4 modos, conquistas cruzadas) — 25A e 25B feitos (balanceamento do Modo 4, conquista cruzada, auditoria de saves); 25C feito (Bastidores Phone nos Modos 3 e 4); 25D feito (partida ao vivo e mercado do Cartola); falta o balanceamento final entre os 4 modos e o teste de ponta a ponta do celular nos Modos 3 e 4
 
 **Redesign visual concluído (08/12):** Ciclo 20 inteiro e a parte visual do `ClubBadge` do Ciclo 19 estão feitos (ver "Redesign visual" no log). No Ciclo 19 falta só a parte de dados/mercado: usar `NamedClubBadge`/`badgeForName` (ou `ClubBadge` com cores do `REAL_CLUBS`) nas telas novas e nos clássicos do Empresário. Telas novas devem reaproveitar `src/components/ui/` (`PlayerCard`, `StatBar`, `NewsTicker`, `ClubBadge`), a classe `.glass` para cards e `font-display` (Rajdhani, caixa alta) para títulos.
 
@@ -618,3 +618,14 @@ O usuário pediu "mais futebol" com crime: negociação de contratos no estilo F
 **Verificação:** `npm run build` sem erros de TypeScript; simulação por `jiti` com as duas stores reais (mensagens espontâneas, ligações, Plantão, Bank, respostas no Zap, extrato, sanitização e save antigo sem os modos novos); Playwright abre o jogo sem erros de console.
 
 **Próximo passo exato (Ciclo 25D):** (1) melhorias na partida ao vivo (eventos e narração) e no mercado (filtros e comparação de atletas); (2) balanceamento final entre os 4 modos (ritmo de dinheiro e de fama); (3) teste de ponta a ponta no navegador abrindo o celular nos Modos 3 e 4.
+
+
+## Ciclo 25D — Partida ao vivo e mercado do Cartola ✅ (2026-12-08)
+
+**Para o jogador:** a partida ao vivo ganhou pênaltis (convertidos ou defendidos), assistências na narração, escanteios, comentários de virada, empate e abertura do placar, tensão nos minutos finais e um painel de estatísticas (finalizações, escanteios, pênaltis). O mercado da temporada do Cartola ganhou busca por nome ou clube, filtro por posição, ordenação (overall, valor, mais jovens, menor salário), filtros "Até 23 anos" e "Cabe no cofre" e comparação de atletas (dois do mercado entre si, ou um contra o titular da mesma posição no seu elenco).
+
+**Arquivos:** `src/lib/matchEngine.ts` (`MatchStats`, `statsOf`, pênaltis, assistências, contexto de placar; `goals` com `assistId`/`penalty` opcionais), `src/components/president/MatchLiveModal.tsx` (painel de estatísticas), `src/components/president/tabs/MarketControls.tsx` (novo: `MarketToolbar`, `filterMarket`, `ComparePanel`), `src/components/president/tabs/FootballTab.tsx`. Partidas salvas sem `stats` continuam válidas (`statsOf` migra). Só atletas e clubes em mecânicas esportivas; nada de golpes.
+
+**Verificação:** `npm run build` sem erros; simulação de 300 partidas pelo motor (média ~1,3 gol sofrido, 0,46 pênalti por jogo, ~1 assistência por jogo); Playwright abre o jogo sem erros de console. O fluxo interno do Cartola (modal ao vivo e mercado) não foi percorrido no navegador neste ciclo.
+
+**Próximo passo exato (Ciclo 25E):** (1) balanceamento final entre os 4 modos (ritmo de dinheiro e de fama); (2) teste de ponta a ponta no navegador abrindo o celular nos Modos 3 e 4 e percorrendo a partida ao vivo e o mercado do Cartola com Playwright.
