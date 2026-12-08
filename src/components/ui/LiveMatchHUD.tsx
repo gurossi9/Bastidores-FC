@@ -78,10 +78,12 @@ export interface LiveMatchHUDProps {
   competition: string
   /** Nome curto de quem marcou, para o gerador de caracteres. */
   scorerName: (playerId: string) => string
+  /** Apelido do clássico ("Fla-Flu", "Gre-Nal"), quando houver. */
+  derbyLabel?: string | null
 }
 
 /** Placar e transmissão da partida ao vivo no estilo TV: placar com escudos, relógio pulsante, pressão e lance a lance. */
-export function LiveMatchHUD({ match, userShort, userBadge, oppBadge, competition, scorerName }: LiveMatchHUDProps) {
+export function LiveMatchHUD({ match, userShort, userBadge, oppBadge, competition, scorerName, derbyLabel }: LiveMatchHUDProps) {
   const finished = match.status === 'finished'
   const half = match.status === 'halftime'
   const live = !finished && !half
@@ -134,7 +136,9 @@ export function LiveMatchHUD({ match, userShort, userBadge, oppBadge, competitio
           <span className="rounded-sm bg-zinc-700 px-1.5 py-0.5 text-white">{finished ? 'Fim de jogo' : 'Intervalo'}</span>
         )}
         <span className="truncate font-display text-xs text-gold">{competition}</span>
-        {match.derby ? <span className="rounded-sm bg-gold px-1.5 py-0.5 text-black">Clássico</span> : null}
+        {match.derby ? (
+          <span className="truncate rounded-sm bg-gold px-1.5 py-0.5 text-black">{derbyLabel ? `Clássico · ${derbyLabel}` : 'Clássico'}</span>
+        ) : null}
       </div>
 
       {/* Placar */}

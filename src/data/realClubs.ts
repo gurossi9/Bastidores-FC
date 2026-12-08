@@ -201,3 +201,42 @@ export const GAME_ECONOMY_SCALE = 0.025
 export const gameBudget = (c: RealClub): number => Math.round(c.budgetMillions * 1_000_000 * GAME_ECONOMY_SCALE)
 
 export const LEAGUE_DIVISIONS: LeagueDivisionId[] = ['serie-a', 'serie-b', 'serie-c', 'serie-d']
+
+/** Nomes populares dos clássicos (par de ids em ordem alfabética → nome). */
+const DERBY_NAMES: Record<string, string> = {
+  'flamengo|fluminense': 'Fla-Flu',
+  'flamengo|vasco': 'Clássico dos Milhões',
+  'botafogo|flamengo': 'Clássico da Rivalidade',
+  'fluminense|vasco': 'Clássico dos Gigantes',
+  'botafogo|fluminense': 'Clássico Vovô',
+  'botafogo|vasco': 'Clássico da Amizade',
+  'corinthians|palmeiras': 'Dérbi Paulista',
+  'corinthians|sao-paulo': 'Majestoso',
+  'palmeiras|sao-paulo': 'Choque-Rei',
+  'santos|sao-paulo': 'San-São',
+  'corinthians|santos': 'Clássico Alvinegro',
+  'palmeiras|santos': 'Clássico da Saudade',
+  'gremio|internacional': 'Gre-Nal',
+  'atletico-mg|cruzeiro': 'Clássico Mineiro',
+  'bahia|vitoria': 'Ba-Vi',
+  'athletico-pr|coritiba': 'Atletiba',
+  'paysandu|remo': 'Re-Pa',
+  'nautico|sport': 'Clássico dos Clássicos',
+  'santa-cruz|sport': 'Clássico das Multidões',
+  'ceara|fortaleza': 'Clássico-Rei',
+  'avai|figueirense': 'Clássico da Capital',
+  'guarani|ponte-preta': 'Dérbi Campineiro',
+  'caxias|juventude': 'Ca-Ju',
+  'campinense|treze': 'Clássico dos Maiorais',
+  'abc|america-rn': 'Clássico-Rei do RN',
+  'boca-juniors|river-plate': 'Superclásico',
+  'nacional|penarol': 'Clássico Uruguaio',
+  'cerro-porteno|olimpia': 'Superclássico Paraguaio',
+}
+
+/** Nome do clássico entre dois clubes reais, quando o confronto tem apelido popular. */
+export const derbyName = (a: string | null | undefined, b: string | null | undefined): string | null => {
+  if (!a || !b) return null
+  const key = [a, b].sort().join('|')
+  return DERBY_NAMES[key] ?? null
+}

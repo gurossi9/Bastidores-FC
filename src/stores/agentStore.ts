@@ -16,7 +16,15 @@ import {
   SIGNING_HEADLINES,
   SUSPENSION_HEADLINES,
 } from '../data/agent/news'
-import { createScouted, createStartingScouted, playerMarketSalary, playerMarketValue } from '../data/agent/players'
+import { createStartingScouted, playerMarketSalary, playerMarketValue } from '../data/agent/players'
+import {
+  frontClubFor,
+  isRealClubName,
+  migrateLegacyClubName,
+  pickBuyerClub,
+  scoutForRegion,
+  takenRealIds,
+} from '../data/agent/realMarket'
 import {
   AGENT_STARTING_ATTRIBUTES,
   AGENT_STARTING_RESOURCES,
@@ -26,7 +34,7 @@ import {
   getAgentRank,
   RANK_SCALE,
 } from '../data/agent/ranks'
-import { CLUBS_BY_REGION, getNextRegion, getRegion } from '../data/agent/regions'
+import { getNextRegion, getRegion } from '../data/agent/regions'
 import { getStaff } from '../data/agent/staff'
 import {
   actionSuccessChance,
@@ -207,11 +215,16 @@ export const sanitizeAgent = (raw: unknown): AgentPersistedState => {
     resources,
     attributes,
     businesses,
-    roster: arrayOr<AgentPlayer>(data.roster).map((pl) => normalizeTraits(pl, playerMarketValue(pl))),
+    roster: arrayOr<AgentPlayer>(data.roster).map((pl) =>
+      normalizeTraits({ ...pl, club: migrateLegacyClubName(String(pl.club ?? '')) }, playerMarketValue(pl)),
+    ),
     scouted: Array.isArray(data.scouted)
       ? arrayOr<ScoutedPlayer>(data.scouted).map((sp) => ({
           ...sp,
-          player: normalizeTraits(sp.player, playerMarketValue(sp.player)),
+          player: normalizeTraits(
+            { ...sp.player, club: migrateLegacyClubName(String(sp.player.club ?? '')) },
+            playerMarketValue(sp.player),
+          ),
         }))
       : createStartingScouted(now),
     items: arrayOr<string>(data.items).filter((id) => getItem(id) !== undefined),
@@ -228,7 +241,7 @@ export const sanitizeAgent = (raw: unknown): AgentPersistedState => {
     windowSalesCycle: finiteOr(data.windowSalesCycle, -1),
     windowSalesCount: intInRange(data.windowSalesCount, 0, 1000, 0),
     talksBlocked: recordOr(data.talksBlocked),
-    offers: arrayOr<AgentOffer>(data.offers),
+    offers: arrayOr<AgentOffer>(data.offers).map((o) => ({ ...o, club: migrateLegacyClubName(String(o.club ?? '')) })),
   }
 }
 
@@ -400,7 +413,7 @@ export const useAgentStore = create<AgentState>()(
               if (!chance(clamp(interest, 0.05, 0.85))) continue
               const next = getNextRegion(p.region)
               const region = next && p.overall >= next.minOverall - 2 && chance(0.5) ? next.id : p.region
-              const club = pick(CLUBS_BY_REGION[region].filter((c) => c !== p.club))
+              const club = pickBuyerClub(region, p.club)
               const fee = Math.round((playerMarketValue({ ...p, region }) * (0.8 + Math.random() * 0.5)) / 100) * 100
               if (fee >= p.clauses.releaseClause && p.clauses.releaseClause > 0) {
                 const share = Math.round((p.clauses.releaseClause * p.ownership) / 100)
@@ -575,16 +588,25 @@ export const useAgentStore = create<AgentState>()(
           stats.totalEarnedDirty += dirty
 
           if (action.effect === 'discover-player') {
-            const found = createScouted(action.region, scoutBonusFor(attrs, s.staff), now)
+            const taken = takenRealIds([...s.roster, ...s.scouted.map((sp) => sp.player)])
+            const found = scoutForRegion(action.region, scoutBonusFor(attrs, s.staff), taken, now)
             scouted = [found, ...s.scouted].slice(0, MAX_SCOUTED)
-            text = `${action.successText} Novo nome na lista: ${found.player.nickname} (${found.player.position}, ${found.player.age} anos).`
+            text = found.player.realId
+              ? `${action.successText} Promessa real na lista: ${found.player.nickname} (${found.player.position}, ${found.player.age} anos, ${found.player.club}).`
+              : `${action.successText} Novo nome na lista: ${found.player.nickname} (${found.player.position}, ${found.player.age} anos).`
           }
           if (action.effect === 'hype-player') {
-            const target = pick(s.roster)
-            roster = s.roster.map((p) =>
-              p.id === target.id ? { ...p, hype: Math.min(100, p.hype + (p.personality === 'vaidoso' ? 45 : 30)) } : p,
-            )
-            text = `${action.successText} (${target.nickname} ganhou hype.)`
+            // Marketing malandro da agência: prefere os atletas inventados; um atleta real só ganha o hype, sem ser citado.
+            const fictional = s.roster.filter((p) => !p.realId)
+            const target = s.roster.length > 0 ? pick(fictional.length > 0 ? fictional : s.roster) : undefined
+            if (target) {
+              roster = s.roster.map((p) =>
+                p.id === target.id ? { ...p, hype: Math.min(100, p.hype + (p.personality === 'vaidoso' ? 45 : 30)) } : p,
+              )
+              text = target.realId
+                ? `${action.successText} (Um atleta da carteira ganhou hype.)`
+                : `${action.successText} (${target.nickname} ganhou hype.)`
+            }
           }
           if (action.effect === 'morale-player') {
             roster = s.roster.map((p) => ({ ...p, morale: Math.min(100, p.morale + 12) }))
@@ -851,7 +873,8 @@ export const useAgentStore = create<AgentState>()(
             ...player.clauses,
             signingBonus: contract ? fieldValue(contract, 'signingBonus') : player.clauses.signingBonus,
             releaseClause: contract ? fieldValue(contract, 'releaseClause') : Math.round(fee * 2.5),
-            underTable: contractUnder,
+            // Atleta real nunca carrega pagamento por fora na ficha: o Caixa 2 fica só com a agência.
+            underTable: player.realId ? 0 : contractUnder,
           },
         }
         const sameWindow = s.windowSalesCycle === windowStatus(now, s.cycleAnchor).cycleIndex
@@ -880,7 +903,7 @@ export const useAgentStore = create<AgentState>()(
         })
         return {
           ok: true,
-          message: `${player.nickname} vai para o ${offer.club}. Agência recebe ${formatMoney(share + agentFee)}${illegal > 0 ? ` + ${formatMoney(illegal)} por fora` : ''}${keep > 0 ? ` e mantém ${keep}% do passe` : ''}.`,
+          message: `${player.nickname} vai para o ${offer.club}. Agência recebe ${formatMoney(share + agentFee)}${keep > 0 ? ` e mantém ${keep}% do passe` : ''}.${illegal > 0 ? ` À parte, o "parceiro" ${frontClubFor(offer.region)} deposita ${formatMoney(illegal)} no Caixa 2.` : ''}`,
         }
       },
 
@@ -925,7 +948,9 @@ export const useAgentStore = create<AgentState>()(
           },
           news: pushNews(s.news, [
             makeNews(
-              `CONFLITO DE INTERESSES? ${player.nickname} sai da ${s.profile.agencyName} para o ${clubName}, presidido por... você. A imprensa já percebeu.`,
+              player.realId || isRealClubName(clubName)
+                ? `CONFLITO DE INTERESSES? Atleta da ${s.profile.agencyName} é vendido ao clube presidido por... você. A imprensa já percebeu.`
+                : `CONFLITO DE INTERESSES? ${player.nickname} sai da ${s.profile.agencyName} para o ${clubName}, presidido por... você. A imprensa já percebeu.`,
               'scandal',
               now,
             ),
@@ -955,7 +980,8 @@ export const useAgentStore = create<AgentState>()(
         }
         res.cleanCash += clean
         res.dirtyCash += dirty
-        const club = pick(CLUBS_BY_REGION[player.region])
+        const club = pickBuyerClub(player.region, player.club)
+        const front = underTable ? frontClubFor(player.region) : ''
         const sameWindow = s.windowSalesCycle === ws.cycleIndex
         const prestige = withPrestige({ ...s, resources: res }, Math.round(10 + Math.log10(Math.max(10, total)) * 15), now)
         res.prestige = prestige.prestige
@@ -984,8 +1010,8 @@ export const useAgentStore = create<AgentState>()(
         return {
           ok: true,
           message: underTable
-            ? `${player.nickname} vendido: ${formatMoney(clean)} limpo + ${formatMoney(dirty)} por fora.`
-            : `${player.nickname} vendido por ${formatMoney(clean)} (sua parte).`,
+            ? `${player.nickname} vendido ao ${club}: ${formatMoney(clean)} limpo. À parte, ${formatMoney(dirty)} triangulados pelo ${front}.`
+            : `${player.nickname} vendido ao ${club} por ${formatMoney(clean)} (sua parte).`,
         }
       },
 
@@ -1001,7 +1027,7 @@ export const useAgentStore = create<AgentState>()(
         const info = transferUpInfo(player, getAgentRank(s.resources.prestige).index, attrs.labia)
         const next = getNextRegion(player.region)
         if (!info.possible || !next) return fail(info.reason)
-        const club = pick(CLUBS_BY_REGION[next.id])
+        const club = pickBuyerClub(next.id, player.club)
         const moved: AgentPlayer = {
           ...player,
           region: next.id,

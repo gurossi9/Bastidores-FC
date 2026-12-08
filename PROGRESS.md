@@ -4,8 +4,8 @@ Arquivo de rastreio entre execuções. Leia antes de começar qualquer ciclo e a
 
 ## Estado atual
 
-- **Último ciclo concluído:** Ciclo 18D parte 1 — Elencos reais da Série C 2026 e dos 12 sul-americanos (2026-12-08)
-- **Próximo ciclo:** **Ciclo 18D parte 2 — Elencos reais da Série D 2026** (fecha o 18D)
+- **Último ciclo concluído:** Ciclo 19 — Times e promessas reais no Empresário + clássicos com nome (2026-12-08)
+- **Próximo ciclo:** **Ciclo 21 — Arquitetura e dados do Modo 3 (Da Várzea ao Topo)** (o Ciclo 20 já foi feito no redesign)
 - **Build:** `npm run build` passando sem erros de TypeScript
 
 ## Roadmap
@@ -31,7 +31,7 @@ Arquivo de rastreio entre execuções. Leia antes de começar qualquer ciclo e a
 - [x] Ciclo 18B — Elencos reais da Série A: `src/data/realPlayersSerieA.ts` (443 jogadores reais nos 20 clubes de 2026; Corinthians, Athletico-PR e Remo abaixo de 20 nomes, completados com gerados)
 - [x] Ciclo 18C — Elencos reais da Série B: `src/data/realPlayersSerieB.ts` (406 jogadores reais nos 20 clubes de 2026; Botafogo-SP, Cuiabá, Criciúma, Goiás e Athletic abaixo de 20 nomes, completados com gerados)
 - [x] Ciclo 18D — Elencos reais das Séries C, D e sul-americanos: `src/data/realPlayersLowerAndSouthAmerica.ts` (14–18 por clube) + índice `src/data/realPlayers.ts` (`getPlayersByClub`, `getFreeAgents`, `searchRealPlayers`) — parte 1 (Série C 2026 com 269 reais e 12 sul-americanos com 200) e parte 2 (Série D 2026 com 372 reais em 23 clubes)
-- [ ] Ciclo 19 — Times reais no mercado do Empresário & clássicos (`ClubBadge` com listras, faixas e estrelas em todas as telas)
+- [x] Ciclo 19 — Times reais no mercado do Empresário & clássicos (`ClubBadge` com listras, faixas e estrelas em todas as telas)
 - [x] Ciclo 20 — Upgrade visual esportivo (`PlayerCard` estilo carta, HUD de TV na partida ao vivo, "Plantão da Bola", mobile) — feito no Redesign visual de 08/12 (ver log)
 - [ ] Ciclo 21 — Arquitetura e dados do Modo 3 (Da Várzea ao Topo — Carreira de Jogador)
 - [ ] Ciclo 22 — Engine e UI completa do Modo 3 (`playerCareerStore`, card liberado no Hub, saves)
@@ -466,3 +466,21 @@ O usuário pediu "mais futebol" com crime: negociação de contratos no estilo F
 
 **Próximo passo exato (Ciclo 19):** times reais no mercado do Empresário e clássicos. Trocar os clubes compradores/sondagens do modo Empresário por clubes de `realClubs.ts` (divisão compatível com o nível do atleta), usar atletas reais de `realPlayers.ts` nas sondagens/propostas e oferecer jovens promessas reais (Sub-20/Sub-23, idade ≤ 23 e `potential` alto) para agenciar; marcar clássicos (`rivals` de `realClubs.ts`) com destaque nas partidas do Cartola (bônus de público/pressão) e garantir `ClubBadge` com listras, faixas e estrelas em todas as telas que mostram clube (tabela, copas, mercado, propostas, partida ao vivo). Regra editorial: golpes e propinas continuam só com intermediários e clubes-satélite fictícios. Opcional: completar Ferroviária, Amazonas, Guarani, CSA e Juventus-SP.
 
+
+## Ciclo 19 — Times e promessas reais no Empresário + clássicos ✅ (2026-12-08)
+
+**O que mudou para o jogador:** no Empresário, as propostas, vendas, multas pagas e subidas de divisão agora vêm de clubes reais da faixa do atleta (Estadual = Séries C e D, Série B, Série A, América do Sul = os 12 da Libertadores); a Várzea segue com times de bairro e a Europa com clubes fictícios. As jogadas de olheiro podem achar **promessas reais Sub-23** (até 23 anos, com margem de evolução) dos elencos de 2026 para agenciar, com selo "Elenco real 2026" na carta. Duas jogadas novas de olheiro: "Mapear o Sub-23 das Séries C e D" (Estadual, patente 1) e "Observar o Sub-20 da elite" (Série A, patente 3). Clube aparece com escudo nas cartas, na lista "Na mira", na carteira, nas propostas e na chave das copas do Cartola. No Cartola, clássicos famosos ganham nome (Fla-Flu, Gre-Nal, Choque-Rei, Ba-Vi, Re-Pa, Atletiba, Superclásico…) no card da rodada, na tag da partida ao vivo e nos destaques da rodada.
+
+**Construído:**
+- `src/data/agent/realMarket.ts` (novo): `REGION_REAL_DIVISIONS`, `regionOfRealClub`, `buyerClubsFor`/`pickBuyerClub` (compradores reais por região), `isRealClubName`, `frontClubFor` (clube-satélite **fictício** para dinheiro por fora), `migrateLegacyClubName` (paródias antigas como "Flamenguista FC" e "River Plateado" viram Flamengo e River Plate; as demais viram um clube real da mesma faixa, de forma estável), `realProspectsOf`, `realToAgentPlayer`, `findRealProspect` (chance por região em `REAL_SCOUT_CHANCE`: Estadual 60%, Série B 50%, Série A 80%, América do Sul 55%), `scoutForRegion` e `takenRealIds` (mesmo atleta real nunca aparece duas vezes na carteira/lista).
+- Pool de promessas reais: Série A 66, Série B 41, Séries C/D 17, sul-americanos 30 (idade ≤ 23 e potencial ≥ overall + 3). Overall real é mantido dentro da faixa da região (mín. −4, máx. +8); contrato vem do `contractUntil`; personalidade derivada do id.
+- `AgentPlayer.realId?` (tipo) e repasse para `SquadPlayer.realId` quando o seu clube compra da sua agência (`crossMode.ts`).
+- `agentStore.ts`: ofertas da janela, multa paga, `sellPlayer` e `transferUp` usam `pickBuyerClub`; jogada de olheiro usa `scoutForRegion`; normalização (`sanitizeAgent`) migra nomes de clubes antigos na carteira, na lista e nas propostas (saves antigos seguem válidos, sem apagar nada).
+- Regra editorial aplicada no Empresário: dinheiro por fora numa venda é atribuído a um clube-satélite fictício em frase separada (o clube real só aparece no negócio limpo); ficha de atleta real nunca guarda "pagamento por fora"; jogadas de marketing malandro (hype) preferem atletas inventados e, se cair num real, não o citam; manchete de conflito de interesses não cita clube nem atleta reais. Garoto gerado não pode ter nome/apelido de jogador real (sorteio refeito); "Yamal" saiu da lista de sobrenomes europeus.
+- `src/data/realClubs.ts`: `derbyName(a, b)` com 28 clássicos nomeados. Usado em `PlayRoundButton`, `MatchLiveModal`/`LiveMatchHUD` (prop `derbyLabel`) e nos destaques de `playRound`.
+- UI: `ClubTag` (escudo + nome) em `AthletesTab`; pílula "Elenco real 2026"; escudo do adversário em cada fase da chave das copas (`FootballTab`).
+- Estrelas: o `ClubBadge` já desenha estrelas para os títulos do clube do jogador; clubes reais não ganharam estrelas inventadas (não temos contagem oficial de títulos no banco).
+
+**Verificação:** `npm run build` (tsc -b + vite) sem erros. Script de checagem: cada região sorteia comprador real/fictício certo, `migrateLegacyClubName('Flamenguista FC') = Flamengo`, `derbyName('gremio','internacional') = Gre-Nal`. Playwright no dev server (senha `notaderepudio`): carreira nova do Empresário, 12 jogadas de olheiro → promessas reais (Ruan Pablo/Bahia, Andrés Gómez/Vasco, Gabriel Pfeifer/Paraná, Juan Alano/Sport, Rian Santana/Ceará) e garotos gerados em clubes reais; assinatura de 50% do passe do Rian Santana; aba Atletas com escudos e selo "Elenco real 2026"; zero erros de console.
+
+**Próximo passo exato (Ciclo 21):** tipos e dados do Modo 3 — `src/types/playerCareer.ts` (perfil do jogador, atributos, carreira, contrato, partidas, eventos de vestiário e de vida) e `src/data/playerCareer/` (origens/várzea, clubes iniciais por divisão usando `realClubs.ts`, eventos, treinos, escolhas de carreira, convocação). Jogadores e clubes reais só em mecânicas esportivas; o protagonista e os personagens de escândalo são fictícios. Ainda não ligar no Hub (isso é o Ciclo 22). Lembrete de produção: store nova persistida entra em `SEALED_KEYS` e em `progressSealWatch.ts`.

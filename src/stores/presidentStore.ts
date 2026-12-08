@@ -14,7 +14,7 @@ import { arrayOr, at, finiteOr, intInRange, mergeNumbers, recordOr } from '../li
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 import { buildRivals, divisionSeeds, isDerby, LIBERTADORES_CLUBS, realClubColors } from '../data/president/clubs'
-import { getRealClub } from '../data/realClubs'
+import { derbyName, getRealClub } from '../data/realClubs'
 import { clubStartFor } from '../lib/realClubSetup'
 import {
   ALICIAR_STRENGTH,
@@ -721,7 +721,10 @@ export const usePresidentStore = create<PresidentState>()(
           highlights.push(`⚽ ${g.scorer?.nickname ?? 'Gol contra'} ${g.minute}'`)
         }
         if (ref > 0 && chance(0.5)) highlights.push('🟨 Arbitragem "caseira" ajudou em lances capitais')
-        if (derby) highlights.push('🔥 Clássico regional')
+        if (derby) {
+          const label = derbyName(s.profile.realClubId, s.rivals.find((r) => r.id === opponentId)?.realId)
+          highlights.push(label ? `🔥 Clássico: ${label}` : '🔥 Clássico regional')
+        }
 
         // ── Copas no meio da semana (Estadual, Copa do Brasil, Libertadores)
         const cups: Partial<Record<CupId, CupState>> = { ...s.cups }

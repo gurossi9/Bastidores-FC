@@ -80,6 +80,8 @@ export type Position = 'GOL' | 'ZAG' | 'LAT' | 'VOL' | 'MEI' | 'PNT' | 'ATA'
 
 export interface AgentPlayer extends FootballTraits {
   id: string
+  /** Vínculo com o banco de jogadores reais (`src/data/realPlayers.ts`); ausente nos atletas gerados. */
+  realId?: string
   name: string
   nickname: string
   age: number

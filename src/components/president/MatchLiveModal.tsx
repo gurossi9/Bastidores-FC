@@ -1,3 +1,4 @@
+import { derbyName } from '../../data/realClubs'
 import { ArrowRightLeft, FastForward, Pause, Play, Square } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { MAX_SUBS, MENTALITIES, type Mentality } from '../../lib/matchEngine'
@@ -46,6 +47,7 @@ export function MatchLiveModal() {
   const half = match.status === 'halftime'
   const userCrest = <ClubCrest short={profile.clubShort} colors={profile.colors} size={40} />
   const oppRival = rivals.find((r) => r.id === match.opponentId)
+  const derbyLabel = derbyName(profile.realClubId, oppRival?.realId)
   const oppCrest = <RivalBadge short={match.opponentShort} color={oppRival?.color ?? '#3f3f46'} colors={oppRival?.colors} size={40} />
 
   const closeMatch = () => {
@@ -58,6 +60,7 @@ export function MatchLiveModal() {
       <div className="p-4">
         <div className="mt-9">
           <LiveMatchHUD
+            derbyLabel={derbyLabel}
             match={match}
             userShort={profile.clubShort}
             userBadge={userCrest}

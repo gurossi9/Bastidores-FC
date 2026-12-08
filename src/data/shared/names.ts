@@ -22,4 +22,4 @@ export const NICKNAMES = [
 export const SOUTH_AMERICAN_FIRST = ['Facundo', 'Matías', 'Thiago', 'Nicolás', 'Agustín', 'Santiago', 'Franco', 'Juan Cruz', 'Brian', 'Kevin']
 export const SOUTH_AMERICAN_LAST = ['González', 'Fernández', 'Rodríguez', 'Martínez', 'López', 'Suárez', 'Cabrera', 'Benítez', 'Acosta', 'Villalba']
 export const EUROPEAN_FIRST = ['João', 'Rúben', 'Diogo', 'Tiago', 'Luka', 'Mateo', 'Hugo', 'Lamine', 'Jules', 'Florian']
-export const EUROPEAN_LAST = ['Neves', 'Félix', 'Moreno', 'Kovač', 'Dubois', 'Schmidt', 'Rossi', 'Yamal', 'Silva', 'Eriksen']
+export const EUROPEAN_LAST = ['Neves', 'Félix', 'Moreno', 'Kovač', 'Dubois', 'Schmidt', 'Rossi', 'Lindqvist', 'Silva', 'Eriksen']

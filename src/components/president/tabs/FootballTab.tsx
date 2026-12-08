@@ -544,6 +544,11 @@ export function FootballTab() {
                               title={result ? `${result.opponent}${result.penalties ? ' (pênaltis)' : ''}` : undefined}
                             >
                               <div className="truncate font-semibold">{stage}</div>
+                              {result ? (
+                                <div className="my-0.5 flex justify-center">
+                                  <NamedClubBadge name={result.opponent} size={16} />
+                                </div>
+                              ) : null}
                               <div className="tabular-nums">
                                 {result ? `${result.goalsFor}×${result.goalsAgainst}${result.penalties ? ' (p)' : ''}` : '—'}
                               </div>

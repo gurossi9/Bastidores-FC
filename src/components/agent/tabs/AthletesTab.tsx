@@ -41,6 +41,16 @@ const potentialLabel = (player: AgentPlayer, olhoClinico: number): string => {
   return `${Math.max(player.overall, center - spread)}–${Math.min(99, center + spread)}`
 }
 
+/** Clube atual com escudo (cores reais quando o clube está no banco). */
+function ClubTag({ name }: { name: string }) {
+  return (
+    <span className="flex items-center gap-1">
+      <NamedClubBadge name={name} size={14} />
+      <span className="text-white/80">{name}</span>
+    </span>
+  )
+}
+
 function PlayerHeader({
   player,
   potential,
@@ -78,6 +88,7 @@ function PlayerHeader({
           {player.name} · {Math.floor(player.age)} anos
         </div>
         <div className="mt-1 flex flex-wrap gap-1">
+          {player.realId ? <Pill accent="money">Elenco real 2026</Pill> : null}
           <Pill accent="vip">{POSITION_LABELS[player.position]}</Pill>
           <Pill>{region.short}</Pill>
           <Pill accent="gold">Pot. {potential}</Pill>
@@ -257,7 +268,7 @@ export function AthletesTab({ windowOpen }: { windowOpen: boolean }) {
       <Section
         title={`Na mira (${scouted.length})`}
         icon={<Search size={14} className="text-vip" aria-hidden="true" />}
-        action={<span className="text-[11px] text-muted">Faça jogadas de olheiro para achar mais</span>}
+        action={<span className="text-[11px] text-muted">Jogadas de olheiro nas Séries A–D e na América do Sul trazem promessas reais</span>}
       >
         {scouted.length === 0 ? (
           <EmptyState
@@ -290,7 +301,7 @@ export function AthletesTab({ windowOpen }: { windowOpen: boolean }) {
                     </button>
                   </div>
                   <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted">
-                    <span>{sp.player.club}</span>
+                    <ClubTag name={sp.player.club} />
                     <span>Valor {formatCompactMoney(value)}</span>
                     <span>Luvas {formatCompactMoney(sp.signingFee)}</span>
                     <span className="flex items-center gap-1">
@@ -381,7 +392,7 @@ export function AthletesTab({ windowOpen }: { windowOpen: boolean }) {
                   </div>
                   </PlayerHeader>
                   <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted">
-                    <span>{p.club}</span>
+                    <ClubTag name={p.club} />
                     <span>{p.ownership}% do passe</span>
                     <span>Valor total {formatCompactMoney(value)}</span>
                     <span className={p.contractYears <= 1 ? 'font-semibold text-crisis' : ''}>

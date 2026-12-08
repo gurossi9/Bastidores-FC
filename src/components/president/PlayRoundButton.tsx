@@ -1,5 +1,6 @@
 import { Play, Radio } from 'lucide-react'
 import { isDerby } from '../../data/president/clubs'
+import { derbyName } from '../../data/realClubs'
 import { ROUNDS_PER_SEASON } from '../../data/president/divisions'
 import { USER_CLUB_ID } from '../../lib/presidentEngine'
 import { usePresidentStore } from '../../stores/presidentStore'
@@ -14,6 +15,7 @@ export function PlayRoundButton() {
   const rivals = usePresidentStore((s) => s.rivals)
   const crises = usePresidentStore((s) => s.crises.length)
   const gameOver = usePresidentStore((s) => s.gameOver)
+  const realClubId = usePresidentStore((s) => s.profile?.realClubId)
   const refereeRounds = usePresidentStore((s) => s.refereeRounds)
   const playRound = usePresidentStore((s) => s.playRound)
   const startLiveMatch = usePresidentStore((s) => s.startLiveMatch)
@@ -22,6 +24,7 @@ export function PlayRoundButton() {
   const opponentId = fixture ? (fixture.home === USER_CLUB_ID ? fixture.away : fixture.home) : null
   const opponent = rivals.find((r) => r.id === opponentId)
   const derby = opponentId ? isDerby(rivals, opponentId) : false
+  const derbyLabel = derby ? derbyName(realClubId, opponent?.realId) : null
   const home = fixture?.home === USER_CLUB_ID
 
   return (
@@ -29,7 +32,7 @@ export function PlayRoundButton() {
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
           <div className="text-[11px] font-semibold tracking-widest text-gold uppercase">
-            Rodada {Math.min(round, ROUNDS_PER_SEASON)} · {home ? 'em casa' : 'fora'} {derby ? '· CLÁSSICO' : ''}
+            Rodada {Math.min(round, ROUNDS_PER_SEASON)} · {home ? 'em casa' : 'fora'} {derby ? `· CLÁSSICO${derbyLabel ? ` · ${derbyLabel.toUpperCase()}` : ''}` : ''}
           </div>
           <div className="mt-1 flex items-center gap-2">
             {opponent ? <RivalBadge short={opponent.short} color={opponent.color} colors={opponent.colors} /> : null}

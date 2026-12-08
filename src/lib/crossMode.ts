@@ -47,6 +47,7 @@ export const agentToSquadPlayer = (p: AgentPlayer, agencyName: string): SquadPla
   const workRate = p.personality === 'racudo' ? 0.95 : p.personality === 'vaidoso' || p.personality === 'baladeiro' ? 0.75 : 0.85
   return {
     id: uid('sq'),
+    ...(p.realId ? { realId: p.realId } : {}),
     name: p.name,
     nickname: p.nickname,
     age: Math.floor(p.age),
