@@ -664,3 +664,14 @@ O usuário pediu "mais futebol" com crime: negociação de contratos no estilo F
 **Verificação:** `npm run build` sem erros; Playwright (390 px e 1280 px) percorreu os dois tours inteiros, conferiu pular com confirmação, bônus entregue uma vez, persistência após recarregar e abertura do manual, sem erros de console.
 
 **Próximo passo exato (Ciclo 26B):** (1) revisar textos e balanceamento do Modo 1 com a simulação de 3 temporadas; (2) completar elencos parciais se houver fonte confirmada; (3) opcional: tours curtos para os Modos 3 e 4.
+
+
+## Ciclo 26B — Ritmo de patentes do Empresário ✅ parcial (2026-12-08)
+
+**Para o jogador:** subir de patente no Modo 1 fica mais rápido. Uma simulação de 60 min com um bot pela `agentStore` (jogadas, empresas, venda de atletas) chegou só a ~1.300 de prestígio, longe dos 2.500 do Empresário Série B. Limites agora: Agente Local 400, Empresário Série B 1.800 (antes 2.500), Tubarão da Série A 8.000 (antes 12.000), Superagente FIFA 35.000 (antes 50.000). Saves antigos só sobem de patente mais cedo, nada é perdido.
+
+**Arquivos:** `src/data/agent/ranks.ts`.
+
+**Verificação:** `npm run build` sem erros. O bot era simples e não representa um jogador ativo; teste no navegador não repetido (mudança só em dados). Elencos parciais (Ferroviária, Amazonas, Guarani, CSA, Juventus-SP, Santo André, Rio Branco-AC) seguem pendentes: nenhuma fonte confirmada pesquisada neste ciclo.
+
+**Próximo passo exato (Ciclo 26C):** (1) revisar textos das jogadas e eventos do Modo 1 e o ritmo de caixa limpo/sujo (empresas de lavagem só pagam depois de ~15 min); (2) completar elencos parciais com fonte confirmada; (3) opcional: tours curtos para os Modos 3 e 4.

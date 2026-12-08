@@ -4,9 +4,9 @@ import { first } from '../../lib/safe'
 export const AGENT_RANKS: AgentRank[] = [
   { id: 'olheiro-varzea', index: 0, name: 'Olheiro de Várzea', minPrestige: 0 },
   { id: 'agente-local', index: 1, name: 'Agente Local', minPrestige: 400 },
-  { id: 'empresario-serie-b', index: 2, name: 'Empresário Série B', minPrestige: 2500 },
-  { id: 'tubarao-serie-a', index: 3, name: 'Tubarão da Série A', minPrestige: 12000 },
-  { id: 'superagente-fifa', index: 4, name: 'Superagente FIFA', minPrestige: 50000 },
+  { id: 'empresario-serie-b', index: 2, name: 'Empresário Série B', minPrestige: 1800 },
+  { id: 'tubarao-serie-a', index: 3, name: 'Tubarão da Série A', minPrestige: 8000 },
+  { id: 'superagente-fifa', index: 4, name: 'Superagente FIFA', minPrestige: 35000 },
 ]
 
 /** Escala monetária por patente, usada em eventos aleatórios e custos genéricos. */
