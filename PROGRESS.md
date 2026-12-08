@@ -5,7 +5,7 @@ Arquivo de rastreio entre execuções. Leia antes de começar qualquer ciclo e a
 ## Estado atual
 
 - **Último ciclo concluído:** Ciclo 18 — Banco de clubes reais (2026-12-08)
-- **Próximo ciclo:** **Ciclo 19 — Times reais no mercado do Empresário & clássicos (escudos detalhados)**
+- **Próximo ciclo:** **Ciclo 18B — Elencos reais da Série A (Transfermarkt)**
 - **Build:** `npm run build` passando sem erros de TypeScript
 
 ## Roadmap
@@ -28,6 +28,9 @@ Arquivo de rastreio entre execuções. Leia antes de começar qualquer ciclo e a
 - [x] Ciclo 16 — Copas (Estadual, Copa do Brasil, Libertadores)
 - [x] Ciclo 17 — Crime fora de campo e consequências
 - [x] Ciclo 18 — Banco de dados de times reais (Séries A–D & Libertadores) integrado ao Cartola
+- [ ] Ciclo 18B — Elencos reais da Série A: `src/data/realPlayersSerieA.ts` (20+ jogadores por clube, base Transfermarkt 2026)
+- [ ] Ciclo 18C — Elencos reais da Série B: `src/data/realPlayersSerieB.ts` (20+ jogadores por clube)
+- [ ] Ciclo 18D — Elencos reais das Séries C, D e sul-americanos: `src/data/realPlayersLowerAndSouthAmerica.ts` (14–18 por clube) + índice `src/data/realPlayers.ts` (`getPlayersByClub`, `getFreeAgents`, `searchRealPlayers`)
 - [ ] Ciclo 19 — Times reais no mercado do Empresário & clássicos (`ClubBadge` com listras, faixas e estrelas em todas as telas)
 - [ ] Ciclo 20 — Upgrade visual esportivo (`PlayerCard` estilo carta, HUD de TV na partida ao vivo, "Plantão da Bola", mobile)
 - [ ] Ciclo 21 — Arquitetura e dados do Modo 3 (Da Várzea ao Topo — Carreira de Jogador)
@@ -35,6 +38,8 @@ Arquivo de rastreio entre execuções. Leia antes de começar qualquer ciclo e a
 - [ ] Ciclo 23 — Arquitetura e dados do Modo 4 (Rei da Arquibancada — Torcida Organizada)
 - [ ] Ciclo 24 — Engine e UI completa do Modo 4 (`ultrasStore`, 4º card no Hub, saves e conquistas)
 - [ ] Ciclos 25+ — Polimento final & expansão (auditoria de tipos, balanceamento entre os 4 modos, conquistas cruzadas)
+
+**Elencos reais (diretriz de 08/12):** cada jogador real em `RealPlayer` com `id`, `name`, `fullName`, `clubId`, `position` (GOL, ZAG, LD, LE, VOL, MC, MEI, PD, PE, ATA), `age`, `nationality`, `marketValue` (R$, convertido do Transfermarkt), `overall`/`potential` (proporcionais a valor, idade e status), `contractUntil`, `salary` (mensal estimado). Cartola: ao assumir clube real, começa com o elenco real (folha e contratos), mercado com jogadores reais de outros clubes. Empresário: atletas reais nas sondagens/propostas e jovens promessas reais (Sub-20/Sub-23) para agenciar. Jogadores reais só em mecânicas esportivas legítimas (partidas, lesões esportivas, treinos, transferências, renovações, convocação); crimes e escândalos só com personagens fictícios. Dados vêm de pesquisa (Transfermarkt ou outra fonte pública); não inventar jogadores: se não der para confirmar um nome, completar o elenco com atletas gerados (fictícios) e registrar no PROGRESS.md.
 
 **Regra editorial (clubes reais):** nomes, estádios, cores e rivalidades reais em tabela, copas, mercado e escolha de clube. Golpes, esquemas e escândalos criminais ficam com entidades fictícias (consultorias de fachada, clubes-satélite, intermediários genéricos).
 
@@ -325,4 +330,4 @@ O usuário pediu "mais futebol" com crime: negociação de contratos no estilo F
 - Verificação: `npm run build` sem erros; simulação de 3 temporadas com Flamengo, Vasco, Corinthians, Juventude, Portuguesa, Sport, Náutico e clube próprio sem travas; teste Playwright da posse com o Flamengo e rodada simulada sem erros de console.
 - Observação para o balanceamento (Ciclo 25+): a economia da Série A (bilheteria de estádio grande) enche o cofre rápido para quem já começa na elite.
 
-**Próximo passo exato (Ciclo 19):** usar os clubes reais no Modo Empresário (propostas de compra/empréstimo de clubes reais da Série A/B e europeus fictícios ou reais só como destino, sondagens da imprensa citando clubes e rivalidades) e evoluir o `ClubBadge` com estrelas de títulos, exibindo-o em propostas, cabeçalhos e tabelas de todos os modos.
+**Próximo passo exato (Ciclo 18B):** elencos reais da Série A (ver diretriz acima). Depois, Ciclo 19: usar os clubes reais no Modo Empresário (propostas de compra/empréstimo de clubes reais da Série A/B e europeus fictícios ou reais só como destino, sondagens da imprensa citando clubes e rivalidades) e evoluir o `ClubBadge` com estrelas de títulos, exibindo-o em propostas, cabeçalhos e tabelas de todos os modos.
