@@ -675,3 +675,14 @@ O usuário pediu "mais futebol" com crime: negociação de contratos no estilo F
 **Verificação:** `npm run build` sem erros. O bot era simples e não representa um jogador ativo; teste no navegador não repetido (mudança só em dados). Elencos parciais (Ferroviária, Amazonas, Guarani, CSA, Juventus-SP, Santo André, Rio Branco-AC) seguem pendentes: nenhuma fonte confirmada pesquisada neste ciclo.
 
 **Próximo passo exato (Ciclo 26C):** (1) revisar textos das jogadas e eventos do Modo 1 e o ritmo de caixa limpo/sujo (empresas de lavagem só pagam depois de ~15 min); (2) completar elencos parciais com fonte confirmada; (3) opcional: tours curtos para os Modos 3 e 4.
+
+
+## Ciclo 26C — Ritmo de caixa das empresas do Empresário ✅ parcial (2026-12-08)
+
+**Para o jogador:** as duas primeiras empresas (Escolinha de Futebol e Assessoria de Imprensa) passam a render mais renda limpa por minuto (Escolinha 25 → 60, Assessoria 150 → 300 por nível), encurtando o retorno do investimento inicial de ~4 h para ~1,7 h na Escolinha. Taxas de lavagem e demais empresas inalteradas. Saves antigos só ganham mais renda, nada é perdido.
+
+**Arquivos:** `src/data/agent/businesses.ts`.
+
+**Verificação:** `npm run build` sem erros; mudança só em dados, sem teste de navegador. Elencos parciais (Ferroviária, Amazonas, Guarani, CSA, Juventus-SP, Santo André, Rio Branco-AC) seguem pendentes: sem fonte confirmada pesquisada.
+
+**Próximo passo exato (Ciclo 26D):** (1) revisar textos das jogadas e eventos do Modo 1; (2) completar elencos parciais com fonte confirmada; (3) opcional: tours curtos para os Modos 3 e 4.
