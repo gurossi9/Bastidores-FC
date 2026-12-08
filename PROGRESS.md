@@ -4,8 +4,8 @@ Arquivo de rastreio entre execuções. Leia antes de começar qualquer ciclo e a
 
 ## Estado atual
 
-- **Último ciclo concluído:** Ciclo 19 — Times e promessas reais no Empresário + clássicos com nome (2026-12-08)
-- **Próximo ciclo:** **Ciclo 21 — Arquitetura e dados do Modo 3 (Da Várzea ao Topo)** (o Ciclo 20 já foi feito no redesign)
+- **Último ciclo concluído:** Ciclo 21 — Tipos e dados do Modo 3 (Da Várzea ao Topo) (2026-12-08)
+- **Próximo ciclo:** **Ciclo 22 — Engine e UI completa do Modo 3** (`playerCareerStore`, card liberado no Hub, saves)
 - **Build:** `npm run build` passando sem erros de TypeScript
 
 ## Roadmap
@@ -33,7 +33,7 @@ Arquivo de rastreio entre execuções. Leia antes de começar qualquer ciclo e a
 - [x] Ciclo 18D — Elencos reais das Séries C, D e sul-americanos: `src/data/realPlayersLowerAndSouthAmerica.ts` (14–18 por clube) + índice `src/data/realPlayers.ts` (`getPlayersByClub`, `getFreeAgents`, `searchRealPlayers`) — parte 1 (Série C 2026 com 269 reais e 12 sul-americanos com 200) e parte 2 (Série D 2026 com 372 reais em 23 clubes)
 - [x] Ciclo 19 — Times reais no mercado do Empresário & clássicos (`ClubBadge` com listras, faixas e estrelas em todas as telas)
 - [x] Ciclo 20 — Upgrade visual esportivo (`PlayerCard` estilo carta, HUD de TV na partida ao vivo, "Plantão da Bola", mobile) — feito no Redesign visual de 08/12 (ver log)
-- [ ] Ciclo 21 — Arquitetura e dados do Modo 3 (Da Várzea ao Topo — Carreira de Jogador)
+- [x] Ciclo 21 — Arquitetura e dados do Modo 3 (Da Várzea ao Topo — Carreira de Jogador)
 - [ ] Ciclo 22 — Engine e UI completa do Modo 3 (`playerCareerStore`, card liberado no Hub, saves)
 - [ ] Ciclo 23 — Arquitetura e dados do Modo 4 (Rei da Arquibancada — Torcida Organizada)
 - [ ] Ciclo 24 — Engine e UI completa do Modo 4 (`ultrasStore`, 4º card no Hub, saves e conquistas)
@@ -96,7 +96,8 @@ Cores do tema (classes Tailwind): `bg-bg` #07090e, `bg-card` (translúcido), `bo
 src/
   App.tsx                     roteamento por tela (sharedStore.screen)
   index.css                   tema Tailwind, fundo, animações
-  types/                      game.ts, agent.ts, president.ts
+  types/                      game.ts, agent.ts, president.ts, clubs.ts, football.ts, playerCareer.ts (Modo 3)
+  data/playerCareer/          dados do Modo 3 (patamares, origens, clubes, treinos, vida, marketing, carreira, eventos)
   data/shared/modes.ts        definição dos 4 modos (disponível/bloqueado, mecânicas de prévia)
   data/agent/ranks.ts         patentes, recursos e atributos iniciais do Empresário
   data/president/divisions.ts divisões, recursos iniciais, cores e clubes sugeridos
@@ -484,3 +485,26 @@ O usuário pediu "mais futebol" com crime: negociação de contratos no estilo F
 **Verificação:** `npm run build` (tsc -b + vite) sem erros. Script de checagem: cada região sorteia comprador real/fictício certo, `migrateLegacyClubName('Flamenguista FC') = Flamengo`, `derbyName('gremio','internacional') = Gre-Nal`. Playwright no dev server (senha `notaderepudio`): carreira nova do Empresário, 12 jogadas de olheiro → promessas reais (Ruan Pablo/Bahia, Andrés Gómez/Vasco, Gabriel Pfeifer/Paraná, Juan Alano/Sport, Rian Santana/Ceará) e garotos gerados em clubes reais; assinatura de 50% do passe do Rian Santana; aba Atletas com escudos e selo "Elenco real 2026"; zero erros de console.
 
 **Próximo passo exato (Ciclo 21):** tipos e dados do Modo 3 — `src/types/playerCareer.ts` (perfil do jogador, atributos, carreira, contrato, partidas, eventos de vestiário e de vida) e `src/data/playerCareer/` (origens/várzea, clubes iniciais por divisão usando `realClubs.ts`, eventos, treinos, escolhas de carreira, convocação). Jogadores e clubes reais só em mecânicas esportivas; o protagonista e os personagens de escândalo são fictícios. Ainda não ligar no Hub (isso é o Ciclo 22). Lembrete de produção: store nova persistida entra em `SEALED_KEYS` e em `progressSealWatch.ts`.
+
+
+## Ciclo 21 — Tipos e dados do Modo 3 (Da Várzea ao Topo) ✅ (2026-12-08)
+
+**O que mudou para o jogador:** ainda nada visível (o card do Modo 3 segue bloqueado no Hub, como previsto). Este ciclo monta toda a base de regras e conteúdo da carreira de jogador, para o Ciclo 22 ligar a engine e as telas.
+
+**Construído:**
+- `src/types/playerCareer.ts`: patamares (`CareerTierId`: várzea, base, Série D, C, B, A, sul-americano, Europa), perfil do protagonista (nome fictício, apelido, posição, pé, origem, personalidade, camisa, comemoração), `CareerStatus` (energia, condição, moral, fama, disciplina, relação com técnico/elenco/torcida), `CareerClubRef` (clube real por id do `REAL_CLUBS` ou fictício), contrato (papel no elenco, salário, multa, luvas, bônus por gol, imagem, empréstimo), estatística por temporada, lesão, relatório de partida, treino, folga, balada, compras, patrocínio, redes sociais, comemoração, decisões de carreira, empresários, peneiras, convocação, eventos com escolhas e risco, marcos, notícias, propostas e o estado salvo completo `PlayerCareerState` (com `version`, para a migração do Ciclo 22).
+- `src/data/playerCareer/` (exportado por `index.ts`):
+  - `tiers.ts`: 8 patamares com faixa de overall, salário (mesma escala R$ dos elencos reais), partidas e semanas por temporada, fama por boa atuação, teto de fama e overall que chama o olheiro do patamar seguinte; `referenceSalary`, `expectedRole`, `tierAtLeast`, idades de declínio (31) e limite (40).
+  - `origins.ts`: 7 origens (Terrão da Zona Leste-SP, Quadra da comunidade-RJ, Futebol de praia-PE, Interior gaúcho-RS, Comunidade ribeirinha-PA, Society do cerrado-GO, Escolinha de condomínio-MG), cada uma com vantagem, desvantagem, bônus de atributos/status, dinheiro inicial, personalidades e 3 times de várzea fictícios (21 no total); `startingAttributes` (overall inicial 38–42 em todas as posições), `startingStatus`, `ORIGIN_POTENTIAL_BONUS`.
+  - `clubs.ts`: `realClubRef`, `clubsForCareerTier` (clubes reais das Séries A–D e sul-americanos; Europa com 10 clubes fictícios sem paródia), `academyClubsFor` (peneira em clubes reais do estado da origem e vizinhos), 4 peneiras com `trialChance`, `careerTeammates` (companheiros reais via `getPlayersByClub`), `careerRivalOf`, e `careerOverall` por pesos de posição.
+  - `training.ts`: 12 treinos extras (técnico, físico, tático, mental, recuperação) com ganho, energia, risco de lesão e custo; fatores de idade e de distância do potencial; 4 folgas (descanso, família, supletivo, inglês).
+  - `lifestyle.ts`: 6 baladas (do churrasco na laje ao clube exclusivo europeu) com risco de escândalo; 13 compras/investimentos (casa da mãe, carro, fisioterapeuta particular, escolinha própria etc.).
+  - `marketing.ts`: 8 patrocinadores fictícios (inclui casa de apostas fictícia que derruba a disciplina), 6 ações de redes sociais e 7 comemorações.
+  - `career.ts`: 8 decisões de carreira (renovar, forçar saída, empréstimo, aceitar reserva, testar mercado, jurar amor, trocar empresário, pendurar as chuteiras), 5 empresários fictícios (do Tio Nenê ao superagente), convocação Sub-17/Sub-20/Olímpica/principal por critério esportivo, 17 marcos.
+  - `events.ts`: 26 eventos de vestiário, vida, família, balada, imprensa, redes, mercado e saúde, com 2–3 escolhas, risco sorteado, condições (patamar, idade, fama, disciplina, seguidores, contrato, bandeiras) e cooldown; `isCareerEventEligible`, `pickCareerEvent`, `careerEventCooldownAfter`.
+- Regra editorial: protagonista, técnicos, colegas, empresários, intermediários, influencers e jornalistas dos eventos são inventados; dinheiro por fora, doping, operação policial e camarote suspeito só com personagens fictícios. Clubes e jogadores reais aparecem só em peneira, contrato, elenco, rival e partidas.
+
+**Verificação:** `npm run build` (tsc -b + vite) sem erros. Checagem no dev server via Playwright (`import('/src/data/playerCareer/index.ts')`): nenhum id duplicado (eventos, escolhas, treinos, itens, patrocinadores, times de várzea); clubes por patamar (base 60, D 25, C 20, B 20, A 20, sul-americanos 12, Europa 10, várzea 21); peneiras por origem com clubes reais coerentes (Zona Leste: Palmeiras/Corinthians/São Paulo na Série A; ribeirinho: Paysandu/Tuna Luso/Amazonas na regional); bandeiras de empresário apontam para empresários existentes; 4 eventos elegíveis para um garoto de 15 anos na várzea e 22 para um titular da Série A; companheiros reais carregados (25 no primeiro clube da A) e rival do Flamengo = Vasco; zero erros de console.
+
+**Próximo passo exato (Ciclo 22):** engine e UI do Modo 3. Criar `src/stores/playerCareerStore.ts` (persistido em `bastidores-fc:player`, `sanitizePlayerCareer` com migração por `version`, textos por `sanitizeText`) com: início de carreira (nome, apelido, posição, pé, origem → `startingAttributes`/`startingStatus`, time de várzea), turno semanal (agenda com treinos/folgas/balada/redes gastando energia, partida da semana com nota/gols pelo overall, papel e adversário real do patamar via `clubsForCareerTier`, lesões, evento sorteado por `pickCareerEvent`), peneiras (`academyClubsFor` + `trialChance`), janela de propostas de clubes reais (e Europa fictícia), contrato/renovação/decisões, patrocínios, compras, convocação, virada de temporada (idade, histórico, declínio a partir de 31) e aposentadoria. UI em `src/components/player/` reaproveitando `PlayerCard`, `ClubBadge`, `StatBar`, `NewsTicker` e `.glass`; mudar `player` para `available` em `GAME_MODES`, `case` no `App.tsx`, campo `player` no `SaveFile`/`saveSystem` (3 slots, JSON assinado), chave nova em `SEALED_KEYS` e store em `progressSealWatch.ts`, dinheiro novo em `MONEY_KEYS`, e conquistas do modo a partir de `CAREER_MILESTONES`.
+
