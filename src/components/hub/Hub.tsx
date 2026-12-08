@@ -11,6 +11,8 @@ import { getAgentRank } from '../../data/agent/ranks'
 import { DIVISIONS } from '../../data/president/divisions'
 import { useAgentStore } from '../../stores/agentStore'
 import { usePresidentStore } from '../../stores/presidentStore'
+import { usePlayerCareerStore } from '../../stores/playerCareerStore'
+import { getCareerTier } from '../../data/playerCareer/tiers'
 import { useSharedStore } from '../../stores/sharedStore'
 import type { GameModeId } from '../../types/game'
 import { LockedPreviewModal } from './LockedPreviewModal'
@@ -31,6 +33,11 @@ export function Hub() {
   const presidentOver = usePresidentStore((s) => s.gameOver)
   const agentNews = useAgentStore((s) => s.news)
   const presidentNews = usePresidentStore((s) => s.news)
+  const playerProfile = usePlayerCareerStore((s) => s.profile)
+  const playerTier = usePlayerCareerStore((s) => s.tier)
+  const playerClub = usePlayerCareerStore((s) => s.contract?.club.name ?? null)
+  const playerRetired = usePlayerCareerStore((s) => s.retired)
+  const playerNews = usePlayerCareerStore((s) => s.news)
   const soundEnabled = useSharedStore((s) => s.soundEnabled)
   const toggleSound = useSharedStore((s) => s.toggleSound)
   const achievements = useSharedStore((s) => Object.keys(s.achievements).length)
@@ -40,8 +47,10 @@ export function Hub() {
     const p = presidentNews[i]
     if (a) ticker.push({ id: a.id, text: a.headline, tone: a.tone })
     if (p) ticker.push({ id: p.id, text: p.headline, tone: p.tone })
+    const j = playerNews[i]
+    if (j) ticker.push({ id: j.id, text: j.text, tone: j.tone })
   }
-  const saves = (agentProfile ? 1 : 0) + (presidentProfile ? 1 : 0)
+  const saves = (agentProfile ? 1 : 0) + (presidentProfile ? 1 : 0) + (playerProfile ? 1 : 0)
   const authStatus = useAuthStore((s) => s.status)
   const guestChosen = useAuthStore((s) => s.guestChosen)
   const openAuth = useAuthStore((s) => s.openModal)
@@ -59,6 +68,10 @@ export function Hub() {
       const div = DIVISIONS.find((d) => d.id === division)
       if (presidentOver) return `${presidentProfile.clubName} · gestão encerrada`
       return `${presidentProfile.clubName} · ${div?.short ?? ''} · Temporada ${season}`
+    }
+    if (id === 'player' && playerProfile) {
+      if (playerRetired) return `${playerProfile.nickname} · aposentado`
+      return `${playerProfile.nickname} · ${playerClub ?? getCareerTier(playerTier).short} · ${playerProfile.age} anos`
     }
     return null
   }

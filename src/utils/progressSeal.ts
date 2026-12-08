@@ -10,7 +10,13 @@ import { sha256HexSync } from './saveSecurity'
 
 const SEAL_KEY = 'bastidores-fc:seal'
 const SEAL_SALT = 'bastidores-fc::selo-progresso::v1'
-export const SEALED_KEYS = ['bastidores-fc:shared', 'bastidores-fc:agent', 'bastidores-fc:president'] as const
+/** Chaves dos três primeiros modos: entram sempre no selo (mesmo vazias), como antes do Ciclo 22. */
+const LEGACY_SEALED_KEYS = ['bastidores-fc:shared', 'bastidores-fc:agent', 'bastidores-fc:president'] as const
+/**
+ * Chaves seladas. As novas (Modo 3 em diante) só entram no cálculo quando têm conteúdo, para que o
+ * selo de quem ainda não abriu o modo novo continue idêntico ao gravado pela versão anterior.
+ */
+export const SEALED_KEYS = [...LEGACY_SEALED_KEYS, 'bastidores-fc:player'] as const
 
 interface SealRecord {
   hash: string
@@ -25,7 +31,10 @@ const readRaw = (key: string): string => {
   }
 }
 
-const currentHash = (): string => sha256HexSync(`${SEAL_SALT}|${SEALED_KEYS.map((k) => `${k}=${readRaw(k)}`).join('\n')}`)
+const sealedEntries = (): string[] =>
+  SEALED_KEYS.filter((k) => (LEGACY_SEALED_KEYS as readonly string[]).includes(k) || readRaw(k) !== '').map((k) => `${k}=${readRaw(k)}`)
+
+const currentHash = (): string => sha256HexSync(`${SEAL_SALT}|${sealedEntries().join('\n')}`)
 
 const readSeal = (): SealRecord | null => {
   try {

@@ -7,6 +7,8 @@ import {
   usePresidentStore,
   type PresidentPersistedState,
 } from '../stores/presidentStore'
+import { PLAYER_DEFAULTS, selectPlayerPersisted, usePlayerCareerStore, type PlayerCareerPersistedState } from '../stores/playerCareerStore'
+import { getCareerTier } from '../data/playerCareer/tiers'
 import { SHARED_DEFAULTS, useSharedStore, type SharedPersistedState } from '../stores/sharedStore'
 import type { SaveFile } from '../types/game'
 import { clearTamper, isProgressTampered } from '../utils/progressSeal'
@@ -51,6 +53,7 @@ export const buildSaveFile = (): SaveFile => {
     shared: sharedData,
     agent: selectAgentPersisted(useAgentStore.getState()),
     president: selectPresidentPersisted(usePresidentStore.getState()),
+    player: selectPlayerPersisted(usePlayerCareerStore.getState()),
   }
 }
 
@@ -67,6 +70,16 @@ export const describeSave = (save: SaveFile): string => {
       div = ''
     }
     parts.push(`${president.profile.clubName}${div ? ` (${div}, T${president.season})` : ''}`)
+  }
+  const player = isRecord(save.player) ? (save.player as unknown as PlayerCareerPersistedState) : null
+  if (player?.profile) {
+    let tier = ''
+    try {
+      tier = getCareerTier(player.tier).short
+    } catch {
+      tier = ''
+    }
+    parts.push(`${player.profile.nickname}${tier ? ` (${tier}, ${player.profile.age} anos)` : ''}`)
   }
   return parts.length ? parts.join(' · ') : 'Sem carreiras iniciadas'
 }
@@ -114,6 +127,7 @@ const applySave = (parsed: unknown): ImportResult => {
   const shared = isRecord(parsed.shared) ? parsed.shared : {}
   const agent = isRecord(parsed.agent) ? parsed.agent : {}
   const president = isRecord(parsed.president) ? parsed.president : {}
+  const player = isRecord(parsed.player) ? parsed.player : {}
   const presidentData = { ...PRESIDENT_DEFAULTS, ...president } as PresidentPersistedState
   // Saves da v1 não tinham calendário: a gestão do presidente precisa recomeçar.
   if (!Array.isArray(presidentData.fixtures) || presidentData.fixtures.length === 0) presidentData.profile = null
@@ -121,6 +135,7 @@ const applySave = (parsed: unknown): ImportResult => {
   useSharedStore.getState().hydrateShared({ ...SHARED_DEFAULTS, ...shared, screen: 'hub' } as SharedPersistedState)
   useAgentStore.getState().hydrateAgent({ ...AGENT_DEFAULTS, ...agent } as AgentPersistedState)
   usePresidentStore.getState().hydratePresident(presidentData)
+  usePlayerCareerStore.getState().hydratePlayer({ ...PLAYER_DEFAULTS, ...player } as PlayerCareerPersistedState)
   clearTamper()
   return { ok: true }
 }
@@ -260,6 +275,7 @@ export const wipeLocalGameData = (): void => {
 export const resetAllProgress = (): void => {
   useAgentStore.getState().resetCareer()
   usePresidentStore.getState().resetCareer()
+  usePlayerCareerStore.getState().resetCareer()
   useSharedStore.getState().hydrateShared({ ...SHARED_DEFAULTS })
   clearTamper()
 }

@@ -541,4 +541,12 @@ export interface PlayerCareerState {
   lastMatch: CareerMatchReport | null
   news: CareerNewsItem[]
   retired: boolean
+  /** Semanas jogadas na carreira inteira (relógio absoluto para cooldowns). */
+  totalWeeks: number
+  /** Compromissos já feitos na semana atual (`treino:<id>`, `balada:<id>`, `redes:<id>`...). */
+  weekDone: string[]
+  /** Semana absoluta a partir da qual pode tentar outra peneira. */
+  trialCooldownUntil: number
+  /** Semana absoluta em que cada decisão de carreira volta a ficar disponível. */
+  decisionCooldowns: Record<string, number>
 }

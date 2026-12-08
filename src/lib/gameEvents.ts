@@ -1,6 +1,7 @@
 import { ACHIEVEMENTS } from '../data/shared/achievements'
 import { selectAgentPersisted, useAgentStore } from '../stores/agentStore'
 import { selectPresidentPersisted, usePresidentStore } from '../stores/presidentStore'
+import { selectPlayerPersisted, usePlayerCareerStore } from '../stores/playerCareerStore'
 import { useSharedStore } from '../stores/sharedStore'
 import { useToastStore } from '../stores/toastStore'
 import { recentPointer, trackPointer, useFeedbackStore, type HeadlineFlash } from '../stores/feedbackStore'
@@ -15,6 +16,7 @@ const checkAchievements = (silent: boolean): void => {
   const ctx = {
     agent: selectAgentPersisted(useAgentStore.getState()),
     president: selectPresidentPersisted(usePresidentStore.getState()),
+    player: selectPlayerPersisted(usePlayerCareerStore.getState()),
   }
   const shared = useSharedStore.getState()
   for (const a of ACHIEVEMENTS) {
@@ -218,10 +220,48 @@ export const startGameEvents = (): (() => void) => {
     checkAchievements(false)
   })
 
+  const PLAYER_FLOATS: FloatSpec[] = [
+    { key: 'cash', label: '', accent: 'money', money: true },
+    { key: 'energia', label: 'Energia', accent: 'vip' },
+    { key: 'fama', label: 'Fama', accent: 'gold' },
+    { key: 'moral', label: 'Moral', accent: 'money' },
+  ]
+  const unsubPlayer = usePlayerCareerStore.subscribe((s, prev) => {
+    if (s.profile && prev.profile) {
+      spawnFloats(floatsFor({ cash: prev.cash, ...prev.status }, { cash: s.cash, ...s.status }, PLAYER_FLOATS))
+      const name = s.profile.nickname
+      if (s.lastMatch && s.lastMatch !== prev.lastMatch) {
+        const m = s.lastMatch
+        playSound('whistle')
+        window.setTimeout(() => playSound(m.goals > 0 || m.goalsFor > m.goalsAgainst ? 'cheer' : m.goalsFor < m.goalsAgainst ? 'boo' : 'click'), 550)
+      }
+      if (s.contract && s.contract.club.id !== prev.contract?.club.id) {
+        playSound('camera')
+        flash({
+          style: 'jornal',
+          kicker: s.contract.loanFrom ? 'Empréstimo' : prev.tier === 'varzea' ? 'Aprovado na peneira' : 'Mercado da bola',
+          headline: `${name} é do ${s.contract.club.name}`,
+          sub: prev.tier === 'varzea' ? 'Do terrão para o alojamento: a família chora na porta do CT.' : 'Apresentação com camisa nova, foto com a diretoria e entrevista coletiva.',
+          tone: 'good',
+        })
+      }
+      if (s.nationalTeam.caps > prev.nationalTeam.caps) {
+        playSound('fanfare')
+        flash({ style: 'urgente', kicker: 'Seleção Brasileira', headline: `${name} é convocado!`, sub: 'O nome dele aparece na lista e o bairro inteiro solta rojão.', tone: 'good' })
+      }
+      if (s.retired && !prev.retired) {
+        flash({ style: 'jornal', kicker: 'Fim de uma era', headline: `${name} pendura as chuteiras`, sub: 'Jogo de despedida, faixa na arquibancada e lágrimas no gramado.', tone: 'neutral' })
+      }
+      if (s.pendingEvent && !prev.pendingEvent) playSound('camera')
+    }
+    checkAchievements(false)
+  })
+
   return () => {
     stopPointer()
     unsubAgent()
     unsubPresident()
+    unsubPlayer()
     started = false
   }
 }

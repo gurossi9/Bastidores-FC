@@ -46,11 +46,11 @@ export const GAME_MODES: GameModeDefinition[] = [
     tagline: 'Carreira de jogador: do terrão ao Maracanã lotado.',
     description:
       'Viva a carreira de um garoto da várzea: treinos, peneiras, baladas que custam caro, contratos, marketing pessoal e a escolha entre o craque e a celebridade.',
-    availability: 'locked',
-    badge: 'Em breve · Expansão 1',
+    availability: 'available',
+    badge: 'Modo 3 · Novo',
     accent: 'vip',
     icon: 'shirt',
-    highlights: ['Treinos', 'Baladas', 'Contratos', 'Marketing'],
+    highlights: ['Peneiras em clubes reais', 'Treinos e baladas', 'Propostas e contratos', 'Seleção Brasileira'],
     mechanics: [
       { title: 'Rotina de treinos', description: 'Físico, técnica e mentalidade evoluem com disciplina.' },
       { title: 'Vida noturna', description: 'Baladas aumentam fama e derrubam o rendimento em campo.' },

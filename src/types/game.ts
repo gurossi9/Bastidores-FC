@@ -32,6 +32,8 @@ export interface SaveFile {
   shared: unknown
   agent: unknown
   president: unknown
+  /** Modo 3 (Da Várzea ao Topo). Ausente em saves anteriores ao Ciclo 22. */
+  player?: unknown
   /** Selo SHA-256 de integridade (saves a partir da v0.2). */
   integrity?: { alg: 'SHA-256'; hash: string; signedAt: string }
 }

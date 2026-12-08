@@ -1,12 +1,15 @@
 import { getAgentRank } from '../agent/ranks'
 import type { AgentPersistedState } from '../../stores/agentStore'
 import type { PresidentPersistedState } from '../../stores/presidentStore'
+import type { PlayerCareerPersistedState } from '../../stores/playerCareerStore'
+import { CAREER_MILESTONES } from '../playerCareer/career'
 
-export type AchievementMode = 'agent' | 'president' | 'cross'
+export type AchievementMode = 'agent' | 'president' | 'player' | 'cross'
 
 export interface AchievementContext {
   agent: AgentPersistedState
   president: PresidentPersistedState
+  player: PlayerCareerPersistedState
 }
 
 export interface AchievementDef {
@@ -193,6 +196,37 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     mode: 'cross',
     check: ({ agent, president }) =>
       getAgentRank(agent.resources.prestige).index >= 3 && president.profile !== null && president.division === 'serie-a',
+  },
+  {
+    id: 'tres-carreiras',
+    name: 'Dono da Bola Inteira',
+    description: 'Tenha carreiras ativas de empresário, presidente e jogador ao mesmo tempo.',
+    mode: 'cross',
+    check: ({ agent, president, player }) => agent.profile !== null && president.profile !== null && player.profile !== null,
+  },
+  {
+    id: 'craque-e-patrao',
+    name: 'Craque e Patrão',
+    description: 'Jogue a Série A no Modo 3 enquanto preside um clube da Série A.',
+    mode: 'cross',
+    check: ({ president, player }) => player.profile !== null && player.tier === 'serie-a' && president.profile !== null && president.division === 'serie-a',
+  },
+  // Da Várzea ao Topo: cada marco da carreira vira conquista.
+  ...CAREER_MILESTONES.map(
+    (m): AchievementDef => ({
+      id: `carreira-${m.id}`,
+      name: m.name,
+      description: m.description,
+      mode: 'player',
+      check: ({ player }) => player.milestones.includes(m.id),
+    }),
+  ),
+  {
+    id: 'carreira-aposentou',
+    name: 'Jogo de Despedida',
+    description: 'Encerre uma carreira de jogador no Modo 3.',
+    mode: 'player',
+    check: ({ player }) => player.profile !== null && player.retired,
   },
   {
     id: 'acordou-com-a-pf',
