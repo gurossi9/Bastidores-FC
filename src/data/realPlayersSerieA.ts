@@ -1,4 +1,5 @@
-import type { RealPlayer, RealPlayerPosition } from '../types/clubs'
+import type { RealPlayer } from '../types/clubs'
+import { build, type Seed } from './realPlayerBuild'
 
 /**
  * Elencos reais da Série A 2026 (Ciclo 18B).
@@ -16,76 +17,7 @@ import type { RealPlayer, RealPlayerPosition } from '../types/clubs'
  * Regra editorial: jogadores reais só participam de mecânicas esportivas legítimas.
  */
 
-type Seed = [name: string, position: RealPlayerPosition, age: number, valueMillions: number, nationality?: string]
-
-const SEASON = 2026
-
-const slug = (s: string): string =>
-  s
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/(^-|-$)/g, '')
-
-/** Hash estável (FNV-1a) para derivar dados determinísticos a partir do id. */
-const hash = (s: string): number => {
-  let h = 2166136261
-  for (let i = 0; i < s.length; i++) {
-    h ^= s.charCodeAt(i)
-    h = Math.imul(h, 16777619)
-  }
-  return h >>> 0
-}
-
-const clampInt = (v: number, min: number, max: number): number => Math.round(Math.min(max, Math.max(min, v)))
-
-/** Overall proporcional ao valor de mercado, com ajuste de idade (veterano vale menos do que joga; jovem vale pelo potencial). */
-export const overallFromValue = (valueMillions: number, age: number): number => {
-  const base = 64 + 7 * Math.log10(Math.max(0.2, valueMillions))
-  const veteran = age >= 32 ? Math.min(8, (age - 31) * 1.5) : 0
-  const youth = age <= 21 ? -2 : 0
-  return clampInt(base + veteran + youth, 50, 88)
-}
-
-export const potentialFrom = (overall: number, age: number): number => {
-  const growth = age <= 19 ? 12 : age <= 21 ? 9 : age <= 23 ? 6 : age <= 25 ? 3 : age <= 27 ? 1 : 0
-  return clampInt(overall + growth, overall, 92)
-}
-
-/** Fim de contrato estimado: jovens e caros com vínculos mais longos, veteranos com contratos curtos. */
-const contractFor = (id: string, age: number, valueMillions: number): number => {
-  const spread = hash(id) % 3
-  if (age >= 34) return SEASON + (spread === 0 ? 0 : 1)
-  if (age <= 23 || valueMillions >= 40) return SEASON + 2 + spread
-  return SEASON + 1 + spread
-}
-
-/** Salário mensal estimado: ~1% do valor por mês, com piso e adicional de medalhão. */
-const salaryFor = (valueMillions: number, age: number): number => {
-  const veteran = age >= 32 ? 120000 + Math.min(600000, valueMillions * 40000) : 0
-  return Math.round(Math.max(15000, valueMillions * 1_000_000 * 0.01 + veteran) / 1000) * 1000
-}
-
-const build = (clubId: string, seeds: Seed[]): RealPlayer[] =>
-  seeds.map(([name, position, age, value, nationality = 'BRA']) => {
-    const id = `${clubId}-${slug(name)}`
-    const overall = overallFromValue(value, age)
-    return {
-      id,
-      name,
-      fullName: name,
-      clubId,
-      position,
-      age,
-      nationality,
-      marketValue: Math.round(value * 1_000_000),
-      overall,
-      potential: potentialFrom(overall, age),
-      contractUntil: contractFor(id, age, value),
-      salary: salaryFor(value, age),
-    }
-  })
+export { overallFromValue, potentialFrom } from './realPlayerBuild'
 
 const SQUADS: Record<string, Seed[]> = {
   flamengo: [
@@ -436,7 +368,6 @@ const SQUADS: Record<string, Seed[]> = {
     ['Osvaldo', 'PE', 39, 0.3],
     ['Fabri', 'ATA', 28, 2, 'ESP'],
     ['Renato Kayzer', 'ATA', 30, 3],
-    ['Renzo López', 'ATA', 31, 3, 'URU'],
   ],
   'athletico-pr': [
     ['Santos', 'GOL', 36, 1],
@@ -493,7 +424,6 @@ const SQUADS: Record<string, Seed[]> = {
     ['Everton', 'LD', 30, 0.5],
     ['Bruno Pacheco', 'LE', 34, 0.5],
     ['Walter Clar', 'LE', 30, 1, 'PAR'],
-    ['Higor Meritão', 'VOL', 31, 1],
     ['Bruno Matias', 'VOL', 26, 1],
     ['Jean Carlos', 'MEI', 33, 1],
     ['Giovanni Augusto', 'MEI', 37, 0.3],
@@ -538,11 +468,9 @@ const SQUADS: Record<string, Seed[]> = {
     ['Neto Moura', 'VOL', 29, 2],
     ['Yuri Lara', 'VOL', 31, 1],
     ['Shaylon', 'MEI', 29, 2],
-    ['Lucas Mugni', 'MEI', 34, 1, 'ARG'],
     ['Negueba', 'PE', 26, 3],
     ['Carlos Eduardo', 'PE', 29, 2],
     ['Alesson', 'PD', 27, 2],
-    ['Everton Galdino', 'PE', 29, 2],
     ['André Luis', 'ATA', 29, 2],
     ['Edson Carioca', 'ATA', 28, 1],
     ['Nathan Fogaça', 'ATA', 26, 1],

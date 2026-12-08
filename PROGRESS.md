@@ -4,8 +4,8 @@ Arquivo de rastreio entre execuções. Leia antes de começar qualquer ciclo e a
 
 ## Estado atual
 
-- **Último ciclo concluído:** Ciclo 18B — Elencos reais da Série A 2026 (2026-12-08)
-- **Próximo ciclo:** **Ciclo 18C — Elencos reais da Série B**
+- **Último ciclo concluído:** Ciclo 18C — Elencos reais da Série B 2026 (2026-12-08)
+- **Próximo ciclo:** **Ciclo 18D — Elencos reais das Séries C, D e sul-americanos**
 - **Build:** `npm run build` passando sem erros de TypeScript
 
 ## Roadmap
@@ -29,7 +29,7 @@ Arquivo de rastreio entre execuções. Leia antes de começar qualquer ciclo e a
 - [x] Ciclo 17 — Crime fora de campo e consequências
 - [x] Ciclo 18 — Banco de dados de times reais (Séries A–D & Libertadores) integrado ao Cartola
 - [x] Ciclo 18B — Elencos reais da Série A: `src/data/realPlayersSerieA.ts` (443 jogadores reais nos 20 clubes de 2026; Corinthians, Athletico-PR e Remo abaixo de 20 nomes, completados com gerados)
-- [ ] Ciclo 18C — Elencos reais da Série B: `src/data/realPlayersSerieB.ts` (20+ jogadores por clube)
+- [x] Ciclo 18C — Elencos reais da Série B: `src/data/realPlayersSerieB.ts` (401 jogadores reais nos 20 clubes de 2026; Botafogo-SP, Cuiabá, Criciúma, Goiás e Athletic abaixo de 20 nomes, completados com gerados)
 - [ ] Ciclo 18D — Elencos reais das Séries C, D e sul-americanos: `src/data/realPlayersLowerAndSouthAmerica.ts` (14–18 por clube) + índice `src/data/realPlayers.ts` (`getPlayersByClub`, `getFreeAgents`, `searchRealPlayers`)
 - [ ] Ciclo 19 — Times reais no mercado do Empresário & clássicos (`ClubBadge` com listras, faixas e estrelas em todas as telas)
 - [x] Ciclo 20 — Upgrade visual esportivo (`PlayerCard` estilo carta, HUD de TV na partida ao vivo, "Plantão da Bola", mobile) — feito no Redesign visual de 08/12 (ver log)
@@ -411,3 +411,21 @@ O usuário pediu "mais futebol" com crime: negociação de contratos no estilo F
 **Observação de balanceamento (Ciclo 25+):** gigantes com elenco real ficam com força ~79 contra rivais de 64–75; rever a força dos rivais reais (média do elenco real em vez do prestígio) quando todos os elencos existirem.
 
 **Próximo passo exato (Ciclo 18C):** elencos reais da Série B 2026 em `src/data/realPlayersSerieB.ts` (mesmo formato `Seed` e `build`; reaproveitar `overallFromValue`/`potentialFrom` exportados), registrar no índice `src/data/realPlayers.ts`, liberar `realMarketPlayers` para puxar reais da Série B nas divisões B e C. Os 20 clubes da Série B 2026 estão em `realClubsOf('serie-b')` (Sport, Ceará, Fortaleza, Juventude, Goiás, América-MG, Ponte Preta, Guarani, Novorizontino, Avaí, CRB, Vila Nova, Paysandu, Criciúma, Atlético-GO etc. — conferir a lista oficial de 2026 e ajustar `realClubs.ts` se necessário). Busca que funcionou: "<Clube> no Brasileirão 2026: ficha, elenco, ambições e análise" (Itatiaia) e "<Clube> elenco 2026 lista completa" em modo extended.
+
+## Ciclo 18C — Elencos reais da Série B 2026 ✅ (2026-12-08)
+**Construído:**
+- `src/data/realClubs.ts`: Série B corrigida para a temporada 2026 (lista da CBF e classificação final): Náutico, Londrina, São Bernardo e Athletic sobem para a B; Guarani, Paysandu, Amazonas e Ferroviária vão para a C (C continua com 20 clubes).
+- `src/data/realPlayerBuild.ts` (novo): `Seed`, `build`, `overallFromValue`, `potentialFrom`, contrato e salário estimados, compartilhados por todos os bancos de elencos (a Série A passou a importar daqui e reexporta `overallFromValue`/`potentialFrom`).
+- `src/data/realPlayersSerieB.ts` (novo): 401 jogadores reais dos 20 clubes da Série B 2026 (Sport 20, Ceará 23, Fortaleza 22, Juventude 20, Novorizontino 25, Goiás 18, Atlético-GO 21, Vila Nova 21, América-MG 21, Avaí 19, Criciúma 17, CRB 21, Cuiabá 16, Botafogo-SP 15, Náutico 23, Londrina 22, São Bernardo 21, Athletic 19, Operário-PR 20, Ponte Preta 21).
+- `src/data/realPlayers.ts`: índice junta Série A + Série B (`getPlayersByClub`, `getRealPlayer`, `hasRealSquad`, `getFreeAgents`, `searchRealPlayers` já cobrem a B).
+- `src/lib/realSquad.ts`: `REAL_MARKET_SOURCES` define de onde vêm os reais no mercado do Cartola: Série A = elite inteira; Série B = Série B inteira + elite com overall ≤ 70; Série C = Série B com overall ≤ 64; Série D sem reais.
+- Cartola: assumir clube da Série B começa com o elenco real (ficha da posse mostra "Elenco real 2026: N jogadores · destaques"); mercado da B traz reais de outros clubes da B e reservas da elite.
+- Transferências de meio de ano confirmadas nas fontes da B saíram da Série A (um clube só por jogador): Lucas Mugni (Mirassol → Ceará), Renzo López (Vitória → Ceará), Everton Galdino (Mirassol → Vila Nova), Higor Meritão (Chapecoense → Vila Nova). Homônimos de clubes diferentes (ex.: Luiz Otávio do Ceará e do Mirassol, Richard goleiro do Ceará e volante do Inter) são atletas distintos.
+
+**Fontes e limites dos dados:** Transfermarkt, Wikipédia, ogol, ESPN, Vavel e placardefutebol não abrem a partir do ambiente (DNS bloqueado, inclusive pelo agente de fetch). Os nomes vieram de busca na web (modo extended) em listas de elenco e relacionados da imprensa regional (Diário do Nordeste, O Povo, Diário de Pernambuco, NE45, O Tempo, Diário de Goiás, Mais Goiás, O Popular, CBN Campinas, CBN Ribeirão, DGABC, Rádio Eldorado, Gazetaweb, NSC Total), site oficial do Novorizontino, páginas de elenco da CBF e prováveis escalações da Série B 2026. Quando um nome aparecia em dois clubes (Madson, Maguinho, Airton, Marcelo Ajul, Bryan Borges, William Pottker, Luan Polli etc.), ficou no clube da fonte mais recente; nomes duvidosos (Zé Marcos, Fernando Sobral, Neto Pessoa, Gabriel Fuentes, Jean Lucas, Marcinho, Felipinho) ficaram só no clube da Série A. Idades, nacionalidades de estrangeiros pouco conhecidos e valores são **estimativas**; posições de jogadores citados só como "defensor"/"meio" foram atribuídas pela função nas escalações. A temporada 2026 já terminou (campeão Novorizontino, vice Juventude; rebaixados América-MG, Avaí, Londrina e Ponte Preta), mas o jogo usa o elenco de 2026 como foto do início da carreira.
+**Clubes parciais (completados com gerados no jogo):** Botafogo-SP (15), Cuiabá (16), Criciúma (17), Goiás (18), Athletic (19), Avaí (19).
+
+**Verificação:** `npm run build` (tsc -b + vite) sem erros; Playwright no preview (senha `notaderepudio`): posse do Sport mostra "Elenco real 2026: 20 jogadores · destaques Carlos de Pena (71), Marcelo Benevenuto (67), Zé Gabriel (67)"; aba Futebol com Halls, Benevenuto, Habraão etc. (23 no elenco, completado com gerados); mercado com reais do Náutico e da Ponte Preta; rodada 1 simulada contra o Botafogo-SP e rodada 2 contra o América-MG; zero erros de console.
+
+**Próximo passo exato (Ciclo 18D):** elencos reais das Séries C e D e dos 12 sul-americanos em `src/data/realPlayersLowerAndSouthAmerica.ts` (14–18 por clube, mesmo formato `Seed`/`build` de `realPlayerBuild.ts`), registrar no índice `src/data/realPlayers.ts` e ampliar `REAL_MARKET_SOURCES` (C com reais da C; D com reais da D; Libertadores pode usar os sul-americanos como rivais com elenco). Conferir a lista oficial da Série C 2026 em `realClubs.ts` (a Série B 2026 já foi corrigida) e começar pelos sul-americanos e pela Série C, que têm mais cobertura na imprensa. Busca que funcionou: "elenco do <Clube> 2026 posição por posição goleiros zagueiros laterais volantes meias atacantes" em modo extended.
+

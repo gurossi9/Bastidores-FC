@@ -1,11 +1,12 @@
 import type { RealPlayer } from '../types/clubs'
 import { REAL_PLAYERS_SERIE_A } from './realPlayersSerieA'
+import { REAL_PLAYERS_SERIE_B } from './realPlayersSerieB'
 
 /**
- * Índice dos jogadores reais. Hoje cobre a Série A 2026 (Ciclo 18B); os Ciclos 18C e 18D
- * acrescentam as listas da Série B, das Séries C/D e dos sul-americanos aqui.
+ * Índice dos jogadores reais. Cobre as Séries A (Ciclo 18B) e B (Ciclo 18C) de 2026; o Ciclo 18D
+ * acrescenta aqui as listas das Séries C/D e dos sul-americanos.
  */
-export const REAL_PLAYERS: RealPlayer[] = [...REAL_PLAYERS_SERIE_A]
+export const REAL_PLAYERS: RealPlayer[] = [...REAL_PLAYERS_SERIE_A, ...REAL_PLAYERS_SERIE_B]
 
 /** Temporada de referência dos dados (idade, contrato). */
 export const REAL_DATA_SEASON = 2026

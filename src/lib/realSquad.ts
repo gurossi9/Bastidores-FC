@@ -100,9 +100,23 @@ export const buildRealSquad = (clubId: string, division: LeagueDivisionId, fillB
 }
 
 /**
- * Jogadores reais de outros clubes à venda no mercado do Cartola. Série A e B recebem nomes
- * da elite (na B, só quem tem overall até 70: reservas e veteranos que topam descer).
+ * De onde vêm os jogadores reais à venda em cada divisão do Cartola:
+ * - Série A: elenco da elite inteira;
+ * - Série B: elenco da Série B inteira e, da elite, só quem tem overall até 70
+ *   (reservas e veteranos que topam descer);
+ * - Série C: da Série B, só quem tem overall até 64 (quem perdeu espaço e aceita a terceira divisão).
+ * A Série D não recebe jogadores reais.
  */
+const REAL_MARKET_SOURCES: Partial<Record<LeagueDivisionId, { from: LeagueDivisionId; maxOverall: number }[]>> = {
+  'serie-a': [{ from: 'serie-a', maxOverall: 99 }],
+  'serie-b': [
+    { from: 'serie-b', maxOverall: 99 },
+    { from: 'serie-a', maxOverall: 70 },
+  ],
+  'serie-c': [{ from: 'serie-b', maxOverall: 64 }],
+}
+
+/** Jogadores reais de outros clubes à venda no mercado do Cartola (ver `REAL_MARKET_SOURCES`). */
 export const realMarketPlayers = (
   division: LeagueDivisionId,
   season: number,
@@ -110,12 +124,15 @@ export const realMarketPlayers = (
   ownedRealIds: string[] = [],
   count = 5,
 ): SquadPlayer[] => {
-  if (division !== 'serie-a' && division !== 'serie-b') return []
+  const sources = REAL_MARKET_SOURCES[division]
+  if (!sources) return []
   const owned = new Set(ownedRealIds)
-  const pool = realClubsOf('serie-a')
-    .filter((c) => c.id !== userRealId)
-    .flatMap((c) => getPlayersByClub(c.id))
-    .filter((p) => !owned.has(p.id) && (division === 'serie-a' || p.overall <= 70))
+  const pool = sources.flatMap(({ from, maxOverall }) =>
+    realClubsOf(from)
+      .filter((c) => c.id !== userRealId)
+      .flatMap((c) => getPlayersByClub(c.id))
+      .filter((p) => !owned.has(p.id) && p.overall <= maxOverall),
+  )
   const picked: RealPlayer[] = []
   const copy = [...pool]
   while (picked.length < count && copy.length > 0) {
