@@ -2,15 +2,7 @@
 
 export type Personality = 'profissional' | 'baladeiro' | 'mercenario' | 'lider' | 'pipoqueiro' | 'racudo' | 'vaidoso'
 
-export type AttributeKey =
-  | 'finalizacao'
-  | 'passe'
-  | 'drible'
-  | 'velocidade'
-  | 'marcacao'
-  | 'fisico'
-  | 'cabeceio'
-  | 'reflexos'
+export type AttributeKey = 'finalizacao' | 'passe' | 'drible' | 'velocidade' | 'marcacao' | 'fisico' | 'cabeceio' | 'reflexos'
 
 export type PlayerAttributes = Record<AttributeKey, number>
 

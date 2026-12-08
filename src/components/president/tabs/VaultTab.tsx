@@ -7,6 +7,7 @@ import { usePresidentStore } from '../../../stores/presidentStore'
 import { notify } from '../../../stores/toastStore'
 import { ConfirmModal } from '../../shared/ConfirmModal'
 import { ActionButton, Section } from '../../shared/ui'
+import { SchemesSection } from '../SchemesSection'
 
 export function VaultTab() {
   const res = usePresidentStore((s) => s.resources)
@@ -115,7 +116,7 @@ export function VaultTab() {
             </div>
             <p className="mt-1 flex-1 text-xs text-muted">
               Leva 10% do cofre para uma "consultoria" sua. {caughtPct}% de chance de a auditoria descobrir (−14% aprovação, +22%
-              pressão).
+              pressão). Sempre sobe a investigação.
             </p>
             <ActionButton accent="crisis" className="mt-3" disabled={divertAmount <= 0} onClick={() => setConfirmDivert(true)}>
               Desviar {formatCompactMoney(divertAmount)}
@@ -126,6 +127,8 @@ export function VaultTab() {
           <p className="mt-3 text-center text-[11px] text-muted">Total já desviado: {formatMoney(stats.diverted)}</p>
         ) : null}
       </Section>
+
+      <SchemesSection />
 
       <p className="text-center text-xs text-muted">
         Propostas de SAF aparecem como crise no Gabinete a partir da Série C, na segunda temporada.

@@ -194,4 +194,39 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     check: ({ agent, president }) =>
       getAgentRank(agent.resources.prestige).index >= 3 && president.profile !== null && president.division === 'serie-a',
   },
+  {
+    id: 'acordou-com-a-pf',
+    name: 'Acordou às 6h',
+    description: 'Sofra uma operação da PF na agência.',
+    mode: 'agent',
+    check: ({ agent }) => agent.stats.raids >= 1,
+  },
+  {
+    id: 'homem-da-mala',
+    name: 'Homem da Mala',
+    description: 'Arme seu primeiro esquema como presidente.',
+    mode: 'president',
+    check: ({ president }) => president.stats.schemesDone >= 1,
+  },
+  {
+    id: 'busca-e-apreensao',
+    name: 'Busca e Apreensão',
+    description: 'Receba a visita da PF como presidente.',
+    mode: 'president',
+    check: ({ president }) => president.stats.raids >= 1,
+  },
+  {
+    id: 'tapetao',
+    name: 'Perdeu no Tapetão',
+    description: 'Tenha pontos tirados pelo STJD.',
+    mode: 'president',
+    check: ({ president }) => president.stats.pointsDeducted >= 1,
+  },
+  {
+    id: 'sol-quadrado',
+    name: 'Sol Quadrado',
+    description: 'Termine a gestão preso.',
+    mode: 'president',
+    check: ({ president }) => president.gameOver === 'prisao',
+  },
 ]

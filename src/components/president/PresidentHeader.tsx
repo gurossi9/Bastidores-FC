@@ -1,4 +1,4 @@
-import { ArrowLeft, Landmark, Megaphone, PiggyBank, Users, Zap } from 'lucide-react'
+import { ArrowLeft, Landmark, Megaphone, PiggyBank, Siren, Users, Zap } from 'lucide-react'
 import { getDivision, IMPEACHMENT_THRESHOLD, ROUNDS_PER_SEASON } from '../../data/president/divisions'
 import { formatCompactMoney, formatMoney } from '../../lib/format'
 import { usePresidentStore } from '../../stores/presidentStore'
@@ -35,8 +35,8 @@ export function PresidentHeader({ onBack }: { onBack: () => void }) {
           </div>
         </div>
 
-        <div className="mt-2 grid grid-cols-6 gap-1.5 text-[11px] sm:grid-cols-5">
-          <div className="col-span-3 rounded-xl border border-line bg-card px-2 py-1.5 sm:col-span-1">
+        <div className="mt-2 grid grid-cols-12 gap-1.5 text-[11px] sm:grid-cols-6">
+          <div className="col-span-6 rounded-xl border border-line bg-card px-2 py-1.5 sm:col-span-1">
             <div className="flex items-center gap-1 text-muted">
               <Landmark size={11} className="text-money" aria-hidden="true" /> Cofre do clube
             </div>
@@ -47,7 +47,7 @@ export function PresidentHeader({ onBack }: { onBack: () => void }) {
               {formatCompactMoney(res.clubVault)}
             </div>
           </div>
-          <div className="col-span-3 rounded-xl border border-line bg-card px-2 py-1.5 sm:col-span-1">
+          <div className="col-span-6 rounded-xl border border-line bg-card px-2 py-1.5 sm:col-span-1">
             <div className="flex items-center gap-1 text-muted">
               <PiggyBank size={11} className="text-gold" aria-hidden="true" /> Patrimônio
             </div>
@@ -55,7 +55,7 @@ export function PresidentHeader({ onBack }: { onBack: () => void }) {
               {formatCompactMoney(res.personalWealth)}
             </div>
           </div>
-          <div className="col-span-2 rounded-xl border border-line bg-card px-2 py-1.5 sm:col-span-1">
+          <div className="col-span-3 rounded-xl border border-line bg-card px-2 py-1.5 sm:col-span-1">
             <div className="flex items-center gap-1 text-muted">
               <Zap size={11} className="text-vip" aria-hidden="true" /> Política
             </div>
@@ -63,7 +63,7 @@ export function PresidentHeader({ onBack }: { onBack: () => void }) {
             <MiniBar value={res.politicalEnergy} max={res.maxPoliticalEnergy} accent="vip" />
           </div>
           <div
-            className={`col-span-2 rounded-xl border bg-card px-2 py-1.5 sm:col-span-1 ${danger ? 'border-crisis/60' : 'border-line'}`}
+            className={`col-span-3 rounded-xl border bg-card px-2 py-1.5 sm:col-span-1 ${danger ? 'border-crisis/60' : 'border-line'}`}
           >
             <div className="flex items-center gap-1 text-muted">
               <Users size={11} className={danger ? 'text-crisis' : 'text-money'} aria-hidden="true" /> Aprov.
@@ -71,12 +71,24 @@ export function PresidentHeader({ onBack }: { onBack: () => void }) {
             <div className={`font-bold tabular-nums ${danger ? 'text-crisis' : ''}`}>{Math.round(res.approval)}%</div>
             <MiniBar value={res.approval} accent={danger ? 'crisis' : 'money'} />
           </div>
-          <div className="col-span-2 rounded-xl border border-line bg-card px-2 py-1.5 sm:col-span-1">
+          <div className="col-span-3 rounded-xl border border-line bg-card px-2 py-1.5 sm:col-span-1">
             <div className="flex items-center gap-1 text-muted">
               <Megaphone size={11} className="text-crisis" aria-hidden="true" /> Pressão
             </div>
             <div className="font-bold tabular-nums">{Math.round(res.mediaPressure)}%</div>
             <MiniBar value={res.mediaPressure} accent="crisis" />
+          </div>
+          <div
+            className={`col-span-3 rounded-xl border bg-card px-2 py-1.5 sm:col-span-1 ${res.investigation >= 60 ? 'border-crisis/60' : 'border-line'}`}
+            title="Investigação: 35% inquérito, 60% operação da PF, 80% STJD, 100% prisão"
+          >
+            <div className="flex items-center gap-1 text-muted">
+              <Siren size={11} className="text-crisis" aria-hidden="true" /> PF
+            </div>
+            <div className={`font-bold tabular-nums ${res.investigation >= 60 ? 'text-crisis' : ''}`}>
+              {Math.round(res.investigation)}%
+            </div>
+            <MiniBar value={res.investigation} accent={res.investigation >= 35 ? 'crisis' : 'gold'} />
           </div>
         </div>
         {danger ? (

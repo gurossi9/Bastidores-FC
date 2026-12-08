@@ -19,6 +19,14 @@ export const MAX_SCOUTED = 6
 export const MAX_NEWS = 40
 export const MANUAL_LAUNDER_FEE = 0.45
 export const MANUAL_LAUNDER_RISK = 6
+/** Risco a partir do qual a PF pode fazer operação na agência. */
+export const PF_RAID_RISK = 80
+/** Chance de operação por minuto com o risco acima do limite. */
+export const PF_RAID_CHANCE_PER_MIN = 0.45
+/** Depois de uma operação, a PF demora esse tempo (s) para voltar. */
+export const PF_RAID_COOLDOWN_SECONDS = 240
+/** Parte do dinheiro sujo apreendida numa operação. */
+export const PF_RAID_SEIZE = 0.4
 
 export const rosterLimit = (rankIndex: number): number => 4 + rankIndex * 3
 

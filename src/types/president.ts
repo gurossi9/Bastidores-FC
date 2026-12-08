@@ -289,6 +289,18 @@ export interface PresidentStats {
   diverted: number
   impeachmentsSurvived: number
   seasonsCompleted: number
+  schemesDone: number
+  raids: number
+  pointsDeducted: number
 }
 
-export type GameOverReason = 'impeachment' | 'saf'
+/** Esquemas armados para a próxima rodada. */
+export interface PendingSchemes {
+  fixRound: number | null
+  betRound: number | null
+  betStake: number
+  malaRound: number | null
+  malaClubId: string | null
+}
+
+export type GameOverReason = 'impeachment' | 'saf' | 'prisao'

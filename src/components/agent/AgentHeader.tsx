@@ -1,7 +1,7 @@
-import { ArrowLeft, Banknote, Gavel, ShieldAlert, Star, Wallet, Zap } from 'lucide-react'
+import { ArrowLeft, Banknote, Gavel, ShieldAlert, Siren, Star, Wallet, Zap } from 'lucide-react'
 import { getAgentRank, getNextAgentRank } from '../../data/agent/ranks'
 import { useNow } from '../../hooks/useGameClock'
-import { effectiveMaxEnergy, lawyerCost, windowStatus } from '../../lib/agentEngine'
+import { effectiveMaxEnergy, lawyerCost, PF_RAID_RISK, PF_RAID_SEIZE, windowStatus } from '../../lib/agentEngine'
 import { formatCompactMoney, formatDuration, formatMoney } from '../../lib/format'
 import { useAgentStore } from '../../stores/agentStore'
 import { notify } from '../../stores/toastStore'
@@ -44,7 +44,11 @@ export function AgentHeader({ onBack }: AgentHeaderProps) {
             <div className="flex items-center gap-1 truncate text-[11px] text-muted">
               <Star size={11} className="text-gold" aria-hidden="true" />
               {rank.name}
-              {next ? <span className="hidden sm:inline">· {Math.round(res.prestige)}/{next.minPrestige} XP</span> : null}
+              {next ? (
+                <span className="hidden sm:inline">
+                  · {Math.round(res.prestige)}/{next.minPrestige} XP
+                </span>
+              ) : null}
             </div>
           </div>
           <div
@@ -54,7 +58,9 @@ export function AgentHeader({ onBack }: AgentHeaderProps) {
             title="Janela de transferências"
           >
             <div className="uppercase">{ws.open ? 'Janela aberta' : 'Janela fechada'}</div>
-            <div className="tabular-nums">{ws.open ? `fecha em ${formatDuration(ws.secondsLeft)}` : `abre em ${formatDuration(ws.secondsLeft)}`}</div>
+            <div className="tabular-nums">
+              {ws.open ? `fecha em ${formatDuration(ws.secondsLeft)}` : `abre em ${formatDuration(ws.secondsLeft)}`}
+            </div>
           </div>
         </div>
 
@@ -99,9 +105,7 @@ export function AgentHeader({ onBack }: AgentHeaderProps) {
         {suspendedUntil ? (
           <div className="mt-2 flex flex-wrap items-center gap-2 rounded-xl border border-crisis/50 bg-crisis/10 px-3 py-2 text-xs text-crisis">
             <Gavel size={14} aria-hidden="true" />
-            <span className="flex-1 font-semibold">
-              Suspenso pela FIFA · {formatDuration((suspendedUntil - now) / 1000)}
-            </span>
+            <span className="flex-1 font-semibold">Suspenso pela FIFA · {formatDuration((suspendedUntil - now) / 1000)}</span>
             <button
               type="button"
               onClick={() => notify(payLawyers())}
@@ -109,6 +113,12 @@ export function AgentHeader({ onBack }: AgentHeaderProps) {
             >
               Advogados ({formatCompactMoney(lawyerCost(res.prestige, res.cleanCash))})
             </button>
+          </div>
+        ) : res.risk >= PF_RAID_RISK ? (
+          <div className="mt-2 flex items-center gap-2 rounded-xl border border-crisis/50 bg-crisis/10 px-3 py-1.5 text-[11px] font-semibold text-crisis">
+            <Siren size={13} aria-hidden="true" />
+            PF de olho: com o risco acima de {PF_RAID_RISK}%, uma operação pode apreender {Math.round(PF_RAID_SEIZE * 100)}% do
+            dinheiro sujo. Baixe o risco ou lave rápido.
           </div>
         ) : null}
       </div>

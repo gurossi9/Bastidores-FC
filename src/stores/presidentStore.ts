@@ -14,6 +14,25 @@ import { arrayOr, at, finiteOr, intInRange, mergeNumbers, recordOr } from '../li
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 import { buildRivals, isDerby, LIBERTADORES_CLUBS, RIVALS_BY_DIVISION } from '../data/president/clubs'
+import {
+  ALICIAR_STRENGTH,
+  BET_ODDS,
+  BET_SHARE,
+  CRIMINAL_LAWYER,
+  DELATION_CHANCE,
+  DELATION_HEADLINES,
+  FIX_EDGE,
+  getScheme,
+  INVESTIGATION_DECAY_PER_ROUND,
+  JUSTICE_STAGES,
+  MALA_EDGE,
+  OPERATION_NAMES,
+  PF_CONFISCATION,
+  PF_SCHEME_BLOCK_ROUNDS,
+  STJD_POINTS,
+  THROW_EDGE,
+  type SchemeId,
+} from '../data/president/schemes'
 import { CUP_ORDER, CUPS, cupOpponent, cupPrize, newCupState, seasonCups } from '../data/president/cups'
 import { CRISES, getCrisis } from '../data/president/crises'
 import {
@@ -94,6 +113,7 @@ import type {
   CupId,
   CupResult,
   CupState,
+  PendingSchemes,
   MatchReport,
   PresidentNews,
   PresidentProfile,
@@ -168,6 +188,14 @@ export interface PresidentPersistedState {
   /** Copas da temporada (Estadual, Copa do Brasil e, se classificado, Libertadores). */
   cups: Partial<Record<CupId, CupState>>
   qualifiedLibertadores: boolean
+  /** Esquemas armados para a rodada atual. */
+  pendingSchemes: PendingSchemes
+  /** Rodada global em que cada esquema (e o criminalista) volta a ficar disponível. */
+  schemeCooldowns: Record<string, number>
+  /** Patamar da investigação já disparado (0 a 3). */
+  justiceLevel: number
+  /** Esquemas travados até a rodada global indicada (depois de operação da PF). */
+  schemesBlockedUntil: number
   lastReport: MatchReport | null
   finances: RoundFinance[]
   news: PresidentNews[]
@@ -218,6 +246,8 @@ interface PresidentState extends PresidentPersistedState {
   negotiationFailed: (playerId: string, status: NegotiationStatus, illegal: boolean) => void
   dismissReport: () => void
   restartSmallerClub: () => void
+  runScheme: (id: SchemeId) => OpResult
+  hireCriminalLawyer: () => OpResult
 }
 
 const emptyStats = (): PresidentStats => ({
@@ -234,9 +264,31 @@ const emptyStats = (): PresidentStats => ({
   diverted: 0,
   impeachmentsSurvived: 0,
   seasonsCompleted: 0,
+  schemesDone: 0,
+  raids: 0,
+  pointsDeducted: 0,
 })
 
 const fail = (message: string): OpResult => ({ ok: false, message })
+
+const noSchemes = (): PendingSchemes => ({ fixRound: null, betRound: null, betStake: 0, malaRound: null, malaClubId: null })
+
+/** Adversário da rodada atual (id). */
+export const currentOpponentId = (s: Pick<PresidentPersistedState, 'fixtures' | 'round'>): string | null => {
+  const f = s.fixtures.find((x) => x.round === s.round && (x.home === USER_CLUB_ID || x.away === USER_CLUB_ID))
+  if (!f) return null
+  return f.home === USER_CLUB_ID ? f.away : f.home
+}
+
+/** Concorrente direto: o clube logo acima na tabela (ou o vice, se você lidera), sem contar o adversário da rodada. */
+export const directRivalId = (s: Pick<PresidentPersistedState, 'fixtures' | 'round' | 'table'>): string | null => {
+  const opp = currentOpponentId(s)
+  const sorted = sortTable(s.table).filter((r) => r.clubId !== opp)
+  const idx = sorted.findIndex((r) => r.clubId === USER_CLUB_ID)
+  if (idx < 0) return null
+  const target = idx > 0 ? sorted[idx - 1] : sorted[idx + 1]
+  return target?.clubId ?? null
+}
 
 const tierOf = (division: LeagueDivisionId): number => getDivision(division).tier
 
@@ -282,6 +334,10 @@ const blankState = (): PresidentPersistedState => ({
   nearImpeachment: false,
   cups: {},
   qualifiedLibertadores: false,
+  pendingSchemes: noSchemes(),
+  schemeCooldowns: {},
+  justiceLevel: 0,
+  schemesBlockedUntil: 0,
   lastReport: null,
   finances: [],
   news: [],
@@ -309,6 +365,19 @@ const normalizeSquadPlayer = (p: SquadPlayer): SquadPlayer => ({
   contractYears: intInRange((p as Partial<SquadPlayer>).contractYears, 0, 6, 2),
   suspendedRounds: intInRange((p as Partial<SquadPlayer>).suspendedRounds, 0, 10, 0),
 })
+
+const sanitizeSchemes = (raw: unknown): PendingSchemes => {
+  const d = recordOr<unknown>(raw)
+  const roundOrNull = (v: unknown) =>
+    typeof v === 'number' && Number.isFinite(v) ? intInRange(v, 1, ROUNDS_PER_SEASON, 1) : null
+  return {
+    fixRound: roundOrNull(d.fixRound),
+    betRound: roundOrNull(d.betRound),
+    betStake: Math.max(0, finiteOr(d.betStake, 0)),
+    malaRound: roundOrNull(d.malaRound),
+    malaClubId: typeof d.malaClubId === 'string' ? d.malaClubId : null,
+  }
+}
 
 /** Normaliza um estado salvo (versão antiga, editado ou corrompido) para valores sempre válidos. */
 export const sanitizePresident = (raw: unknown): PresidentPersistedState => {
@@ -381,6 +450,11 @@ export const sanitizePresident = (raw: unknown): PresidentPersistedState => {
     refereeRounds: intInRange(data.refereeRounds, 0, 100, 0),
     losingStreak: intInRange(data.losingStreak, 0, 1000, 0),
     cups,
+    pendingSchemes: sanitizeSchemes(data.pendingSchemes),
+    schemeCooldowns: recordOr(data.schemeCooldowns),
+    justiceLevel: intInRange(data.justiceLevel, 0, 3, 0),
+    schemesBlockedUntil: intInRange(data.schemesBlockedUntil, 0, 1e7, 0),
+    gameOver: data.gameOver === 'impeachment' || data.gameOver === 'saf' || data.gameOver === 'prisao' ? data.gameOver : null,
   }
 }
 
@@ -527,6 +601,7 @@ export const usePresidentStore = create<PresidentState>()(
         const strength = teamStrength(s.squad, s.coachId, s.bonusLevel, nextIsBigGame(s))
         const starters = forced ? s.squad.filter((p) => forced.played.includes(p.id)) : effectiveStarters(s.squad)
         const ref = s.refereeRounds > 0 ? REFEREE_EDGE : 0
+        const ps = s.pendingSchemes
 
         // ── Rodada da liga
         let table = s.table
@@ -538,6 +613,14 @@ export const usePresidentStore = create<PresidentState>()(
           let edge = strengthOf(f.home) - strengthOf(f.away) + HOME_ADVANTAGE
           if (f.home === USER_CLUB_ID) edge += ref
           if (f.away === USER_CLUB_ID) edge -= ref
+          // Esquemas da rodada: jogo combinado, jogo entregue e mala branca no concorrente.
+          const schemeEdge = (ps.fixRound === round ? FIX_EDGE : 0) - (ps.betRound === round ? THROW_EDGE : 0)
+          if (f.home === USER_CLUB_ID) edge += schemeEdge
+          if (f.away === USER_CLUB_ID) edge -= schemeEdge
+          if (ps.malaRound === round && ps.malaClubId) {
+            if (f.home === ps.malaClubId) edge -= MALA_EDGE
+            if (f.away === ps.malaClubId) edge += MALA_EDGE
+          }
           const isUser = f.home === USER_CLUB_ID || f.away === USER_CLUB_ID
           const [hg, ag] =
             isUser && forced ? (f.home === USER_CLUB_ID ? [forced.gf, forced.ga] : [forced.ga, forced.gf]) : simulateScore(edge)
@@ -862,6 +945,88 @@ export const usePresidentStore = create<PresidentState>()(
         }
         if (chance(0.12)) addCrisis(pickCrisis('random', tier, crises))
 
+        // ── Aposta contra o próprio time
+        if (ps.betRound === round && ps.betStake > 0) {
+          if (result === 'L') {
+            const payout = Math.round(ps.betStake * BET_ODDS)
+            res.personalWealth += payout
+            news.push(
+              makeNews(
+                ctx,
+                `Derrota "inexplicável" do ${s.profile.clubName}. Uma casa de apostas de Curaçao registra prejuízo atípico.`,
+                'neutral',
+              ),
+            )
+            highlights.push(`💰 A aposta pagou ${formatMoney(payout)} para o seu bolso`)
+          } else {
+            highlights.push(`💸 O time não perdeu e a aposta de ${formatMoney(ps.betStake)} virou pó`)
+          }
+        }
+
+        // ── Justiça: investigação, delação e consequências por patamar
+        let justiceLevel = s.justiceLevel
+        let schemesBlockedUntil = s.schemesBlockedUntil
+        let jailed = false
+        res.investigation = Math.max(0, res.investigation - INVESTIGATION_DECAY_PER_ROUND)
+        if (justiceLevel >= 2 && res.investigation > 0 && chance(DELATION_CHANCE)) {
+          res.investigation = clamp(res.investigation + 10, 0, 100)
+          news.push(makeNews(ctx, `DELAÇÃO: ${pick(DELATION_HEADLINES)}`, 'scandal'))
+        }
+        const nextStage = JUSTICE_STAGES.find((st) => st.level === justiceLevel + 1)
+        if (nextStage && res.investigation >= nextStage.threshold) {
+          justiceLevel = nextStage.level
+          if (nextStage.level === 1) {
+            res.mediaPressure = clamp(res.mediaPressure + 8, 0, 100)
+            news.push(
+              makeNews(
+                ctx,
+                `INQUÉRITO: Ministério Público investiga as contas do ${s.profile.clubName}. ${s.profile.presidentName} diz estar "à disposição da Justiça".`,
+                'scandal',
+              ),
+            )
+          } else if (nextStage.level === 2) {
+            const seized = Math.round(Math.max(0, res.personalWealth) * PF_CONFISCATION)
+            res.personalWealth -= seized
+            res.approval = clamp(res.approval - 12, 0, 100)
+            res.mediaPressure = clamp(res.mediaPressure + 15, 0, 100)
+            schemesBlockedUntil = s.totalRounds + 1 + PF_SCHEME_BLOCK_ROUNDS
+            stats.raids += 1
+            news.push(
+              makeNews(
+                ctx,
+                `${pick(OPERATION_NAMES).toUpperCase()}: PF faz busca na casa de ${s.profile.presidentName} às 6h e apreende ${formatMoney(seized)}. Acharam dinheiro até na caixa do aquecedor.`,
+                'scandal',
+              ),
+            )
+          } else if (nextStage.level === 3) {
+            table = table.map((r) => (r.clubId === USER_CLUB_ID ? { ...r, points: r.points - STJD_POINTS } : r))
+            res.approval = clamp(res.approval - 10, 0, 100)
+            stats.pointsDeducted += STJD_POINTS
+            news.push(
+              makeNews(
+                ctx,
+                `STJD: ${s.profile.clubName} perde ${STJD_POINTS} pontos por manipulação. O advogado promete recorrer "até a última instância e um pouco além".`,
+                'scandal',
+              ),
+            )
+          }
+        }
+        if (res.investigation >= 100) {
+          jailed = true
+          res.personalWealth = Math.round(Math.max(0, res.personalWealth) * 0.3)
+          news.push(
+            makeNews(
+              ctx,
+              `PRESO: ${s.profile.presidentName} deixa a sede do ${s.profile.clubName} algemado. Na saída, pediu respeito "à instituição".`,
+              'scandal',
+            ),
+          )
+        } else {
+          // Investigação esfriando: o patamar volta e pode disparar de novo no futuro.
+          const current = JUSTICE_STAGES.find((st) => st.level === justiceLevel)
+          if (current && res.investigation < current.threshold - 20) justiceLevel -= 1
+        }
+
         // ── Impeachment
         let nearImpeachment = s.nearImpeachment
         if (res.approval < 25) nearImpeachment = true
@@ -876,8 +1041,8 @@ export const usePresidentStore = create<PresidentState>()(
             ),
           )
         }
-        let gameOver: GameOverReason | null = null
-        if (res.approval < IMPEACHMENT_THRESHOLD) {
+        let gameOver: GameOverReason | null = jailed ? 'prisao' : null
+        if (!gameOver && res.approval < IMPEACHMENT_THRESHOLD) {
           gameOver = 'impeachment'
           news.push(
             makeNews(
@@ -1005,6 +1170,9 @@ export const usePresidentStore = create<PresidentState>()(
           stats,
           losingStreak,
           cups,
+          pendingSchemes: noSchemes(),
+          justiceLevel,
+          schemesBlockedUntil,
           refereeRounds: Math.max(0, s.refereeRounds - 1),
           sponsorId,
           sponsorRoundsLeft,
@@ -1049,6 +1217,8 @@ export const usePresidentStore = create<PresidentState>()(
           s.bonusLevel * 0.6 +
           (home ? HOME_ADVANTAGE : 0) +
           (s.refereeRounds > 0 ? REFEREE_EDGE : 0) +
+          (s.pendingSchemes.fixRound === s.round ? FIX_EDGE : 0) -
+          (s.pendingSchemes.betRound === s.round ? THROW_EDGE : 0) +
           strength.form * 0.3
         set({
           squad,
@@ -1528,6 +1698,7 @@ export const usePresidentStore = create<PresidentState>()(
           ...s.resources,
           clubVault: s.resources.clubVault - amount,
           personalWealth: s.resources.personalWealth + amount,
+          investigation: clamp(s.resources.investigation + (caught ? 12 : 6), 0, 100),
         }
         if (caught) {
           res.approval = clamp(res.approval - 14, 0, 100)
@@ -1659,6 +1830,82 @@ export const usePresidentStore = create<PresidentState>()(
 
       dismissReport: () => set({ lastReport: null }),
 
+      runScheme: (id) => {
+        const s = get()
+        const def = getScheme(id)
+        if (!def || !s.profile) return fail('Esquema indisponível.')
+        if (s.gameOver) return fail('Sua gestão terminou.')
+        if (s.liveMatch) return fail('Termine a partida antes.')
+        if (s.totalRounds < s.schemesBlockedUntil)
+          return fail(`A PF está de olho: esquemas travados por ${s.schemesBlockedUntil - s.totalRounds} rodada(s).`)
+        const readyAt = s.schemeCooldowns[id] ?? 0
+        if (s.totalRounds < readyAt) return fail(`Disponível em ${readyAt - s.totalRounds} rodada(s).`)
+        const ps = s.pendingSchemes
+        const round = s.round
+        const rivalId = directRivalId(s)
+        if (id === 'combinar-resultado' && ps.betRound === round)
+          return fail('Você já apostou contra o próprio time nesta rodada.')
+        if (id === 'apostar-contra' && ps.fixRound === round) return fail('Você já combinou a vitória nesta rodada.')
+        if ((id === 'mala-branca' || id === 'aliciar-rival') && !rivalId) return fail('Não há concorrente direto para atingir.')
+        if (id === 'combinar-resultado' && ps.fixRound === round) return fail('Este jogo já está combinado.')
+        if (id === 'mala-branca' && ps.malaRound === round) return fail('A mala desta rodada já foi entregue.')
+        if (id === 'apostar-contra' && ps.betRound === round) return fail('A aposta desta rodada já está feita.')
+        const stake = id === 'apostar-contra' ? Math.round(Math.max(0, s.resources.personalWealth) * BET_SHARE) : 0
+        if (id === 'apostar-contra' && stake < 1000) return fail('Seu patrimônio não dá nem para a aposta mínima.')
+        const cost = def.personalCost * scaleOf(s.division) + stake
+        if (s.resources.personalWealth < cost) return fail(`Você precisa de ${formatMoney(cost)} no próprio bolso.`)
+
+        const res = { ...s.resources }
+        res.personalWealth -= cost
+        const caught = chance(def.scandalChance + res.mediaPressure / 400 + res.investigation / 500)
+        res.investigation = clamp(res.investigation + (caught ? Math.round(def.investigation * 1.6) : def.investigation), 0, 100)
+        if (caught) {
+          res.approval = clamp(res.approval - 8, 0, 100)
+          res.mediaPressure = clamp(res.mediaPressure + 12, 0, 100)
+        }
+        let pendingSchemes = ps
+        let rivals = s.rivals
+        if (!caught) {
+          if (id === 'combinar-resultado') pendingSchemes = { ...ps, fixRound: round }
+          if (id === 'apostar-contra') pendingSchemes = { ...ps, betRound: round, betStake: stake }
+          if (id === 'mala-branca') pendingSchemes = { ...ps, malaRound: round, malaClubId: rivalId }
+          if (id === 'aliciar-rival')
+            rivals = rivals.map((r) => (r.id === rivalId ? { ...r, strength: Math.max(30, r.strength - ALICIAR_STRENGTH) } : r))
+        }
+        const target = rivalId ? clubName(s, rivalId) : ''
+        set({
+          resources: res,
+          pendingSchemes,
+          rivals,
+          schemeCooldowns: { ...s.schemeCooldowns, [id]: s.totalRounds + def.cooldownRounds },
+          stats: { ...s.stats, schemesDone: s.stats.schemesDone + 1 },
+          gameOver: res.approval < IMPEACHMENT_THRESHOLD ? 'impeachment' : s.gameOver,
+          news: caught ? [makeNews(s, `ESCÂNDALO: ${def.scandalText}`, 'scandal'), ...s.news].slice(0, 50) : s.news,
+        })
+        if (caught) return { ok: false, message: `Deu ruim: ${def.scandalText}` }
+        const extra = id === 'mala-branca' || id === 'aliciar-rival' ? ` Alvo: ${target}.` : ''
+        return { ok: true, message: `${def.successText}${extra}` }
+      },
+
+      hireCriminalLawyer: () => {
+        const s = get()
+        if (!s.profile || s.gameOver) return fail('Sua gestão terminou.')
+        if (s.resources.investigation <= 0) return fail('Não há investigação contra você. Ainda.')
+        const readyAt = s.schemeCooldowns.criminalista ?? 0
+        if (s.totalRounds < readyAt) return fail(`O doutor volta a atender em ${readyAt - s.totalRounds} rodada(s).`)
+        const cost = CRIMINAL_LAWYER.cost * scaleOf(s.division)
+        if (s.resources.personalWealth < cost) return fail(`Os honorários são ${formatMoney(cost)}, à vista.`)
+        set({
+          resources: {
+            ...s.resources,
+            personalWealth: s.resources.personalWealth - cost,
+            investigation: Math.max(0, s.resources.investigation - CRIMINAL_LAWYER.reduction),
+          },
+          schemeCooldowns: { ...s.schemeCooldowns, criminalista: s.totalRounds + CRIMINAL_LAWYER.cooldownRounds },
+        })
+        return { ok: true, message: 'O criminalista conseguiu anular duas provas por "vício formal". Investigação esfriou.' }
+      },
+
       restartSmallerClub: () => {
         const s = get()
         if (!s.profile) return
@@ -1731,6 +1978,10 @@ export function selectPresidentPersisted(s: PresidentPersistedState): PresidentP
     nearImpeachment: s.nearImpeachment,
     cups: s.cups,
     qualifiedLibertadores: s.qualifiedLibertadores,
+    pendingSchemes: s.pendingSchemes,
+    schemeCooldowns: s.schemeCooldowns,
+    justiceLevel: s.justiceLevel,
+    schemesBlockedUntil: s.schemesBlockedUntil,
     lastReport: s.lastReport,
     finances: s.finances,
     news: s.news,

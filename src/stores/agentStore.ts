@@ -1,4 +1,5 @@
-import { normalizeTraits, updateForm } from '../lib/football'
+import { normalizeTraits, PERSONALITIES, updateForm } from '../lib/football'
+import { OPERATION_NAMES } from '../data/president/schemes'
 import { fieldValue, type NegotiationStatus } from '../lib/negotiation'
 import { arrayOr, at, finiteOr, intInRange, mergeNumbers, recordOr } from '../lib/safe'
 import { create } from 'zustand'
@@ -40,6 +41,10 @@ import {
   MAX_NEWS,
   MAX_OFFLINE_SECONDS,
   MAX_SCOUTED,
+  PF_RAID_CHANCE_PER_MIN,
+  PF_RAID_COOLDOWN_SECONDS,
+  PF_RAID_RISK,
+  PF_RAID_SEIZE,
   riskReduction,
   rosterIncomePerMin,
   rosterLimit,
@@ -85,6 +90,8 @@ export interface AgentPersistedState {
   cooldowns: Record<string, number>
   news: NewsItem[]
   suspendedUntil: number | null
+  /** A PF só pode voltar a fazer operação depois deste horário (ms). */
+  raidCooldownUntil: number
   lastTick: number
   cycleAnchor: number
   seasonIndex: number
@@ -140,6 +147,7 @@ const emptyStats = (): AgentStats => ({
   biggestSale: 0,
   windowSales: 0,
   suspensions: 0,
+  raids: 0,
 })
 
 const freshState = (now: number): AgentPersistedState => ({
@@ -154,6 +162,7 @@ const freshState = (now: number): AgentPersistedState => ({
   cooldowns: {},
   news: [],
   suspendedUntil: null,
+  raidCooldownUntil: 0,
   lastTick: now,
   cycleAnchor: now,
   seasonIndex: 0,
@@ -204,6 +213,7 @@ export const sanitizeAgent = (raw: unknown): AgentPersistedState => {
     news: arrayOr(data.news),
     stats: mergeNumbers(base.stats, data.stats),
     suspendedUntil: typeof data.suspendedUntil === 'number' && Number.isFinite(data.suspendedUntil) ? data.suspendedUntil : null,
+    raidCooldownUntil: finiteOr(data.raidCooldownUntil, 0),
     lastTick: finiteOr(data.lastTick, now) || now,
     cycleAnchor: finiteOr(data.cycleAnchor, now) || now,
     seasonIndex: intInRange(data.seasonIndex, 0, 1e7, 0),
@@ -448,6 +458,41 @@ export const useAgentStore = create<AgentState>()(
         res.prestige = prestige.prestige
         news.push(...prestige.news)
 
+        // Operação da PF: com o risco nas alturas, a polícia pode bater na agência
+        let raidCooldownUntil = s.raidCooldownUntil
+        if (
+          !suspendedUntil &&
+          res.risk >= PF_RAID_RISK &&
+          now >= raidCooldownUntil &&
+          chance(Math.min(1, PF_RAID_CHANCE_PER_MIN * minutes))
+        ) {
+          const seized = Math.round(res.dirtyCash * PF_RAID_SEIZE)
+          res.dirtyCash -= seized
+          res.risk = clamp(res.risk - 12, 0, 100)
+          res.prestige = Math.max(0, res.prestige * 0.95)
+          raidCooldownUntil = now + PF_RAID_COOLDOWN_SECONDS * 1000
+          stats.raids += 1
+          news.push(
+            makeNews(
+              `${pick(OPERATION_NAMES).toUpperCase()}: PF cumpre mandado na ${s.profile.agencyName} e apreende ${formatMoney(seized)} em dinheiro vivo. ${s.profile.agentName} diz que era "fundo de reserva para chuteiras".`,
+              'scandal',
+              now,
+            ),
+          )
+          // Atleta com perfil de dedo-duro aproveita para fazer delação.
+          const snitch = roster.find((p) => PERSONALITIES[p.personality].snitchChance >= 0.15 && chance(0.3))
+          if (snitch) {
+            res.risk = clamp(res.risk + 8, 0, 100)
+            news.push(
+              makeNews(
+                `DELAÇÃO: ${snitch.nickname} conta à PF tudo o que sabe da agência. Pediu para aparecer de costas no Jornal Nacional.`,
+                'scandal',
+                now,
+              ),
+            )
+          }
+        }
+
         // Risco no máximo dispara suspensão
         if (!suspendedUntil && res.risk >= 100) {
           suspendedUntil = now + suspensionSeconds(attrs.frieza) * 1000
@@ -471,6 +516,7 @@ export const useAgentStore = create<AgentState>()(
             ...newOffers,
           ],
           suspendedUntil,
+          raidCooldownUntil,
           nextEventAt,
           lastTick: now,
           news: news.length ? pushNews(s.news, news) : s.news,
@@ -1095,6 +1141,7 @@ export const useAgentStore = create<AgentState>()(
         cooldowns: s.cooldowns,
         news: s.news,
         suspendedUntil: s.suspendedUntil,
+        raidCooldownUntil: s.raidCooldownUntil,
         lastTick: s.lastTick,
         cycleAnchor: s.cycleAnchor,
         seasonIndex: s.seasonIndex,
@@ -1121,6 +1168,7 @@ export const selectAgentPersisted = (s: AgentState): AgentPersistedState => ({
   cooldowns: s.cooldowns,
   news: s.news,
   suspendedUntil: s.suspendedUntil,
+  raidCooldownUntil: s.raidCooldownUntil,
   lastTick: s.lastTick,
   cycleAnchor: s.cycleAnchor,
   seasonIndex: s.seasonIndex,

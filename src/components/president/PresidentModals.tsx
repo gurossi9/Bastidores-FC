@@ -104,6 +104,7 @@ export function GameOverScreen({ onNewCareer }: { onNewCareer: () => void }) {
   const restart = usePresidentStore((s) => s.restartSmallerClub)
   if (!gameOver || !profile) return null
   const saf = gameOver === 'saf'
+  const jailed = gameOver === 'prisao'
   return (
     <div className="animate-fade-up mx-auto max-w-lg rounded-3xl border border-line bg-card p-6 text-center">
       {saf ? (
@@ -112,12 +113,14 @@ export function GameOverScreen({ onNewCareer }: { onNewCareer: () => void }) {
         <Gavel size={44} className="mx-auto text-crisis" aria-hidden="true" />
       )}
       <h1 className={`mt-3 font-display text-5xl tracking-wide ${saf ? 'text-gold' : 'text-crisis'}`}>
-        {saf ? 'Clube vendido' : 'Impeachment'}
+        {saf ? 'Clube vendido' : jailed ? 'Preso' : 'Impeachment'}
       </h1>
       <p className="mt-2 text-sm text-zinc-300">
         {saf
           ? `${profile.presidentName} assinou a SAF do ${profile.clubName} e saiu pela porta dos fundos com a conta recheada.`
-          : `O conselho deliberativo afastou ${profile.presidentName} da presidência do ${profile.clubName}.`}
+          : jailed
+            ? `A Polícia Federal levou ${profile.presidentName} da sede do ${profile.clubName} às 6h da manhã. A Justiça confiscou 70% do patrimônio.`
+            : `O conselho deliberativo afastou ${profile.presidentName} da presidência do ${profile.clubName}.`}
       </p>
       <dl className="mt-4 grid grid-cols-3 gap-2 text-xs">
         <div className="rounded-xl border border-line bg-bg/50 p-2">

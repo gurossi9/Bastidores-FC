@@ -1,11 +1,6 @@
 import type { FootballTraits } from './football'
 
-export type AgentRankId =
-  | 'olheiro-varzea'
-  | 'agente-local'
-  | 'empresario-serie-b'
-  | 'tubarao-serie-a'
-  | 'superagente-fifa'
+export type AgentRankId = 'olheiro-varzea' | 'agente-local' | 'empresario-serie-b' | 'tubarao-serie-a' | 'superagente-fifa'
 
 export interface AgentRank {
   id: AgentRankId
@@ -203,6 +198,7 @@ export interface AgentStats {
   biggestSale: number
   windowSales: number
   suspensions: number
+  raids: number
 }
 
 /** Proposta de um clube pelo passe de um atleta da agência. */

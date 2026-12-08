@@ -5,7 +5,7 @@ Arquivo de rastreio entre execuções. Leia antes de começar qualquer ciclo e a
 ## Estado atual
 
 - **Último ciclo concluído:** Ciclo 15 — Partida ao vivo (2026-12-07)
-- **Próximo ciclo:** **Ciclo 17 — Crime fora de campo e consequências**
+- **Próximo ciclo:** **Ciclos 18+ — Expansão (Modos 3 e 4) ou reforço da ligação entre os modos**
 - **Build:** `npm run build` passando sem erros de TypeScript
 
 ## Roadmap
@@ -26,7 +26,7 @@ Arquivo de rastreio entre execuções. Leia antes de começar qualquer ciclo e a
 - [x] Ciclo 14 — Mercado real e modos conectados
 - [x] Ciclo 15 — Partida ao vivo
 - [x] Ciclo 16 — Copas (Estadual, Copa do Brasil, Libertadores)
-- [ ] Ciclo 17 — Crime fora de campo e consequências
+- [x] Ciclo 17 — Crime fora de campo e consequências
 - [ ] Ciclos 18+ — Expansão (Modos 3 e 4)
 
 ## Stack
@@ -290,3 +290,14 @@ O usuário pediu "mais futebol" com crime: negociação de contratos no estilo F
 - Verificação: `npm run build` ok, `tsc` estrito ok, regressão Playwright sem erros.
 
 **Próximo passo exato (Ciclo 17):** crimes do Cartola (combinar resultado, apostar contra o próprio time, mala branca, aliciar rival), jogadas criminosas do Empresário e consequências por patamar de investigação/risco (inquérito, operação da PF, delação, perda de pontos no STJD, prisão como fim de jogo).
+
+## Ciclo 17 — Crime fora de campo e consequências ✅
+- `src/data/president/schemes.ts`: 4 esquemas do Cartola (combinar resultado +14 no jogo; mala branca −12 para o concorrente direto; apostar 25% do patrimônio contra o próprio time, −16 no jogo e paga 2,8×; aliciar o craque do concorrente, −5 de força até o fim da temporada), cada um com custo pessoal escalado, investigação, chance de vazar na hora e recarga. Patamares da justiça (35 inquérito, 60 operação da PF, 80 STJD, 100 prisão), criminalista, nomes de operações e manchetes de delação.
+- `presidentStore`: `pendingSchemes`, `schemeCooldowns`, `justiceLevel`, `schemesBlockedUntil`; `runScheme` e `hireCriminalLawyer`; os esquemas entram no cálculo da rodada e da partida ao vivo. A cada rodada a investigação esfria 1,5; com a PF no caso há 12% de delação (+10). Patamares disparam uma vez: inquérito (+pressão), operação (confisca 35% do patrimônio, −12 aprovação, trava esquemas por 3 rodadas), STJD (−6 pontos na tabela, −10 aprovação), prisão (fim de jogo `prisao`, confisca 70%). O patamar volta quando a investigação cai 20 abaixo dele. Desvio de verba agora também sobe a investigação.
+- Empresário: 5 jogadas criminosas novas (gato no cartório, cartão encomendado para as bets, mala branca, placar encomendado por "investidores" asiáticos, clube de fachada em Malta). Com risco ≥ 80 a PF pode fazer operação (45%/min, recarga de 4 min): apreende 40% do dinheiro sujo, −12 de risco, −5% de prestígio, e atleta com perfil dedo-duro pode delatar (+8 de risco). Aviso "PF de olho" no topo.
+- UI: indicador "PF" no topo do Cartola; seção "Esquemas" na aba Cofre com medidor e patamares, criminalista, adversário da rodada, concorrente direto, esquemas armados e cards com custo/investigação/chance de vazar; tela de fim de gestão "Preso".
+- Conquistas: Acordou às 6h, Homem da Mala, Busca e Apreensão, Perdeu no Tapetão, Sol Quadrado.
+- Balanceamento (30 carreiras de 4 temporadas por estilo): limpo 0 prisões e 0,23 acesso/carreira; esquema pontual com criminalista 0 prisões e 0,50 acesso/carreira (mais impeachments por escândalo); esquema toda rodada vai preso em ~33 rodadas (com criminalista) ou ~14 (sem).
+- Verificação: `npm run build` ok, `tsc` estrito ok, regressão Playwright sem erros, teste de tela dos esquemas e da prisão.
+
+**Próximo passo exato:** decidir entre reforçar a ligação entre os modos (dinheiro sujo da agência pagando os "por fora" do presidente, jogadas do Empresário afetando o clube do usuário, agência seguindo com o atleta vendido ao próprio clube) ou começar os Modos 3 e 4.
