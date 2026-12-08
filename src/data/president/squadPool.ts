@@ -3,7 +3,7 @@ import { chance, pick, randFloat, randInt, uid } from '../../lib/random'
 import type { Position } from '../../types/agent'
 import type { Coach, LeagueDivisionId, SquadPlayer } from '../../types/president'
 import { FIRST_NAMES, LAST_NAMES, NICKNAMES } from '../shared/names'
-import { RIVALS_BY_DIVISION } from './clubs'
+import { divisionSeeds } from './clubs'
 import { LEAGUE_RULES } from './divisions'
 import { first } from '../../lib/safe'
 
@@ -71,8 +71,8 @@ export const generateSquadPlayer = (division: LeagueDivisionId, position: Positi
 }
 
 /** Elenco inicial do clube falido: um pouco abaixo da média da Série D. */
-export const generateStartingSquad = (): SquadPlayer[] =>
-  SQUAD_TEMPLATE.map((pos) => generateSquadPlayer('serie-d', pos, -2))
+export const generateStartingSquad = (division: LeagueDivisionId = 'serie-d', bonus = -2): SquadPlayer[] =>
+  SQUAD_TEMPLATE.map((pos) => generateSquadPlayer(division, pos, bonus))
 
 interface StarSeed {
   name: string
@@ -122,10 +122,15 @@ export const starToPlayer = (s: StarSeed): SquadPlayer => {
 }
 
 /** Lista de transferências da temporada: apostas baratas, nomes do nível da divisão e um ou dois medalhões. */
-export const generateMarket = (division: LeagueDivisionId, season: number, ownedStarNames: string[]): SquadPlayer[] => {
+export const generateMarket = (
+  division: LeagueDivisionId,
+  season: number,
+  ownedStarNames: string[],
+  userRealId?: string | null,
+): SquadPlayer[] => {
   const list: SquadPlayer[] = []
   const positions: Position[] = ['GOL', 'ZAG', 'LAT', 'VOL', 'MEI', 'PNT', 'ATA']
-  const clubs = RIVALS_BY_DIVISION[division].map((c) => c.name)
+  const clubs = divisionSeeds(division, userRealId).map((c) => c.name)
   for (let i = 0; i < 9; i++) {
     const p = generateSquadPlayer(division, pick(positions), randInt(0, 6))
     list.push({ ...p, fromClub: pick(clubs) })

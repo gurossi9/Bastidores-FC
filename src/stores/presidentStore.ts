@@ -13,7 +13,9 @@ import { fieldValue, type NegotiationStatus } from '../lib/negotiation'
 import { arrayOr, at, finiteOr, intInRange, mergeNumbers, recordOr } from '../lib/safe'
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
-import { buildRivals, isDerby, LIBERTADORES_CLUBS, RIVALS_BY_DIVISION } from '../data/president/clubs'
+import { buildRivals, divisionSeeds, isDerby, LIBERTADORES_CLUBS, realClubColors } from '../data/president/clubs'
+import { getRealClub } from '../data/realClubs'
+import { clubStartFor } from '../lib/realClubSetup'
 import {
   ALICIAR_STRENGTH,
   BET_ODDS,
@@ -206,7 +208,7 @@ export interface PresidentPersistedState {
 
 interface PresidentState extends PresidentPersistedState {
   startCareer: (
-    input: { presidentName: string; clubName: string; clubShort: string; colors: ClubColors },
+    input: { presidentName: string; clubName: string; clubShort: string; colors: ClubColors; realClubId?: string },
     keepWealth?: number,
   ) => void
   resetCareer: () => void
@@ -292,10 +294,16 @@ export const directRivalId = (s: Pick<PresidentPersistedState, 'fixtures' | 'rou
 
 const tierOf = (division: LeagueDivisionId): number => getDivision(division).tier
 
+/** Torcida de clube real escala com o prestígio (clube próprio = 1). */
+const prestigeFanFactor = (realClubId: string | undefined): number => {
+  const real = getRealClub(realClubId)
+  return real ? 0.6 + real.prestige / 100 : 1
+}
+
 const scaleOf = (division: LeagueDivisionId): number => DIVISION_SCALE[division]
 
-const buildSeason = (division: LeagueDivisionId, season: number) => {
-  const rivals = buildRivals(division, season)
+const buildSeason = (division: LeagueDivisionId, season: number, userRealId?: string | null) => {
+  const rivals = buildRivals(division, season, userRealId)
   const ids = [USER_CLUB_ID, ...rivals.map((r) => r.id)]
   return { rivals, fixtures: generateFixtures(ids), table: ids.map(emptyRow) }
 }
@@ -514,7 +522,7 @@ const youthPlayer = (division: LeagueDivisionId): SquadPlayer => {
 const nextIsBigGame = (s: PresidentPersistedState): boolean => {
   const f = s.fixtures.find((x) => x.round === s.round && (x.home === USER_CLUB_ID || x.away === USER_CLUB_ID))
   if (!f) return false
-  return isDerby(f.home === USER_CLUB_ID ? f.away : f.home)
+  return isDerby(s.rivals, f.home === USER_CLUB_ID ? f.away : f.home)
 }
 
 const SCORER_WEIGHT: Record<string, number> = { ATA: 5, PNT: 4, MEI: 3, VOL: 1, LAT: 1, ZAG: 1, GOL: 0 }
@@ -530,7 +538,54 @@ export const usePresidentStore = create<PresidentState>()(
     (set, get) => ({
       ...blankState(),
 
-      startCareer: ({ presidentName, clubName: name, clubShort, colors }, keepWealth) => {
+      startCareer: ({ presidentName, clubName: name, clubShort, colors, realClubId }, keepWealth) => {
+        const real = getRealClub(realClubId)
+        const base = blankState()
+        if (real) {
+          const start = clubStartFor(real)
+          const profile: PresidentProfile = {
+            presidentName: presidentName.trim(),
+            clubName: real.name,
+            clubShort: real.short,
+            colors: realClubColors(real),
+            startedAt: Date.now(),
+            realClubId: real.id,
+            city: real.city,
+            state: real.state,
+            stadiumName: real.stadium,
+            stadiumCapacity: real.capacity,
+          }
+          set({
+            ...base,
+            ...buildSeason(start.division, 1, real.id),
+            division: start.division,
+            profile,
+            squad: autoLineup(generateStartingSquad(start.division, start.squadBonus)),
+            debt: start.debt,
+            debtInterest: start.debtInterest,
+            stadiumLevel: start.stadiumLevel,
+            ctLevel: start.ctLevel,
+            membershipLevel: start.membershipLevel,
+            fanBase: start.fanBase,
+            market: generateMarket(start.division, 1, [], real.id),
+            cups: seasonCups(false),
+            resources: {
+              ...base.resources,
+              clubVault: start.clubVault,
+              approval: start.approval,
+              mediaPressure: start.mediaPressure,
+              personalWealth: keepWealth ?? base.resources.personalWealth,
+            },
+            news: [
+              makeNews(
+                { round: 1, season: 1 },
+                `${profile.presidentName} toma posse: ${start.headline} Dívida de ${formatMoney(start.debt)}.`,
+                'neutral',
+              ),
+            ],
+          })
+          return
+        }
         const season = buildSeason('serie-d', 1)
         const squad = autoLineup(generateStartingSquad())
         const profile: PresidentProfile = {
@@ -540,7 +595,6 @@ export const usePresidentStore = create<PresidentState>()(
           colors,
           startedAt: Date.now(),
         }
-        const base = blankState()
         set({
           ...base,
           ...season,
@@ -635,7 +689,7 @@ export const usePresidentStore = create<PresidentState>()(
         const opponentId = home ? uf.away : uf.home
         const gf = (home ? uf.homeGoals : uf.awayGoals) ?? 0
         const ga = (home ? uf.awayGoals : uf.homeGoals) ?? 0
-        const derby = isDerby(opponentId)
+        const derby = isDerby(s.rivals, opponentId)
         const result: 'W' | 'D' | 'L' = gf > ga ? 'W' : gf === ga ? 'D' : 'L'
 
         const highlights: string[] = []
@@ -663,7 +717,10 @@ export const usePresidentStore = create<PresidentState>()(
           if (!cup || !cup.active || cup.eliminated || cup.champion) continue
           if (def.rounds[cup.stageIndex] !== round) continue
           const stage = def.stages[cup.stageIndex] ?? ''
-          const opp = cupOpponent(id, cup.stageIndex, s.division)
+          const opp = cupOpponent(id, cup.stageIndex, s.division, {
+            userRealId: s.profile.realClubId ?? null,
+            state: s.profile.state ?? null,
+          })
           const cupStrength = teamStrength(
             s.squad,
             s.coachId,
@@ -894,7 +951,8 @@ export const usePresidentStore = create<PresidentState>()(
         if (isWindowOpen(round) && chance(0.5) && squad.length > MIN_SQUAD) {
           const idx = LEAGUE_ORDER.indexOf(s.division)
           const buyerDivision = at(LEAGUE_ORDER, idx + (chance(0.6) ? 1 : 0))
-          const buyerPool = s.division === 'serie-a' && chance(0.5) ? LIBERTADORES_CLUBS : RIVALS_BY_DIVISION[buyerDivision]
+          const buyerPool =
+            s.division === 'serie-a' && chance(0.5) ? LIBERTADORES_CLUBS : divisionSeeds(buyerDivision, s.profile.realClubId)
           const buyer = pick(buyerPool).name
           const candidates = squad
             .filter((p) => !offers.some((o) => o.playerId === p.id))
@@ -934,7 +992,7 @@ export const usePresidentStore = create<PresidentState>()(
         if (late && res.clubVault < -wagesPerRound(squad, s.coachId)) addCrisis(pickCrisis('salary-late', tier, crises))
         if (losingStreak >= 3 && losingStreak % 3 === 0) addCrisis(pickCrisis('losing-streak', tier, crises))
         const nextFixture = fixtures.find((f) => f.round === round + 1 && (f.home === USER_CLUB_ID || f.away === USER_CLUB_ID))
-        if (nextFixture && isDerby(nextFixture.home === USER_CLUB_ID ? nextFixture.away : nextFixture.home) && chance(0.4)) {
+        if (nextFixture && isDerby(s.rivals, nextFixture.home === USER_CLUB_ID ? nextFixture.away : nextFixture.home) && chance(0.4)) {
           addCrisis(pickCrisis('derby', tier, crises))
         }
         if (res.mediaPressure >= 65 && chance(0.3)) addCrisis(pickCrisis('high-pressure', tier, crises))
@@ -1109,7 +1167,7 @@ export const usePresidentStore = create<PresidentState>()(
             prize,
             libertadoresQualified: qualified,
           }
-          const newSeason = buildSeason(nextDivision, s.season + 1)
+          const newSeason = buildSeason(nextDivision, s.season + 1, s.profile.realClubId)
           const leaving = squad.filter((p) => p.contractYears <= 1)
           const staying = squad.filter((p) => p.contractYears > 1)
           // Se a saída deixaria o elenco abaixo do mínimo, os mais baratos ficam com contrato de 1 ano (tampão).
@@ -1141,8 +1199,12 @@ export const usePresidentStore = create<PresidentState>()(
               nextDivision,
               s.season + 1,
               squad.filter((p) => p.isStar).map((p) => p.name),
+              s.profile.realClubId,
             ),
-            fanBase: fanBaseFor(tierOf(nextDivision), stats.titles + stats.libertadores + stats.copasDoBrasil + stats.estaduais),
+            fanBase: Math.round(
+              fanBaseFor(tierOf(nextDivision), stats.titles + stats.libertadores + stats.copasDoBrasil + stats.estaduais) *
+                prestigeFanFactor(s.profile.realClubId),
+            ),
             offers: [],
             cups: seasonCups(qualified),
             qualifiedLibertadores: qualified,
@@ -1211,7 +1273,7 @@ export const usePresidentStore = create<PresidentState>()(
         const rival = s.rivals.find((r) => r.id === opponentId)
         const starters = effectiveStarters(squad).map((p) => p.id)
         const bench = squad.filter((p) => isAvailable(p) && !starters.includes(p.id)).map((p) => p.id)
-        const strength = teamStrength(squad, s.coachId, s.bonusLevel, isDerby(opponentId))
+        const strength = teamStrength(squad, s.coachId, s.bonusLevel, isDerby(s.rivals, opponentId))
         const edge =
           strength.coach +
           s.bonusLevel * 0.6 +
@@ -1228,7 +1290,7 @@ export const usePresidentStore = create<PresidentState>()(
             opponentName: rival?.name ?? 'Adversário',
             opponentShort: rival?.short ?? 'ADV',
             home,
-            derby: isDerby(opponentId),
+            derby: isDerby(s.rivals, opponentId),
             oppStrength: rival?.strength ?? 50,
             edge,
             starters,

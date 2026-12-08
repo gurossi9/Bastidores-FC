@@ -4,8 +4,8 @@ Arquivo de rastreio entre execuções. Leia antes de começar qualquer ciclo e a
 
 ## Estado atual
 
-- **Último ciclo concluído:** Ciclo 15 — Partida ao vivo (2026-12-07)
-- **Próximo ciclo:** **Ciclos 18+ — Expansão (Modos 3 e 4) ou reforço da ligação entre os modos**
+- **Último ciclo concluído:** Ciclo 18 — Banco de clubes reais (2026-12-08)
+- **Próximo ciclo:** **Ciclo 19 — Times reais no mercado do Empresário & clássicos (escudos detalhados)**
 - **Build:** `npm run build` passando sem erros de TypeScript
 
 ## Roadmap
@@ -27,7 +27,16 @@ Arquivo de rastreio entre execuções. Leia antes de começar qualquer ciclo e a
 - [x] Ciclo 15 — Partida ao vivo
 - [x] Ciclo 16 — Copas (Estadual, Copa do Brasil, Libertadores)
 - [x] Ciclo 17 — Crime fora de campo e consequências
-- [ ] Ciclos 18+ — Expansão (Modos 3 e 4)
+- [x] Ciclo 18 — Banco de dados de times reais (Séries A–D & Libertadores) integrado ao Cartola
+- [ ] Ciclo 19 — Times reais no mercado do Empresário & clássicos (`ClubBadge` com listras, faixas e estrelas em todas as telas)
+- [ ] Ciclo 20 — Upgrade visual esportivo (`PlayerCard` estilo carta, HUD de TV na partida ao vivo, "Plantão da Bola", mobile)
+- [ ] Ciclo 21 — Arquitetura e dados do Modo 3 (Da Várzea ao Topo — Carreira de Jogador)
+- [ ] Ciclo 22 — Engine e UI completa do Modo 3 (`playerCareerStore`, card liberado no Hub, saves)
+- [ ] Ciclo 23 — Arquitetura e dados do Modo 4 (Rei da Arquibancada — Torcida Organizada)
+- [ ] Ciclo 24 — Engine e UI completa do Modo 4 (`ultrasStore`, 4º card no Hub, saves e conquistas)
+- [ ] Ciclos 25+ — Polimento final & expansão (auditoria de tipos, balanceamento entre os 4 modos, conquistas cruzadas)
+
+**Regra editorial (clubes reais):** nomes, estádios, cores e rivalidades reais em tabela, copas, mercado e escolha de clube. Golpes, esquemas e escândalos criminais ficam com entidades fictícias (consultorias de fachada, clubes-satélite, intermediários genéricos).
 
 ## Stack
 
@@ -301,3 +310,19 @@ O usuário pediu "mais futebol" com crime: negociação de contratos no estilo F
 - Verificação: `npm run build` ok, `tsc` estrito ok, regressão Playwright sem erros, teste de tela dos esquemas e da prisão.
 
 **Próximo passo exato:** decidir entre reforçar a ligação entre os modos (dinheiro sujo da agência pagando os "por fora" do presidente, jogadas do Empresário afetando o clube do usuário, agência seguindo com o atleta vendido ao próprio clube) ou começar os Modos 3 e 4.
+
+## Ciclo 18 — Banco de clubes reais (Séries A–D & Libertadores) ✅ (2026-12-08)
+- `src/types/clubs.ts`: `RealClub` (nome, nome completo, sigla, cidade/UF ou país, estádio e capacidade, cores primária/secundária/terciária, padrão de escudo, prestígio 1–100, receita aproximada em R$ mi, divisão, rivais) e `BadgePattern` (lisa, listras verticais/horizontais, faixa, faixa diagonal, diagonal, cruz, tricolor, meio a meio).
+- `src/data/realClubs.ts`: 94 clubes — 20 Série A, 20 Série B, 20 Série C, 22 Série D e 12 sul-americanos (River, Boca, Racing, Estudiantes, Peñarol, Nacional, Olimpia, Cerro, Colo-Colo, LDU, Independiente del Valle, Atlético Nacional). Utilitários `getRealClub`, `realClubsOf`, `realClubsOfState`, `isRealDerby` (rival declarado ou mesma cidade), `isGiant`, `gameBudget` (receita real × 0,025 = economia do jogo).
+- `src/data/president/clubs.ts`: `RIVALS_BY_DIVISION` e `LIBERTADORES_CLUBS` agora vêm do banco real; `buildRivals(divisão, temporada, clubeReal)` sorteia 9 rivais da divisão, puxa até 3 clássicos do usuário e calcula a força pelo prestígio relativo; `isDerby(rivais, id)` usa a marca `derby` (saves antigos mantêm a regra do primeiro rival).
+- `src/lib/realClubSetup.ts`: condições de posse por clube (divisão, cofre, dívida herdada, aprovação, pressão, estádio pela capacidade real, CT, sócio-torcedor, torcida, bônus do elenco e situação: "Gigante em crise", "Elite com o pé no rebaixamento", "Tradicional tentando voltar", "Pequeno com sonho grande").
+- Cartola: tela de posse com abas "Clube real" (filtro por série, busca por nome/cidade/UF, escudo, ficha com estádio, prestígio, receita, cofre, dívida, aprovação e clássicos) e "Clube próprio" (fluxo antigo, Série D). `startCareer` aceita `realClubId`; perfil guarda cidade, UF e estádio real (aparece na aba Estádio).
+- Copas: Estadual com os clubes do estado do usuário (grandes na final; sendo da Série A, final contra outro grande); Copa do Brasil e propostas de compra com clubes reais, sem cruzar com o próprio clube; Libertadores com os sul-americanos reais. Mercado mostra clubes de origem reais. Torcida de clube real escala com o prestígio a cada temporada.
+- `src/components/shared/ClubBadge.tsx`: gerador de escudo SVG (forma de escudo, 9 padrões, sigla com contorno). `ClubCrest`/`RivalBadge` passaram a usá-lo em tabela, próximo jogo e partida ao vivo.
+- Regra editorial: esquemas do Cartola reescritos para "consultoria" de fachada, clube-satélite e empresário de fachada; campos ilegais das mesas de negociação com clubes reais viraram "Agrado para o intermediário" e "Retorno via consultoria".
+- Conquista "Elite do Futebol" só vale com acesso (assumir um gigante não conta).
+- Compatibilidade: saves antigos continuam com os rivais fictícios até a virada de temporada (depois entram os reais); perfil sem `realClubId` segue como clube próprio. Nenhuma migração destrutiva.
+- Verificação: `npm run build` sem erros; simulação de 3 temporadas com Flamengo, Vasco, Corinthians, Juventude, Portuguesa, Sport, Náutico e clube próprio sem travas; teste Playwright da posse com o Flamengo e rodada simulada sem erros de console.
+- Observação para o balanceamento (Ciclo 25+): a economia da Série A (bilheteria de estádio grande) enche o cofre rápido para quem já começa na elite.
+
+**Próximo passo exato (Ciclo 19):** usar os clubes reais no Modo Empresário (propostas de compra/empréstimo de clubes reais da Série A/B e europeus fictícios ou reais só como destino, sondagens da imprensa citando clubes e rivalidades) e evoluir o `ClubBadge` com estrelas de títulos, exibindo-o em propostas, cabeçalhos e tabelas de todos os modos.

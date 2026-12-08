@@ -27,6 +27,7 @@ export function StadiumTab() {
   const sponsorId = usePresidentStore((s) => s.sponsorId)
   const sponsorRoundsLeft = usePresidentStore((s) => s.sponsorRoundsLeft)
   const division = usePresidentStore((s) => s.division)
+  const profile = usePresidentStore((s) => s.profile)
   const st = usePresidentStore.getState
   const tier = getDivision(division).tier
 
@@ -42,6 +43,12 @@ export function StadiumTab() {
     <div className="space-y-4">
       <div className="grid gap-4 md:grid-cols-3">
         <Section title="Estádio" icon={<Building size={14} className="text-gold" aria-hidden="true" />}>
+          {profile?.stadiumName ? (
+            <div className="mb-1 text-[11px] font-semibold tracking-widest text-gold uppercase">
+              {profile.stadiumName}
+              {profile.city ? ` · ${profile.city}/${profile.state ?? ''}` : ''}
+            </div>
+          ) : null}
           <div className="font-semibold">{stadium.name}</div>
           <div className="mt-1 text-xs text-muted">
             {stadium.capacity.toLocaleString('pt-BR')} lugares · manutenção {formatCompactMoney(stadium.maintenance)}/rod.

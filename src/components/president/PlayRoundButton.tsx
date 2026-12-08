@@ -21,7 +21,7 @@ export function PlayRoundButton() {
   const fixture = fixtures.find((f) => f.round === round && (f.home === USER_CLUB_ID || f.away === USER_CLUB_ID))
   const opponentId = fixture ? (fixture.home === USER_CLUB_ID ? fixture.away : fixture.home) : null
   const opponent = rivals.find((r) => r.id === opponentId)
-  const derby = opponentId ? isDerby(opponentId) : false
+  const derby = opponentId ? isDerby(rivals, opponentId) : false
   const home = fixture?.home === USER_CLUB_ID
 
   return (
@@ -32,7 +32,7 @@ export function PlayRoundButton() {
             Rodada {Math.min(round, ROUNDS_PER_SEASON)} · {home ? 'em casa' : 'fora'} {derby ? '· CLÁSSICO' : ''}
           </div>
           <div className="mt-1 flex items-center gap-2">
-            {opponent ? <RivalBadge short={opponent.short} color={opponent.color} /> : null}
+            {opponent ? <RivalBadge short={opponent.short} color={opponent.color} colors={opponent.colors} /> : null}
             <span className="truncate text-lg font-semibold">{opponent ? `vs ${opponent.name}` : 'Sem jogo'}</span>
           </div>
           <div className="mt-0.5 text-[11px] text-muted">

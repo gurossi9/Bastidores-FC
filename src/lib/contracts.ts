@@ -213,8 +213,8 @@ export const transferFeeSession = (input: {
       },
       {
         key: 'bribe',
-        label: 'Agrado para o diretor',
-        hint: 'Do seu bolso, em espécie. Ilegal: aumenta a investigação.',
+        label: 'Agrado para o intermediário',
+        hint: 'Do seu bolso, para uma "consultoria" de fachada que jura destravar o negócio. Ilegal: aumenta a investigação.',
         unit: 'money',
         min: 0,
         max: roundTo(fee * 0.5, step),
@@ -388,8 +388,8 @@ export const clubSaleSession = (input: {
       },
       {
         key: 'kickback',
-        label: 'Retorno para o presidente',
-        hint: 'O comprador deposita na sua conta para você liberar. Ilegal: aumenta a investigação.',
+        label: 'Retorno via consultoria',
+        hint: 'Uma consultoria de fachada fatura "assessoria" e deposita na sua conta para você liberar. Ilegal: aumenta a investigação.',
         unit: 'money',
         min: 0,
         max: roundTo(input.offerFee * 0.3, step),
@@ -459,7 +459,7 @@ export const agentSaleSession = (input: {
       {
         key: 'underTable',
         label: 'Luvas em dinheiro vivo',
-        hint: 'Mala no estacionamento do CT, direto para o Caixa 2. Ilegal: aumenta o risco.',
+        hint: 'Pagas por um "parceiro" de fachada numa mala no estacionamento, direto para o Caixa 2. Ilegal: aumenta o risco.',
         unit: 'money',
         min: 0,
         max: roundTo(input.offerFee * 0.25, step),

@@ -1,4 +1,5 @@
 import type { Position } from './agent'
+import type { BadgePattern } from './clubs'
 import type { FootballTraits } from './football'
 
 export type LeagueDivisionId = 'serie-d' | 'serie-c' | 'serie-b' | 'serie-a'
@@ -25,6 +26,9 @@ export interface LeagueRules {
 export interface ClubColors {
   primary: string
   secondary: string
+  tertiary?: string
+  /** Padrão do escudo vetorial (padrão: diagonal). */
+  pattern?: BadgePattern
 }
 
 export interface PresidentProfile {
@@ -33,6 +37,13 @@ export interface PresidentProfile {
   clubShort: string
   colors: ClubColors
   startedAt: number
+  /** Id do clube real assumido (ausente em clube próprio e saves antigos). */
+  realClubId?: string
+  city?: string
+  state?: string
+  /** Estádio real do clube (nome e capacidade). */
+  stadiumName?: string
+  stadiumCapacity?: number
 }
 
 export interface PresidentResources {
@@ -52,6 +63,12 @@ export interface RivalClub {
   short: string
   strength: number
   color: string
+  /** Clube real de origem (saves antigos têm rivais fictícios sem esse campo). */
+  realId?: string
+  colors?: ClubColors
+  stadium?: string
+  /** Clássico contra o clube do usuário. */
+  derby?: boolean
 }
 
 export interface SquadPlayer extends FootballTraits {

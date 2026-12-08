@@ -108,9 +108,9 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   {
     id: 'elite',
     name: 'Elite do Futebol',
-    description: 'Leve o clube até a Série A.',
+    description: 'Leve o clube até a Série A pelo acesso (assumir um gigante não conta).',
     mode: 'president',
-    check: ({ president }) => president.profile !== null && president.division === 'serie-a',
+    check: ({ president }) => president.profile !== null && president.division === 'serie-a' && president.stats.promotions >= 1,
   },
   {
     id: 'campeao-estadual',

@@ -366,7 +366,7 @@ export function FootballTab() {
                             {isUser ? (
                               <ClubCrest short={profile.clubShort} colors={profile.colors} size={22} />
                             ) : rival ? (
-                              <RivalBadge short={rival.short} color={rival.color} size={22} />
+                              <RivalBadge short={rival.short} color={rival.color} colors={rival.colors} size={22} />
                             ) : null}
                             <span className="truncate">{isUser ? profile.clubName : (rival?.name ?? row.clubId)}</span>
                           </span>

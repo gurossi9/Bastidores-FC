@@ -1,79 +1,97 @@
 import { randInt } from '../../lib/random'
-import type { LeagueDivisionId, RivalClub } from '../../types/president'
+import type { RealClub } from '../../types/clubs'
+import type { ClubColors, LeagueDivisionId, RivalClub } from '../../types/president'
+import { getRealClub, isRealDerby, realClubsOf, SOUTH_AMERICAN_CLUBS } from '../realClubs'
 import { LEAGUE_RULES } from './divisions'
 
-type ClubSeed = Omit<RivalClub, 'id' | 'strength'>
-
-const seed = (name: string, short: string, color: string): ClubSeed => ({ name, short, color })
-
-export const RIVALS_BY_DIVISION: Record<LeagueDivisionId, ClubSeed[]> = {
-  'serie-d': [
-    seed('Tupi do Vale', 'TUP', '#facc15'),
-    seed('Atlético Cerrado', 'ACE', '#16a34a'),
-    seed('Ipiranga do Sertão', 'IPI', '#dc2626'),
-    seed('Rio Branco Velho', 'RBV', '#fafafa'),
-    seed('Treze de Março', 'TRE', '#18181b'),
-    seed('Real Noroeste', 'RNO', '#2563eb'),
-    seed('Aparecidense do Sul', 'APA', '#9333ea'),
-    seed('Ceilândia Futebol', 'CEI', '#f97316'),
-    seed('Linense Paulista', 'LIN', '#be123c'),
-  ],
-  'serie-c': [
-    seed('Botafogo Ribeirense', 'BOR', '#fafafa'),
-    seed('Ypiranga Gaúcho', 'YPI', '#facc15'),
-    seed('Figueira do Litoral', 'FIG', '#18181b'),
-    seed('Remo Paraense', 'REM', '#1e3a8a'),
-    seed('Confiança Sergipana', 'CON', '#2563eb'),
-    seed('Ferroviário Cearense', 'FCE', '#dc2626'),
-    seed('São Bernardo Industrial', 'SBI', '#facc15'),
-    seed('Volta Redonda Aço', 'VRA', '#fafafa'),
-    seed('Londrinense EC', 'LON', '#0ea5e9'),
-  ],
-  'serie-b': [
-    seed('Coritibano', 'CTB', '#16a34a'),
-    seed('Goiás Esmeralda', 'GOE', '#15803d'),
-    seed('Avaí da Ilha', 'AVI', '#2563eb'),
-    seed('Ponte Campineira', 'PON', '#18181b'),
-    seed('América Mineiro', 'AME', '#16a34a'),
-    seed('Vila Nova Goiana', 'VNG', '#dc2626'),
-    seed('Sport Recifense', 'SPR', '#dc2626'),
-    seed('Novorizontino', 'NOV', '#facc15'),
-    seed('CRB Alagoano', 'CRB', '#dc2626'),
-  ],
-  'serie-a': [
-    seed('Flamenguista FC', 'FLA', '#dc2626'),
-    seed('SE Palestrina', 'PAL', '#15803d'),
-    seed('SC Corinthiano', 'COR', '#fafafa'),
-    seed('Tricolor Paulistano', 'TRI', '#dc2626'),
-    seed('Grêmio Portoalegrense', 'GRE', '#0ea5e9'),
-    seed('Atlético Montanhês', 'ATM', '#18181b'),
-    seed('Cruzeiro do Sul EC', 'CRU', '#1d4ed8'),
-    seed('Botafogo Carioca', 'BOT', '#fafafa'),
-    seed('Internacional Gaúcho', 'INT', '#dc2626'),
-  ],
+/** Semente leve de clube (nome, sigla e cor) usada por copas, mercado e propostas. */
+export interface ClubSeed {
+  name: string
+  short: string
+  color: string
+  realId?: string
+  colors?: ClubColors
 }
 
-export const LIBERTADORES_CLUBS: ClubSeed[] = [
-  seed('River Plateado', 'RIV', '#dc2626'),
-  seed('Boca Portenha', 'BOC', '#1d4ed8'),
-  seed('Peñarol Oriental', 'PEÑ', '#facc15'),
-  seed('Nacional de Montevidéu', 'NAC', '#fafafa'),
-  seed('Atlético Paisa', 'PAI', '#16a34a'),
-  seed('Olimpia Guaraní', 'OLI', '#fafafa'),
-  seed('Colo-Colo Andino', 'COL', '#fafafa'),
-  seed('LDU Quitenha', 'LDU', '#fafafa'),
-]
+export const realClubColors = (c: RealClub): ClubColors => ({
+  primary: c.primary,
+  secondary: c.secondary,
+  ...(c.tertiary ? { tertiary: c.tertiary } : {}),
+  pattern: c.pattern,
+})
 
+export const seedOf = (c: RealClub): ClubSeed => ({
+  name: c.name,
+  short: c.short,
+  color: c.primary,
+  realId: c.id,
+  colors: realClubColors(c),
+})
 
-/** Cria os 9 rivais de uma divisão para a temporada, com variação de força. */
-export const buildRivals = (division: LeagueDivisionId, season: number): RivalClub[] => {
+/** Clubes reais de cada divisão nacional, em formato de semente. */
+export const RIVALS_BY_DIVISION: Record<LeagueDivisionId, ClubSeed[]> = {
+  'serie-d': realClubsOf('serie-d').map(seedOf),
+  'serie-c': realClubsOf('serie-c').map(seedOf),
+  'serie-b': realClubsOf('serie-b').map(seedOf),
+  'serie-a': realClubsOf('serie-a').map(seedOf),
+}
+
+export const LIBERTADORES_CLUBS: ClubSeed[] = SOUTH_AMERICAN_CLUBS.map(seedOf)
+
+/** Sementes de uma divisão sem o clube do usuário. */
+export const divisionSeeds = (division: LeagueDivisionId, userRealId?: string | null): ClubSeed[] =>
+  RIVALS_BY_DIVISION[division].filter((c) => c.realId !== userRealId)
+
+const shuffle = <T>(list: T[]): T[] => {
+  const copy = [...list]
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    const a = copy[i] as T
+    copy[i] = copy[j] as T
+    copy[j] = a
+  }
+  return copy
+}
+
+/** Força de um clube real dentro da faixa da divisão, pelo prestígio relativo aos colegas. */
+const strengthInDivision = (c: RealClub, pool: RealClub[], division: LeagueDivisionId, season: number): number => {
   const [min, max] = LEAGUE_RULES[division].baseStrength
-  return RIVALS_BY_DIVISION[division].map((c, i) => ({
-    ...c,
-    id: `${division}-${i}`,
-    strength: randInt(min, max) + Math.min(3, Math.floor(season / 4)),
+  const prestiges = pool.map((p) => p.prestige)
+  const lo = Math.min(...prestiges)
+  const hi = Math.max(...prestiges)
+  const rel = hi > lo ? (c.prestige - lo) / (hi - lo) : 0.5
+  const base = min + (max - min) * (0.15 + rel * 0.7)
+  return Math.round(base + randInt(-3, 3) + Math.min(3, Math.floor(season / 4)))
+}
+
+/**
+ * Cria os 9 rivais de uma divisão para a temporada a partir dos clubes reais.
+ * Os rivais históricos do clube do usuário que estiverem na divisão entram primeiro (clássicos).
+ * Clube próprio (fictício): o primeiro rival sorteado vira o clássico regional.
+ */
+export const buildRivals = (division: LeagueDivisionId, season: number, userRealId?: string | null): RivalClub[] => {
+  const user = getRealClub(userRealId)
+  const pool = realClubsOf(division).filter((c) => c.id !== userRealId)
+  const derbies = user ? pool.filter((c) => isRealDerby(user, c)) : []
+  const chosenDerbies = shuffle(derbies).slice(0, 3)
+  const rest = shuffle(pool.filter((c) => !chosenDerbies.includes(c))).slice(0, 9 - chosenDerbies.length)
+  const chosen = [...chosenDerbies, ...rest]
+  return chosen.map((c, i) => ({
+    id: `rc-${c.id}`,
+    name: c.name,
+    short: c.short,
+    color: c.primary,
+    colors: realClubColors(c),
+    realId: c.id,
+    stadium: c.stadium,
+    strength: strengthInDivision(c, pool, division, season),
+    derby: user ? isRealDerby(user, c) : i === 0,
   }))
 }
 
-/** Clássico regional: o primeiro rival de cada divisão. */
-export const isDerby = (clubId: string): boolean => clubId.endsWith('-0')
+/** Clássico? Rivais novos trazem a marca; rivais de saves antigos usam a regra antiga (primeiro da lista). */
+export const isDerby = (rivals: RivalClub[], clubId: string): boolean => {
+  const rival = rivals.find((r) => r.id === clubId)
+  if (rival?.derby !== undefined) return rival.derby
+  return clubId.endsWith('-0')
+}

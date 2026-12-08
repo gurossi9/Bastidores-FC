@@ -31,6 +31,7 @@ export function MatchLiveModal() {
   const match = usePresidentStore((s) => s.liveMatch)
   const squad = usePresidentStore((s) => s.squad)
   const profile = usePresidentStore((s) => s.profile)
+  const rivals = usePresidentStore((s) => s.rivals)
   const advance = usePresidentStore((s) => s.liveAdvance)
   const resume = usePresidentStore((s) => s.liveResume)
   const setMentality = usePresidentStore((s) => s.liveMentality)
@@ -57,7 +58,8 @@ export function MatchLiveModal() {
   const clock = match.minute > 90 ? `90+${match.minute - 90}'` : `${match.minute}'`
   const events = [...match.events].reverse()
   const userCrest = <ClubCrest short={profile.clubShort} colors={profile.colors} size={36} />
-  const oppCrest = <RivalBadge short={match.opponentShort} color="#3f3f46" size={36} />
+  const oppRival = rivals.find((r) => r.id === match.opponentId)
+  const oppCrest = <RivalBadge short={match.opponentShort} color={oppRival?.color ?? '#3f3f46'} colors={oppRival?.colors} size={36} />
 
   const closeMatch = () => {
     const r = finish()
