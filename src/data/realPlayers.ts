@@ -1,12 +1,17 @@
 import type { RealPlayer } from '../types/clubs'
 import { REAL_PLAYERS_SERIE_A } from './realPlayersSerieA'
 import { REAL_PLAYERS_SERIE_B } from './realPlayersSerieB'
+import { REAL_PLAYERS_LOWER_AND_SOUTH_AMERICA } from './realPlayersLowerAndSouthAmerica'
 
 /**
- * Índice dos jogadores reais. Cobre as Séries A (Ciclo 18B) e B (Ciclo 18C) de 2026; o Ciclo 18D
- * acrescenta aqui as listas das Séries C/D e dos sul-americanos.
+ * Índice dos jogadores reais de 2026: Série A (Ciclo 18B), Série B (Ciclo 18C), Série C e os
+ * 12 sul-americanos da Libertadores (Ciclo 18D, parte 1). A Série D entra na parte 2.
  */
-export const REAL_PLAYERS: RealPlayer[] = [...REAL_PLAYERS_SERIE_A, ...REAL_PLAYERS_SERIE_B]
+export const REAL_PLAYERS: RealPlayer[] = [
+  ...REAL_PLAYERS_SERIE_A,
+  ...REAL_PLAYERS_SERIE_B,
+  ...REAL_PLAYERS_LOWER_AND_SOUTH_AMERICA,
+]
 
 /** Temporada de referência dos dados (idade, contrato). */
 export const REAL_DATA_SEASON = 2026

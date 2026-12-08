@@ -9,7 +9,7 @@ import type { LeagueDivisionId } from '../types/president'
  * entidades fictícias, intermediários genéricos e clubes-satélite inventados.
  *
  * Orçamentos são aproximações de ordem de grandeza (R$ milhões/ano) para dar proporção
- * entre os clubes; a divisão de partida segue a temporada 2026 (Série A com Mirassol,
+ * entre os clubes; a divisão de partida segue a temporada 2026 (Série C conferida no Ciclo 18D; Série A com Mirassol,
  * Coritiba, Chapecoense e Remo; Fortaleza, Juventude, Criciúma e Atlético-GO na Série B).
  */
 
@@ -120,18 +120,22 @@ export const REAL_CLUBS: RealClub[] = [
   club('sao-bernardo', 'São Bernardo', 'São Bernardo Futebol Clube', 'SBF', 'São Bernardo do Campo', 'SP', 'Primeiro de Maio', 15159, [YELLOW, BLACK], 'vertical', 47, 25, 'serie-b', ['santo-andre']),
   club('volta-redonda', 'Volta Redonda', 'Volta Redonda Futebol Clube', 'VRD', 'Volta Redonda', 'RJ', 'Raulino de Oliveira', 20255, [YELLOW, BLACK, WHITE], 'vertical', 46, 20, 'serie-c', []),
   club('confianca', 'Confiança', 'Associação Desportiva Confiança', 'CON', 'Aracaju', 'SE', 'Batistão', 15575, [BLUE, WHITE], 'solid', 44, 12, 'serie-c', ['sergipe']),
-  club('abc', 'ABC', 'ABC Futebol Clube', 'ABC', 'Natal', 'RN', 'Frasqueirão', 18000, [BLACK, WHITE], 'solid', 50, 20, 'serie-c', ['america-rn']),
+  club('abc', 'ABC', 'ABC Futebol Clube', 'ABC', 'Natal', 'RN', 'Frasqueirão', 18000, [BLACK, WHITE], 'solid', 50, 20, 'serie-d', ['america-rn']),
   club('botafogo-pb', 'Botafogo-PB', 'Botafogo Futebol Clube (PB)', 'BPB', 'João Pessoa', 'PB', 'Almeidão', 25770, [BLACK, WHITE, RED], 'vertical', 45, 12, 'serie-c', ['treze', 'campinense']),
   club('caxias', 'Caxias', 'Sociedade Esportiva e Recreativa Caxias do Sul', 'CAX', 'Caxias do Sul', 'RS', 'Centenário', 22132, [GRENA, WHITE], 'solid', 45, 12, 'serie-c', ['juventude']),
   club('brusque', 'Brusque', 'Brusque Futebol Clube', 'BRU', 'Brusque', 'SC', 'Augusto Bauer', 5000, [YELLOW, RED, GREEN], 'tricolor', 42, 10, 'serie-c', []),
-  club('tombense', 'Tombense', 'Tombense Futebol Clube', 'TOM', 'Tombos', 'MG', 'Antônio Guimarães de Almeida', 3050, [RED, WHITE], 'solid', 40, 10, 'serie-c', []),
+  club('tombense', 'Tombense', 'Tombense Futebol Clube', 'TOM', 'Tombos', 'MG', 'Antônio Guimarães de Almeida', 3050, [RED, WHITE], 'solid', 40, 10, 'serie-d', []),
   club('athletic-mg', 'Athletic', 'Athletic Club', 'ATH', 'São João del-Rei', 'MG', 'Joaquim Portugal', 6000, [BLACK, WHITE], 'vertical', 40, 10, 'serie-b', []),
   club('ituano', 'Ituano', 'Ituano Futebol Clube', 'ITU', 'Itu', 'SP', 'Novelli Júnior', 18560, [RED, BLACK], 'horizontal', 46, 20, 'serie-c', []),
   club('floresta', 'Floresta', 'Floresta Esporte Clube', 'FLO', 'Fortaleza', 'CE', 'Presidente Vargas', 20262, [GREEN, WHITE], 'solid', 38, 6, 'serie-c', []),
   club('maringa', 'Maringá', 'Maringá Futebol Clube', 'MFC', 'Maringá', 'PR', 'Willie Davids', 21600, [BLUE, WHITE], 'band', 40, 8, 'serie-c', ['londrina']),
-  club('csa', 'CSA', 'Centro Sportivo Alagoano', 'CSA', 'Maceió', 'AL', 'Rei Pelé', 17126, [BLUE, WHITE], 'vertical', 48, 15, 'serie-c', ['crb']),
-  club('sampaio-correa', 'Sampaio Corrêa', 'Sampaio Corrêa Futebol Clube', 'SAM', 'São Luís', 'MA', 'Castelão (MA)', 40149, [YELLOW, GREEN, RED], 'tricolor', 45, 12, 'serie-c', ['moto-club']),
-  club('ferroviario-ce', 'Ferroviário', 'Ferroviário Atlético Clube', 'FEC', 'Fortaleza', 'CE', 'Presidente Vargas', 20262, [RED, BLACK, WHITE], 'band', 42, 8, 'serie-c', ['ceara', 'fortaleza']),
+  club('csa', 'CSA', 'Centro Sportivo Alagoano', 'CSA', 'Maceió', 'AL', 'Rei Pelé', 17126, [BLUE, WHITE], 'vertical', 48, 15, 'serie-d', ['crb']),
+  club('sampaio-correa', 'Sampaio Corrêa', 'Sampaio Corrêa Futebol Clube', 'SAM', 'São Luís', 'MA', 'Castelão (MA)', 40149, [YELLOW, GREEN, RED], 'tricolor', 45, 12, 'serie-d', ['moto-club']),
+  club('ferroviario-ce', 'Ferroviário', 'Ferroviário Atlético Clube', 'FEC', 'Fortaleza', 'CE', 'Presidente Vargas', 20262, [RED, BLACK, WHITE], 'band', 42, 8, 'serie-d', ['ceara', 'fortaleza']),
+
+  club('barra-sc', 'Barra-SC', 'Barra Futebol Clube', 'BAR', 'Itajaí', 'SC', 'Arena Barra', 5000, [BLUE, WHITE], 'solid', 40, 8, 'serie-c', []),
+  club('itabaiana', 'Itabaiana', 'Associação Olímpica de Itabaiana', 'ITA', 'Itabaiana', 'SE', 'Etelvino Mendonça', 11000, [BLUE, RED, WHITE], 'band', 40, 6, 'serie-c', ['confianca', 'sergipe']),
+  club('maranhao', 'Maranhão', 'Maranhão Atlético Clube', 'MAC', 'São Luís', 'MA', 'Castelão (MA)', 40149, [BLUE, RED, WHITE], 'tricolor', 40, 6, 'serie-c', ['sampaio-correa', 'moto-club']),
 
   // ── Série D
   club('portuguesa', 'Portuguesa', 'Associação Portuguesa de Desportos', 'POR', 'São Paulo', 'SP', 'Canindé', 21004, [RED, GREEN, WHITE], 'band', 55, 30, 'serie-d', ['juventus-sp']),
@@ -139,7 +143,7 @@ export const REAL_CLUBS: RealClub[] = [
   club('parana', 'Paraná Clube', 'Paraná Clube', 'PRC', 'Curitiba', 'PR', 'Vila Capanema', 20083, [BLUE, RED, WHITE], 'tricolor', 48, 10, 'serie-d', ['coritiba', 'athletico-pr']),
   club('juventus-sp', 'Juventus-SP', 'Clube Atlético Juventus', 'JTS', 'São Paulo', 'SP', 'Rua Javari', 4000, [GRENA, WHITE], 'solid', 42, 6, 'serie-d', ['portuguesa']),
   club('xv-piracicaba', 'XV de Piracicaba', 'Esporte Clube XV de Novembro', 'XVP', 'Piracicaba', 'SP', 'Barão de Serra Negra', 18000, [BLACK, WHITE], 'vertical', 40, 6, 'serie-d', []),
-  club('inter-limeira', 'Inter de Limeira', 'Associação Atlética Internacional', 'INL', 'Limeira', 'SP', 'Major José Levy Sobrinho', 18000, [BLACK, WHITE], 'vertical', 42, 8, 'serie-d', []),
+  club('inter-limeira', 'Inter de Limeira', 'Associação Atlética Internacional', 'INL', 'Limeira', 'SP', 'Major José Levy Sobrinho', 18000, [BLACK, WHITE], 'vertical', 42, 8, 'serie-c', []),
   club('america-rn', 'América-RN', 'América Futebol Clube (RN)', 'AMR', 'Natal', 'RN', 'Arena das Dunas', 31375, [RED, WHITE], 'solid', 45, 8, 'serie-d', ['abc']),
   club('treze', 'Treze', 'Treze Futebol Clube', 'TRE', 'Campina Grande', 'PB', 'Amigão', 19000, [BLACK, WHITE], 'vertical', 42, 5, 'serie-d', ['campinense', 'botafogo-pb']),
   club('campinense', 'Campinense', 'Campinense Clube', 'CPN', 'Campina Grande', 'PB', 'Amigão', 19000, [RED, BLACK], 'horizontal', 42, 5, 'serie-d', ['treze', 'botafogo-pb']),
@@ -147,7 +151,7 @@ export const REAL_CLUBS: RealClub[] = [
   club('tuna-luso', 'Tuna Luso', 'Tuna Luso Brasileira', 'TUN', 'Belém', 'PA', 'Francisco Vasques', 8000, [GREEN, RED, WHITE], 'cross', 38, 4, 'serie-d', ['paysandu', 'remo']),
   club('joinville', 'Joinville', 'Joinville Esporte Clube', 'JEC', 'Joinville', 'SC', 'Arena Joinville', 22000, [RED, BLACK, WHITE], 'tricolor', 44, 8, 'serie-d', ['chapecoense', 'criciuma']),
   club('brasil-pelotas', 'Brasil de Pelotas', 'Grêmio Esportivo Brasil', 'BRP', 'Pelotas', 'RS', 'Bento Freitas', 18000, [RED, BLACK], 'horizontal', 42, 6, 'serie-d', []),
-  club('anapolis', 'Anápolis', 'Anápolis Futebol Clube', 'ANA', 'Anápolis', 'GO', 'Jonas Duarte', 15000, [RED, WHITE], 'solid', 38, 4, 'serie-d', []),
+  club('anapolis', 'Anápolis', 'Anápolis Futebol Clube', 'ANA', 'Anápolis', 'GO', 'Jonas Duarte', 15000, [RED, WHITE], 'solid', 38, 4, 'serie-c', []),
   club('aparecidense', 'Aparecidense', 'Associação Atlética Aparecidense', 'APA', 'Aparecida de Goiânia', 'GO', 'Annibal Batista de Toledo', 5000, [BLUE, WHITE], 'diagonal', 40, 5, 'serie-d', []),
   club('gama', 'Gama', 'Sociedade Esportiva do Gama', 'GAM', 'Gama', 'DF', 'Bezerrão', 20310, [GREEN, WHITE], 'solid', 38, 4, 'serie-d', []),
   club('moto-club', 'Moto Club', 'Moto Club de São Luís', 'MOT', 'São Luís', 'MA', 'Castelão (MA)', 40149, [RED, BLACK], 'horizontal', 40, 5, 'serie-d', ['sampaio-correa']),

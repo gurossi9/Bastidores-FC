@@ -56,10 +56,15 @@ const salaryFor = (valueMillions: number, age: number): number => {
   return Math.round(Math.max(15000, valueMillions * 1_000_000 * 0.01 + veteran) / 1000) * 1000
 }
 
-export const build = (clubId: string, seeds: Seed[]): RealPlayer[] =>
+/**
+ * Monta os jogadores de um clube. `shift` ajusta a escala da divisão (a Série C joga abaixo do
+ * que o valor de mercado sugere) e `maxOverall` limita o teto (um veterano barato não vira craque
+ * só pelo bônus de experiência).
+ */
+export const build = (clubId: string, seeds: Seed[], maxOverall = 88, shift = 0): RealPlayer[] =>
   seeds.map(([name, position, age, value, nationality = 'BRA']) => {
     const id = `${clubId}-${slug(name)}`
-    const overall = overallFromValue(value, age)
+    const overall = clampInt(Math.min(maxOverall, overallFromValue(value, age) + shift), 45, 88)
     return {
       id,
       name,

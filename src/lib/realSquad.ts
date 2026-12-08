@@ -2,7 +2,7 @@ import { getRealClub, realClubsOf } from '../data/realClubs'
 import { getPlayersByClub, REAL_DATA_SEASON } from '../data/realPlayers'
 import { SQUAD_TEMPLATE, MAX_SQUAD, generateSquadPlayer, salaryFor, transferValue } from '../data/president/squadPool'
 import type { Position } from '../types/agent'
-import type { RealPlayer, RealPlayerPosition } from '../types/clubs'
+import type { RealClubDivision, RealPlayer, RealPlayerPosition } from '../types/clubs'
 import type { LeagueDivisionId, SquadPlayer } from '../types/president'
 import { DEFAULT_FORM, defaultClauses, personalityFromId } from './football'
 import { randFloat, randInt, uid } from './random'
@@ -101,19 +101,28 @@ export const buildRealSquad = (clubId: string, division: LeagueDivisionId, fillB
 
 /**
  * De onde vêm os jogadores reais à venda em cada divisão do Cartola:
- * - Série A: elenco da elite inteira;
+ * - Série A: elenco da elite inteira e, dos sul-americanos da Libertadores, quem tem overall
+ *   até 80 (argentinos, uruguaios e colombianos que topam o Brasileirão);
  * - Série B: elenco da Série B inteira e, da elite, só quem tem overall até 70
  *   (reservas e veteranos que topam descer);
- * - Série C: da Série B, só quem tem overall até 64 (quem perdeu espaço e aceita a terceira divisão).
- * A Série D não recebe jogadores reais.
+ * - Série C: elenco da Série C inteira e, da Série B, só quem tem overall até 63
+ *   (quem perdeu espaço e aceita a terceira divisão);
+ * - Série D: da Série C, só quem tem overall até 56 (reservas que aceitam a quarta divisão).
  */
-const REAL_MARKET_SOURCES: Partial<Record<LeagueDivisionId, { from: LeagueDivisionId; maxOverall: number }[]>> = {
-  'serie-a': [{ from: 'serie-a', maxOverall: 99 }],
+const REAL_MARKET_SOURCES: Partial<Record<LeagueDivisionId, { from: RealClubDivision; maxOverall: number }[]>> = {
+  'serie-a': [
+    { from: 'serie-a', maxOverall: 99 },
+    { from: 'sul-americano', maxOverall: 80 },
+  ],
   'serie-b': [
     { from: 'serie-b', maxOverall: 99 },
     { from: 'serie-a', maxOverall: 70 },
   ],
-  'serie-c': [{ from: 'serie-b', maxOverall: 64 }],
+  'serie-c': [
+    { from: 'serie-c', maxOverall: 99 },
+    { from: 'serie-b', maxOverall: 63 },
+  ],
+  'serie-d': [{ from: 'serie-c', maxOverall: 56 }],
 }
 
 /** Jogadores reais de outros clubes à venda no mercado do Cartola (ver `REAL_MARKET_SOURCES`). */

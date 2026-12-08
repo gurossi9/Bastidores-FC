@@ -4,8 +4,8 @@ Arquivo de rastreio entre execuções. Leia antes de começar qualquer ciclo e a
 
 ## Estado atual
 
-- **Último ciclo concluído:** Ciclo 18C — Elencos reais da Série B 2026 (2026-12-08)
-- **Próximo ciclo:** **Ciclo 18D — Elencos reais das Séries C, D e sul-americanos**
+- **Último ciclo concluído:** Ciclo 18D parte 1 — Elencos reais da Série C 2026 e dos 12 sul-americanos (2026-12-08)
+- **Próximo ciclo:** **Ciclo 18D parte 2 — Elencos reais da Série D 2026** (fecha o 18D)
 - **Build:** `npm run build` passando sem erros de TypeScript
 
 ## Roadmap
@@ -30,7 +30,7 @@ Arquivo de rastreio entre execuções. Leia antes de começar qualquer ciclo e a
 - [x] Ciclo 18 — Banco de dados de times reais (Séries A–D & Libertadores) integrado ao Cartola
 - [x] Ciclo 18B — Elencos reais da Série A: `src/data/realPlayersSerieA.ts` (443 jogadores reais nos 20 clubes de 2026; Corinthians, Athletico-PR e Remo abaixo de 20 nomes, completados com gerados)
 - [x] Ciclo 18C — Elencos reais da Série B: `src/data/realPlayersSerieB.ts` (406 jogadores reais nos 20 clubes de 2026; Botafogo-SP, Cuiabá, Criciúma, Goiás e Athletic abaixo de 20 nomes, completados com gerados)
-- [ ] Ciclo 18D — Elencos reais das Séries C, D e sul-americanos: `src/data/realPlayersLowerAndSouthAmerica.ts` (14–18 por clube) + índice `src/data/realPlayers.ts` (`getPlayersByClub`, `getFreeAgents`, `searchRealPlayers`)
+- [ ] Ciclo 18D — Elencos reais das Séries C, D e sul-americanos: `src/data/realPlayersLowerAndSouthAmerica.ts` (14–18 por clube) + índice `src/data/realPlayers.ts` (`getPlayersByClub`, `getFreeAgents`, `searchRealPlayers`) — **parcial:** parte 1 feita (Série C 2026 com 269 reais e 12 sul-americanos com 200 reais); falta a parte 2 (Série D)
 - [ ] Ciclo 19 — Times reais no mercado do Empresário & clássicos (`ClubBadge` com listras, faixas e estrelas em todas as telas)
 - [x] Ciclo 20 — Upgrade visual esportivo (`PlayerCard` estilo carta, HUD de TV na partida ao vivo, "Plantão da Bola", mobile) — feito no Redesign visual de 08/12 (ver log)
 - [ ] Ciclo 21 — Arquitetura e dados do Modo 3 (Da Várzea ao Topo — Carreira de Jogador)
@@ -428,4 +428,23 @@ O usuário pediu "mais futebol" com crime: negociação de contratos no estilo F
 **Verificação:** `npm run build` (tsc -b + vite) sem erros; Playwright no preview (senha `notaderepudio`): posse do Sport mostra "Elenco real 2026: 20 jogadores · destaques Carlos de Pena (71), Marcelo Benevenuto (67), Zé Gabriel (67)"; aba Futebol com Halls, Benevenuto, Habraão etc. (23 no elenco, completado com gerados); mercado com reais do Náutico e da Ponte Preta; rodada 1 simulada contra o Botafogo-SP e rodada 2 contra o América-MG; zero erros de console.
 
 **Próximo passo exato (Ciclo 18D):** elencos reais das Séries C e D e dos 12 sul-americanos em `src/data/realPlayersLowerAndSouthAmerica.ts` (14–18 por clube, mesmo formato `Seed`/`build` de `realPlayerBuild.ts`), registrar no índice `src/data/realPlayers.ts` e ampliar `REAL_MARKET_SOURCES` (C com reais da C; D com reais da D; Libertadores pode usar os sul-americanos como rivais com elenco). Conferir a lista oficial da Série C 2026 em `realClubs.ts` (a Série B 2026 já foi corrigida) e começar pelos sul-americanos e pela Série C, que têm mais cobertura na imprensa. Busca que funcionou: "elenco do <Clube> 2026 posição por posição goleiros zagueiros laterais volantes meias atacantes" em modo extended.
+
+## Ciclo 18D (parte 1) — Elencos reais da Série C 2026 e dos sul-americanos ✅ parcial (2026-12-08)
+
+**O que mudou para o jogador:** ao assumir um clube da Série C (Paysandu, Guarani, Santa Cruz, Figueirense, Ituano, Botafogo-PB…) o Cartola começa com o elenco real de 2026; o mercado da Série C passa a oferecer jogadores reais da própria Série C (além dos da Série B com overall até 63) e o da Série D recebe reservas reais da Série C (overall até 56); na Série A o mercado também traz sul-americanos da Libertadores (overall até 80: River, Boca, Racing, Estudiantes, Peñarol, Nacional etc.). A Série C do jogo agora é a lista oficial de 2026.
+
+**Construído:**
+- `src/data/realPlayersLowerAndSouthAmerica.ts`: 469 jogadores reais. Sul-americanos (200): River Plate 19, Boca Juniors 20, Racing 17, Estudiantes 19, Peñarol 17, Nacional 17, Olimpia 16, Cerro Porteño 12, Colo-Colo 18, LDU 15, Independiente del Valle 16, Atlético Nacional 14. Série C (269): Paysandu 16, Guarani 9, Santa Cruz 15, Amazonas 4, Ferroviária 3, Volta Redonda 11, Figueirense 16, Ituano 16, Botafogo-PB 15, Caxias 15, Brusque 15, Confiança 16, Floresta 14, Maringá 15, Ypiranga 15, Anápolis 14, Barra-SC 15, Inter de Limeira 16, Itabaiana 17, Maranhão 12.
+- Escala da Série C: `build(clubId, seeds, maxOverall, shift)` em `realPlayerBuild.ts` ganhou teto e ajuste opcional; a Série C usa teto 62 e −4 (faixa de força da divisão 51–60), para um veterano barato não virar craque.
+- `src/data/realClubs.ts`: Série C 2026 oficial (Amazonas, Anápolis, Barra-SC, Botafogo-PB, Brusque, Caxias, Confiança, Ferroviária, Figueirense, Floresta, Guarani, Inter de Limeira, Itabaiana, Ituano, Maranhão, Maringá, Paysandu, Santa Cruz, Volta Redonda, Ypiranga). Entram Barra-SC, Itabaiana e Maranhão; Anápolis e Inter de Limeira sobem da D; ABC, Tombense, CSA, Sampaio Corrêa e Ferroviário descem para a D (Série D agora com 25 clubes no banco).
+- `src/data/realPlayers.ts`: índice inclui a nova lista (`getPlayersByClub`, `getFreeAgents`, `searchRealPlayers` cobrem A, B, C e sul-americanos).
+- `src/lib/realSquad.ts`: `REAL_MARKET_SOURCES` aceita qualquer `RealClubDivision` (inclui `sul-americano`) e ganhou as regras da C e da D descritas acima.
+
+**Fontes e regras:** busca na web (WebSearch extended) em listas de plantel/convocados de Infobae, ESPN (listas de buena fe da Libertadores 2026), T13, RedGol, El Observador, Montevideo Portal, Fichajes, site oficial do IDV; na Série C, Placar de Futebol, Goal, Ponto PB, Jornal da Paraíba, Tudo Aqui SC, ND Mais, Rádio Caxias, NE45, Diário de Pernambuco, Futebol Interior, O Povo, Maringá Post, Imirante, NSC Total e CBN Paraíba. Vavel, ogol, ESPN e Transfermarkt não abrem do ambiente (DNS bloqueado até para o agente web-fetch). Só entra nome citado como elenco de 2026; jogador que já está na Série A/B ficou só lá (Kevin Castaño, Adam Bareiro, Ygor Catatau, Igor Maduro, Dalberson, Thayllon, Warley, Jonas Toró, Diego Tavares, Biel Fonseca). Idade, valor e posição detalhada (quando a fonte só dizia "defensor" ou "meio-campista") são estimativas.
+
+**Clubes parciais (completados com gerados no jogo):** Ferroviária (3, só goleiros confirmados), Amazonas (4, só defensores com posição), Guarani (9), Volta Redonda (11), Cerro Porteño (12), Maranhão (12).
+
+**Verificação:** `npm run build` (tsc -b + vite) sem erros; Playwright no preview (senha `notaderepudio`): seleção do Paysandu mostra "Elenco real 2026: 16 jogadores · destaques Gabriel Mesquita (62), Edílson (62), Castro (58)"; posse do Paysandu na Série C com Gabriel Mesquita, Castro, Bonifazi, Taboca, Marcinho etc. (média do XI 57, rivais 50–58); mercado com reais da C e da B (Lucas Bonifácio do Maringá, Bruno Mezenga do Ituano, Luizão do CRB, Léo Aragão do Avaí); rodada 1 simulada e rodada 2 contra o Maringá; zero erros de console.
+
+**Próximo passo exato (Ciclo 18D parte 2):** elencos reais da Série D 2026 no mesmo arquivo (`SERIE_D` em `realPlayersLowerAndSouthAmerica.ts`, 14–18 por clube, com teto/ajuste próprios, sugestão teto 58 e −7, faixa da D 44–54). Antes, conferir a lista oficial da Série D 2026 (a CBF ampliou a D; hoje o banco tem 25 clubes: Portuguesa, Santo André, Paraná, Juventus-SP, XV de Piracicaba, América-RN, Treze, Campinense, Rio Branco-AC, Tuna Luso, Joinville, Brasil de Pelotas, Aparecidense, Gama, Moto Club, River-PI, Sergipe, Manaus, Nova Iguaçu, Marcílio Dias, ABC, Tombense, CSA, Sampaio Corrêa, Ferroviário) e cadastrar pelo menos os clubes do banco que jogaram a D de 2026. Depois, ampliar `REAL_MARKET_SOURCES['serie-d']` com reais da própria D, marcar o 18D como [x] e seguir para o Ciclo 19. Busca que funcionou: "<Clube> elenco 2026 Série C jogadores goleiros zagueiros laterais volantes meias atacantes" em modo extended (Placar de Futebol costuma vir com posições). Se der tempo, completar Ferroviária, Amazonas e Guarani.
 
