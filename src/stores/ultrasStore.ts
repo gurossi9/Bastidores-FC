@@ -943,7 +943,7 @@ export const useUltrasStore = create<UltrasStore>()(
 
           // ─── Economia, recrutamento e medidores da semana ───
           const income = weeklyIncome(s)
-          const expenses = weeklyExpenses(s.rank, s.wings)
+          const expenses = weeklyExpenses(s.rank, s.wings, s.members)
           s = { ...s, cash: s.cash + income - expenses }
           if (s.cash < 0) {
             s = applyUltrasEffects(s, { status: { organizacao: -3, unidade: -2, relacaoDiretoria: -1 } })

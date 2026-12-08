@@ -75,9 +75,11 @@ export const applyUltrasEffects = (s: UltrasState, fx: UltrasEffects | undefined
 // ─── Economia semanal ──────────────────────────────────────────────────────
 
 /** Despesa fixa por semana: sede, aluguel e contas, crescendo com o patamar. */
-export const weeklyExpenses = (rank: UltrasRankId, wings: readonly UltrasWingState[]): number => {
+export const weeklyExpenses = (rank: UltrasRankId, wings: readonly UltrasWingState[], members = 0): number => {
   const r = getUltrasRank(rank).index
-  return Math.round(40 + r * r * 160 + wings.reduce((sum, w) => sum + 15 * w.level, 0))
+  // Custo por associado (camisas, sede, segurança de evento) cresce com o patamar: evita caixa infinito nas fases altas.
+  const perMember = members * (0.12 + r * 0.05)
+  return Math.round(40 + r * r * 160 + perMember + wings.reduce((sum, w) => sum + 15 * w.level, 0))
 }
 
 /** Arrecadação semanal: mensalidades pagas (organização alta = menos calote) + renda das alas. */

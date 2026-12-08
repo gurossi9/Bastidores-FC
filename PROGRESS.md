@@ -38,7 +38,7 @@ Arquivo de rastreio entre execuções. Leia antes de começar qualquer ciclo e a
 - [x] Ciclo 22 — Engine e UI completa do Modo 3 (`playerCareerStore`, card liberado no Hub, saves)
 - [x] Ciclo 23 — Arquitetura e dados do Modo 4 (Rei da Arquibancada — Torcida Organizada)
 - [x] Ciclo 24 — Engine e UI completa do Modo 4 (`ultrasStore`, 4º card no Hub, saves e conquistas)
-- [ ] Ciclos 25+ — Polimento final & expansão (auditoria de tipos, balanceamento entre os 4 modos, conquistas cruzadas)
+- [ ] Ciclos 25+ — Polimento final & expansão (auditoria de tipos, balanceamento entre os 4 modos, conquistas cruzadas) — 25A feito (despesa por associado no Modo 4 + conquista "Faixa na Sala da Diretoria"); faltam auditoria de saves antigos, partida ao vivo/mercado e Bastidores Phone nos Modos 3 e 4
 
 **Redesign visual concluído (08/12):** Ciclo 20 inteiro e a parte visual do `ClubBadge` do Ciclo 19 estão feitos (ver "Redesign visual" no log). No Ciclo 19 falta só a parte de dados/mercado: usar `NamedClubBadge`/`badgeForName` (ou `ClubBadge` com cores do `REAL_CLUBS`) nas telas novas e nos clássicos do Empresário. Telas novas devem reaproveitar `src/components/ui/` (`PlayerCard`, `StatBar`, `NewsTicker`, `ClubBadge`), a classe `.glass` para cards e `font-display` (Rajdhani, caixa alta) para títulos.
 
@@ -589,3 +589,12 @@ O usuário pediu "mais futebol" com crime: negociação de contratos no estilo F
 
 **Para a execução horária:** Ciclo 24 (Modo 4) deve acrescentar a chave de ultras ao lado de `bastidores-fc:phone` em `SEALED_KEYS`, `progressSealWatch` e `saveSystem`. O celular ainda não existe nos modos Jogador e Torcida (escopo deste pedido era Empresário e Cartola).
 
+
+
+## Ciclo 25A — Polimento: balanceamento do Modo 4 e conquista cruzada ✅ (2026-12-08)
+
+**Para o jogador:** a organizada passa a ter despesa semanal proporcional ao número de associados e ao patamar (`weeklyExpenses(rank, wings, members)` em `src/lib/ultrasEngine.ts`), o que reduz o caixa infinito nas fases altas. Nova conquista cruzada "Faixa na Sala da Diretoria": liderar a organizada do mesmo clube real que se preside no Cartola (`src/data/shared/achievements.ts`).
+
+**Verificação:** `npm run build` sem erros de TypeScript. Sem teste de Playwright neste ciclo (mudança só de fórmula e conquista); saves antigos não mudam de formato.
+
+**Próximo passo exato (Ciclo 25B):** (1) simular 3 temporadas do Modo 4 pela store para conferir o novo equilíbrio de caixa e calor; (2) auditoria de saves antigos nos 4 modos; (3) melhorias na partida ao vivo e no mercado; (4) Bastidores Phone nos Modos 3 e 4 (líder de torcida e diretoria como contatos).

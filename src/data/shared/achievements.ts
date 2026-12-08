@@ -222,6 +222,14 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     check: ({ agent, president, player, ultras }) =>
       agent.profile !== null && president.profile !== null && player.profile !== null && ultras.group !== null,
   },
+  {
+    id: 'torcida-do-presidente',
+    name: 'Faixa na Sala da Diretoria',
+    description: 'Lidere uma organizada do mesmo clube real que você preside no Modo Cartola.',
+    mode: 'cross',
+    check: ({ president, ultras }) =>
+      ultras.group !== null && president.profile !== null && !!president.profile.realClubId && president.profile.realClubId === ultras.group.clubId,
+  },
   // Da Várzea ao Topo: cada marco da carreira vira conquista.
   ...CAREER_MILESTONES.map(
     (m): AchievementDef => ({
