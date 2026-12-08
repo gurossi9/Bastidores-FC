@@ -38,7 +38,7 @@ Arquivo de rastreio entre execuções. Leia antes de começar qualquer ciclo e a
 - [x] Ciclo 22 — Engine e UI completa do Modo 3 (`playerCareerStore`, card liberado no Hub, saves)
 - [x] Ciclo 23 — Arquitetura e dados do Modo 4 (Rei da Arquibancada — Torcida Organizada)
 - [x] Ciclo 24 — Engine e UI completa do Modo 4 (`ultrasStore`, 4º card no Hub, saves e conquistas)
-- [ ] Ciclos 25+ — Polimento final & expansão (auditoria de tipos, balanceamento entre os 4 modos, conquistas cruzadas) — 25A e 25B feitos (balanceamento do Modo 4, conquista cruzada, auditoria de saves); 25C feito (Bastidores Phone nos Modos 3 e 4); 25D feito (partida ao vivo e mercado do Cartola); falta o balanceamento final entre os 4 modos e o teste de ponta a ponta do celular nos Modos 3 e 4
+- [x] Ciclos 25+ — Polimento final & expansão (auditoria de tipos, balanceamento entre os 4 modos, conquistas cruzadas) — 25A–25E feitos (balanceamento do Modo 4, conquista cruzada, auditoria de saves, Bastidores Phone nos Modos 3 e 4, partida ao vivo e mercado, teto de seguidores do Modo 3 e teste de ponta a ponta). Roadmap concluído; novas ideias entram como Ciclo 26+
 
 **Redesign visual concluído (08/12):** Ciclo 20 inteiro e a parte visual do `ClubBadge` do Ciclo 19 estão feitos (ver "Redesign visual" no log). No Ciclo 19 falta só a parte de dados/mercado: usar `NamedClubBadge`/`badgeForName` (ou `ClubBadge` com cores do `REAL_CLUBS`) nas telas novas e nos clássicos do Empresário. Telas novas devem reaproveitar `src/components/ui/` (`PlayerCard`, `StatBar`, `NewsTicker`, `ClubBadge`), a classe `.glass` para cards e `font-display` (Rajdhani, caixa alta) para títulos.
 
@@ -629,3 +629,14 @@ O usuário pediu "mais futebol" com crime: negociação de contratos no estilo F
 **Verificação:** `npm run build` sem erros; simulação de 300 partidas pelo motor (média ~1,3 gol sofrido, 0,46 pênalti por jogo, ~1 assistência por jogo); Playwright abre o jogo sem erros de console. O fluxo interno do Cartola (modal ao vivo e mercado) não foi percorrido no navegador neste ciclo.
 
 **Próximo passo exato (Ciclo 25E):** (1) balanceamento final entre os 4 modos (ritmo de dinheiro e de fama); (2) teste de ponta a ponta no navegador abrindo o celular nos Modos 3 e 4 e percorrendo a partida ao vivo e o mercado do Cartola com Playwright.
+
+
+## Ciclo 25E — Balanceamento final e teste de ponta a ponta ✅ (2026-12-08)
+
+**Para o jogador:** no Modo 3, o público (seguidores) agora tem um teto suave por patamar (`fameCap² × 600`): jogador de várzea ou Série D que só joga as semanas não vira celebridade com centenas de milhares de seguidores; a taxa de crescimento cai perto do teto, mas nunca para de vez (piso de 3%). Ações sociais e patrocínios não mudam.
+
+**Arquivos:** `src/stores/playerCareerStore.ts` (crescimento semanal de seguidores em `playWeek`). Saves antigos não mudam de formato.
+
+**Verificação:** `npm run build` sem erros; simulação de ~20 temporadas do Modo 3 pela store (aceitando ou recusando propostas) para conferir caixa e seguidores; Playwright ponta a ponta sem erros de console: senha + termos, Hub, Modo 3 (criar atleta, jogar semana, celular com Zap/Bank/Plantão/Contatos), Modo 4 (fundar organizada, celular), Modo 2 (assumir o Flamengo, Ao vivo com pênalti e painel de estatísticas, pular para o fim, filtros e comparação do mercado).
+
+**Próximo passo exato (Ciclo 26):** roadmap 18–25 concluído. Sugestões: (1) 18C/18D parciais, completar clubes com elencos abaixo de 20 nomes quando houver fonte confirmada; (2) conquistas cruzadas extras entre Modos 3 e 4; (3) revisar textos e balanceamento do Modo 1 (Empresário) com a simulação de 3 temporadas.

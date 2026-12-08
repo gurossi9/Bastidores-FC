@@ -947,7 +947,12 @@ export const usePlayerCareerStore = create<PlayerCareerStore>()(
           s = {
             ...s,
             status: { ...s.status, energia: clampStat(s.status.energia + 40), condicao: clampStat(s.status.condicao + (played ? 3 : 6)) },
-            followers: Math.round(s.followers + Math.pow(s.status.fama, 1.6) * 3 + (played && report && report.goals > 0 ? report.goals * 50 * (1 + s.status.fama / 10) : 0)),
+            followers: Math.round(
+              s.followers +
+                // Teto suave por patamar: quanto mais perto do teto, mais devagar o público cresce (nunca para de vez).
+                Math.max(0.03, 1 - s.followers / (Math.max(tier.fameCap, s.status.fama) ** 2 * 600)) *
+                  (Math.pow(s.status.fama, 1.6) * 3 + (played && report && report.goals > 0 ? report.goals * 50 * (1 + s.status.fama / 10) : 0)),
+            ),
           }
 
           // 4) Olheiros, janela e propostas
