@@ -6,6 +6,7 @@ import { FIRST_NAMES, LAST_NAMES, NICKNAMES } from '../shared/names'
 import { divisionSeeds } from './clubs'
 import { LEAGUE_RULES } from './divisions'
 import { first } from '../../lib/safe'
+import { REAL_PLAYERS } from '../realPlayers'
 
 /** Composição padrão de um elenco de 18 atletas. */
 export const SQUAD_TEMPLATE: Position[] = [
@@ -34,11 +35,19 @@ export const transferValue = (p: Pick<SquadPlayer, 'overall' | 'age' | 'isStar'>
   return Math.round(salaryFor(p.overall) * 22 * age * (p.isStar ? 1.4 : 1))
 }
 
+/** Nomes de jogadores reais: atleta gerado (fictício) nunca sai com o nome de um real. */
+const REAL_NAMES = new Set(REAL_PLAYERS.flatMap((p) => [p.name.toLowerCase(), p.fullName.toLowerCase()]))
+
 const makeName = () => {
-  const first = pick(FIRST_NAMES)
-  const last = pick(LAST_NAMES)
-  const nickname = chance(0.45) ? pick(NICKNAMES) : chance(0.5) ? `${first} ${last}` : first
-  return { name: `${first} ${last}`, nickname }
+  for (let attempt = 0; ; attempt++) {
+    const first = pick(FIRST_NAMES)
+    const last = pick(LAST_NAMES)
+    const nickname = chance(0.45) ? pick(NICKNAMES) : chance(0.5) ? `${first} ${last}` : first
+    const name = `${first} ${last}`
+    if (attempt >= 20 || (!REAL_NAMES.has(name.toLowerCase()) && !REAL_NAMES.has(nickname.toLowerCase()))) {
+      return { name, nickname }
+    }
+  }
 }
 
 export const generateSquadPlayer = (division: LeagueDivisionId, position: Position, bonus = 0): SquadPlayer => {

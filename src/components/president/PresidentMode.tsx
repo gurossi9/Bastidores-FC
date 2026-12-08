@@ -14,6 +14,7 @@ import { ClubBadge } from '../shared/ClubBadge'
 import { realClubColors } from '../../data/president/clubs'
 import { getRealClub, isGiant, REAL_CLUBS, realClubsOf } from '../../data/realClubs'
 import { clubStartFor } from '../../lib/realClubSetup'
+import { getPlayersByClub } from '../../data/realPlayers'
 import { formatCompactMoney } from '../../lib/format'
 import type { RealClub } from '../../types/clubs'
 import type { LeagueDivisionId } from '../../types/president'
@@ -41,6 +42,8 @@ const DIVISION_TABS: { id: LeagueDivisionId; label: string }[] = [
 function RealClubDetails({ club }: { club: RealClub }) {
   const start = clubStartFor(club)
   const rivals = club.rivals.map((id) => getRealClub(id)?.name).filter((n): n is string => Boolean(n))
+  const squad = getPlayersByClub(club.id)
+  const stars = [...squad].sort((a, b) => b.overall - a.overall).slice(0, 3)
   return (
     <div className="mt-3 rounded-2xl border border-line bg-bg/60 p-3 text-xs">
       <div className="flex items-center justify-between gap-2">
@@ -65,6 +68,16 @@ function RealClubDetails({ club }: { club: RealClub }) {
         <dd className="text-right font-semibold">{start.approval}%</dd>
       </dl>
       {rivals.length > 0 ? <div className="mt-2 text-muted">Clássicos: {rivals.join(', ')}</div> : null}
+      <div className="mt-2 text-muted" data-testid="real-squad-info">
+        {squad.length > 0 ? (
+          <>
+            Elenco real 2026: <span className="font-semibold text-white">{squad.length} jogadores</span>
+            {stars.length > 0 ? <> · destaques {stars.map((p) => `${p.name} (${p.overall})`).join(', ')}</> : null}
+          </>
+        ) : (
+          'Elenco gerado (base de jogadores reais desta divisão chega nos próximos ciclos)'
+        )}
+      </div>
     </div>
   )
 }

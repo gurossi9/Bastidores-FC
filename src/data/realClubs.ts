@@ -9,8 +9,8 @@ import type { LeagueDivisionId } from '../types/president'
  * entidades fictícias, intermediários genéricos e clubes-satélite inventados.
  *
  * Orçamentos são aproximações de ordem de grandeza (R$ milhões/ano) para dar proporção
- * entre os clubes; a divisão de partida segue uma temporada recente, sem pretensão de
- * espelhar a tabela oficial do ano.
+ * entre os clubes; a divisão de partida segue a temporada 2026 (Série A com Mirassol,
+ * Coritiba, Chapecoense e Remo; Fortaleza, Juventude, Criciúma e Atlético-GO na Série B).
  */
 
 type Colors = [primary: string, secondary: string, tertiary?: string]
@@ -82,30 +82,30 @@ export const REAL_CLUBS: RealClub[] = [
   club('vasco', 'Vasco', 'Club de Regatas Vasco da Gama', 'VAS', 'Rio de Janeiro', 'RJ', 'São Januário', 21880, [BLACK, WHITE, RED], 'sash', 84, 420, 'serie-a', ['flamengo', 'fluminense', 'botafogo']),
   club('bahia', 'Bahia', 'Esporte Clube Bahia', 'BAH', 'Salvador', 'BA', 'Arena Fonte Nova', 47907, [BLUE, RED, WHITE], 'tricolor', 79, 420, 'serie-a', ['vitoria']),
   club('athletico-pr', 'Athletico-PR', 'Club Athletico Paranaense', 'CAP', 'Curitiba', 'PR', 'Ligga Arena', 42372, [RED, BLACK], 'horizontal', 80, 420, 'serie-a', ['coritiba', 'parana']),
-  club('fortaleza', 'Fortaleza', 'Fortaleza Esporte Clube', 'FOR', 'Fortaleza', 'CE', 'Castelão', 63903, [RED, BLUE, WHITE], 'band', 76, 320, 'serie-a', ['ceara', 'ferroviario-ce']),
+  club('fortaleza', 'Fortaleza', 'Fortaleza Esporte Clube', 'FOR', 'Fortaleza', 'CE', 'Castelão', 63903, [RED, BLUE, WHITE], 'band', 76, 320, 'serie-b', ['ceara', 'ferroviario-ce']),
   club('bragantino', 'Red Bull Bragantino', 'Red Bull Bragantino', 'RBB', 'Bragança Paulista', 'SP', 'Nabi Abi Chedid', 17022, [WHITE, RED, NAVY], 'band', 72, 360, 'serie-a', ['ponte-preta', 'guarani']),
   club('vitoria', 'Vitória', 'Esporte Clube Vitória', 'VIT', 'Salvador', 'BA', 'Barradão', 35632, [RED, BLACK], 'horizontal', 70, 160, 'serie-a', ['bahia']),
-  club('juventude', 'Juventude', 'Esporte Clube Juventude', 'JUV', 'Caxias do Sul', 'RS', 'Alfredo Jaconi', 19924, [DARK_GREEN, WHITE], 'solid', 61, 110, 'serie-a', ['caxias']),
-  club('criciuma', 'Criciúma', 'Criciúma Esporte Clube', 'CRI', 'Criciúma', 'SC', 'Heriberto Hülse', 19225, [YELLOW, BLACK, WHITE], 'vertical', 59, 90, 'serie-a', ['avai', 'figueirense', 'joinville']),
-  club('atletico-go', 'Atlético-GO', 'Atlético Clube Goianiense', 'ACG', 'Goiânia', 'GO', 'Antônio Accioly', 12500, [RED, BLACK], 'horizontal', 60, 100, 'serie-a', ['goias', 'vila-nova']),
+  club('juventude', 'Juventude', 'Esporte Clube Juventude', 'JUV', 'Caxias do Sul', 'RS', 'Alfredo Jaconi', 19924, [DARK_GREEN, WHITE], 'solid', 61, 110, 'serie-b', ['caxias']),
+  club('criciuma', 'Criciúma', 'Criciúma Esporte Clube', 'CRI', 'Criciúma', 'SC', 'Heriberto Hülse', 19225, [YELLOW, BLACK, WHITE], 'vertical', 59, 90, 'serie-b', ['avai', 'figueirense', 'joinville']),
+  club('atletico-go', 'Atlético-GO', 'Atlético Clube Goianiense', 'ACG', 'Goiânia', 'GO', 'Antônio Accioly', 12500, [RED, BLACK], 'horizontal', 60, 100, 'serie-b', ['goias', 'vila-nova']),
 
   // ── Série B
   club('sport', 'Sport', 'Sport Club do Recife', 'SPT', 'Recife', 'PE', 'Ilha do Retiro', 26418, [RED, BLACK], 'horizontal', 73, 190, 'serie-b', ['nautico', 'santa-cruz']),
   club('ceara', 'Ceará', 'Ceará Sporting Club', 'CEA', 'Fortaleza', 'CE', 'Castelão', 63903, [BLACK, WHITE], 'vertical', 71, 180, 'serie-b', ['fortaleza', 'ferroviario-ce']),
   club('goias', 'Goiás', 'Goiás Esporte Clube', 'GOI', 'Goiânia', 'GO', 'Serrinha', 14450, [DARK_GREEN, WHITE], 'solid', 66, 130, 'serie-b', ['vila-nova', 'atletico-go']),
-  club('coritiba', 'Coritiba', 'Coritiba Foot Ball Club', 'CFC', 'Curitiba', 'PR', 'Couto Pereira', 40502, [WHITE, '#00543c'], 'band', 71, 160, 'serie-b', ['athletico-pr', 'parana']),
+  club('coritiba', 'Coritiba', 'Coritiba Foot Ball Club', 'CFC', 'Curitiba', 'PR', 'Couto Pereira', 40502, [WHITE, '#00543c'], 'band', 71, 160, 'serie-a', ['athletico-pr', 'parana']),
   club('america-mg', 'América-MG', 'América Futebol Clube', 'AME', 'Belo Horizonte', 'MG', 'Independência', 23018, [GREEN, BLACK, WHITE], 'band', 64, 110, 'serie-b', ['atletico-mg', 'cruzeiro']),
   club('ponte-preta', 'Ponte Preta', 'Associação Atlética Ponte Preta', 'PON', 'Campinas', 'SP', 'Moisés Lucarelli', 19722, [WHITE, BLACK], 'sash', 60, 65, 'serie-b', ['guarani']),
   club('guarani', 'Guarani', 'Guarani Futebol Clube', 'GUA', 'Campinas', 'SP', 'Brinco de Ouro', 29130, [GREEN, WHITE], 'solid', 58, 55, 'serie-b', ['ponte-preta']),
   club('novorizontino', 'Novorizontino', 'Grêmio Novorizontino', 'NOV', 'Novo Horizonte', 'SP', 'Jorge Ismael de Biasi', 16000, [YELLOW, BLACK], 'vertical', 54, 55, 'serie-b', ['mirassol']),
-  club('mirassol', 'Mirassol', 'Mirassol Futebol Clube', 'MIR', 'Mirassol', 'SP', 'Maião', 15000, [YELLOW, GREEN], 'vertical', 56, 70, 'serie-b', ['novorizontino']),
+  club('mirassol', 'Mirassol', 'Mirassol Futebol Clube', 'MIR', 'Mirassol', 'SP', 'Maião', 15000, [YELLOW, GREEN], 'vertical', 56, 70, 'serie-a', ['novorizontino']),
   club('avai', 'Avaí', 'Avaí Futebol Clube', 'AVA', 'Florianópolis', 'SC', 'Ressacada', 17800, [BLUE, WHITE], 'vertical', 60, 75, 'serie-b', ['figueirense', 'criciuma']),
-  club('chapecoense', 'Chapecoense', 'Associação Chapecoense de Futebol', 'CHA', 'Chapecó', 'SC', 'Arena Condá', 20089, [GREEN, WHITE], 'solid', 58, 65, 'serie-b', ['joinville']),
+  club('chapecoense', 'Chapecoense', 'Associação Chapecoense de Futebol', 'CHA', 'Chapecó', 'SC', 'Arena Condá', 20089, [GREEN, WHITE], 'solid', 58, 65, 'serie-a', ['joinville']),
   club('crb', 'CRB', 'Clube de Regatas Brasil', 'CRB', 'Maceió', 'AL', 'Rei Pelé', 17126, [RED, WHITE], 'horizontal', 54, 45, 'serie-b', ['csa']),
   club('vila-nova', 'Vila Nova', 'Vila Nova Futebol Clube', 'VIL', 'Goiânia', 'GO', 'OBA', 6500, [RED, WHITE], 'solid', 55, 45, 'serie-b', ['goias', 'atletico-go']),
   club('operario-pr', 'Operário-PR', 'Operário Ferroviário Esporte Clube', 'OPE', 'Ponta Grossa', 'PR', 'Germano Krüger', 10632, [BLACK, WHITE], 'vertical', 52, 40, 'serie-b', ['coritiba']),
   club('paysandu', 'Paysandu', 'Paysandu Sport Club', 'PAY', 'Belém', 'PA', 'Curuzu', 16200, [SKY, WHITE], 'vertical', 63, 65, 'serie-b', ['remo', 'tuna-luso']),
-  club('remo', 'Remo', 'Clube do Remo', 'REM', 'Belém', 'PA', 'Baenão', 13792, [NAVY, WHITE], 'solid', 63, 65, 'serie-b', ['paysandu', 'tuna-luso']),
+  club('remo', 'Remo', 'Clube do Remo', 'REM', 'Belém', 'PA', 'Baenão', 13792, [NAVY, WHITE], 'solid', 63, 65, 'serie-a', ['paysandu', 'tuna-luso']),
   club('cuiaba', 'Cuiabá', 'Cuiabá Esporte Clube', 'CUI', 'Cuiabá', 'MT', 'Arena Pantanal', 44000, [YELLOW, GREEN], 'horizontal', 58, 85, 'serie-b', []),
   club('amazonas', 'Amazonas', 'Amazonas Futebol Clube', 'AMZ', 'Manaus', 'AM', 'Arena da Amazônia', 44300, [YELLOW, BLACK], 'vertical', 50, 35, 'serie-b', ['manaus']),
   club('ferroviaria', 'Ferroviária', 'Associação Ferroviária de Esportes', 'AFE', 'Araraquara', 'SP', 'Fonte Luminosa', 20000, [GRENA, WHITE], 'solid', 50, 35, 'serie-b', []),

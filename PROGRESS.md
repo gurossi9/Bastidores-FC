@@ -4,8 +4,8 @@ Arquivo de rastreio entre execuções. Leia antes de começar qualquer ciclo e a
 
 ## Estado atual
 
-- **Último ciclo concluído:** Ciclo 18 — Banco de clubes reais (2026-12-08)
-- **Próximo ciclo:** **Ciclo 18B — Elencos reais da Série A (Transfermarkt)**
+- **Último ciclo concluído:** Ciclo 18B — Elencos reais da Série A 2026 (2026-12-08)
+- **Próximo ciclo:** **Ciclo 18C — Elencos reais da Série B**
 - **Build:** `npm run build` passando sem erros de TypeScript
 
 ## Roadmap
@@ -28,7 +28,7 @@ Arquivo de rastreio entre execuções. Leia antes de começar qualquer ciclo e a
 - [x] Ciclo 16 — Copas (Estadual, Copa do Brasil, Libertadores)
 - [x] Ciclo 17 — Crime fora de campo e consequências
 - [x] Ciclo 18 — Banco de dados de times reais (Séries A–D & Libertadores) integrado ao Cartola
-- [ ] Ciclo 18B — Elencos reais da Série A: `src/data/realPlayersSerieA.ts` (20+ jogadores por clube, base Transfermarkt 2026)
+- [x] Ciclo 18B — Elencos reais da Série A: `src/data/realPlayersSerieA.ts` (443 jogadores reais nos 20 clubes de 2026; Corinthians, Athletico-PR e Remo abaixo de 20 nomes, completados com gerados)
 - [ ] Ciclo 18C — Elencos reais da Série B: `src/data/realPlayersSerieB.ts` (20+ jogadores por clube)
 - [ ] Ciclo 18D — Elencos reais das Séries C, D e sul-americanos: `src/data/realPlayersLowerAndSouthAmerica.ts` (14–18 por clube) + índice `src/data/realPlayers.ts` (`getPlayersByClub`, `getFreeAgents`, `searchRealPlayers`)
 - [ ] Ciclo 19 — Times reais no mercado do Empresário & clássicos (`ClubBadge` com listras, faixas e estrelas em todas as telas)
@@ -391,3 +391,23 @@ O usuário pediu "mais futebol" com crime: negociação de contratos no estilo F
 - Testado em 390px e 1366px (Hub, Empresário, Cartola, partida ao vivo) sem erro de console e sem rolagem horizontal.
 
 **Próximo passo:** seguir o roadmap (18B/18C/18D, depois Ciclo 19 só com a parte de mercado/clássicos, pulando o 20).
+
+## Ciclo 18B — Elencos reais da Série A 2026 ✅ (2026-12-08)
+**Construído:**
+- `src/types/clubs.ts`: `RealPlayerPosition` (GOL, ZAG, LD, LE, VOL, MC, MEI, PD, PE, ATA) e `RealPlayer` (id, nome, nome completo, clube, posição, idade, nacionalidade, valor de mercado em R$, overall, potencial, fim de contrato, salário mensal).
+- `src/data/realPlayersSerieA.ts`: 443 jogadores reais dos 20 clubes da Série A 2026 (Flamengo 24, Palmeiras 25, Corinthians 19, São Paulo 27, Cruzeiro 24, Atlético-MG 23, Fluminense 27, Botafogo 21, Vasco 23, Bahia 23, Internacional 20, Santos 25, Bragantino 21, Vitória 20, Athletico-PR 18, Coritiba 20, Chapecoense 23, Remo 17, Mirassol 21, Grêmio 22). Overall vem do valor (64 + 7·log10(valor em R$ mi)), com bônus de veterano (32+) e desconto de jovem (≤ 21); potencial pela idade; contrato e salário derivados do valor/idade (determinísticos pelo id).
+- `src/data/realPlayers.ts` (índice): `REAL_PLAYERS`, `getPlayersByClub`, `getRealPlayer`, `hasRealSquad`, `getFreeAgents` (contrato até 2026), `searchRealPlayers` (sem acento/caixa). Os Ciclos 18C/18D só acrescentam listas aqui.
+- `src/lib/realSquad.ts`: `GAME_POSITION` (LD/LE → LAT, VOL/MC → VOL, MEI → MEI, PD/PE → PNT), `realToSquadPlayer` (salário na escala do jogo via `salaryFor`, craque com overall ≥ 78, fama pelo valor), `buildRealSquad` (até 24 reais cobrindo o modelo de 18; posição sem nome real é completada com gerado) e `realMarketPlayers` (5 reais de outros clubes da elite no mercado da Série A; na Série B só reais com overall ≤ 70; envelhecem com as temporadas).
+- Cartola: assumir clube da Série A começa com o elenco real; mercado inicial e de cada virada de temporada traz jogadores reais de outros clubes (sem repetir quem já está no elenco). `SquadPlayer.realId` (opcional) guarda o vínculo; saves antigos seguem iguais (campo opcional, sem migração).
+- Ficha do clube na posse mostra "Elenco real 2026: N jogadores · destaques".
+- Atleta gerado nunca recebe nome ou apelido igual ao de um jogador real (`makeName` refaz o sorteio).
+- `realClubs.ts` atualizado para a temporada 2026: Mirassol, Coritiba, Chapecoense e Remo na Série A; Fortaleza, Juventude, Criciúma e Atlético-GO na Série B.
+
+**Fontes e limites dos dados:** o Transfermarkt recusa acesso automatizado e Wikipédia, ogol, ESPN e Vavel não resolvem no ambiente de desenvolvimento (rede limitada à Netlify). Os nomes vieram de guias de elenco 2026 da imprensa (Itatiaia "no Brasileirão 2026: ficha, elenco…", Lance!, O Tempo, CNN Brasil, Band, Tupi, Gazeta Esportiva) e listas de inscritos da Conmebol, via busca na web em 08/12/2026. Só entrou nome que apareceu numa dessas fontes; quando duas fontes punham o mesmo atleta em clubes diferentes (ex.: Ferraresi, Allan, Cauly, Matheus Pereira, Zé Ivaldo), ficou um clube só. Idades da temporada 2026 e valores de mercado são **estimativas** (ordem de grandeza em R$, não o número oficial do Transfermarkt). Muitas listas são do começo/meio de 2026; transferências do segundo semestre podem faltar. Nomes completos não estavam nas fontes: `fullName` repete o nome conhecido.
+**Clubes parciais (completados com gerados no jogo):** Corinthians (19), Athletico-PR (18), Remo (17). Para melhorar os dados, liberar no ambiente "bastidores-fc" os hosts `pt.wikipedia.org`, `en.wikipedia.org` e `www.ogol.com.br` permitiria conferir idade, nome completo e contrato.
+
+**Verificação:** `npm run build` sem erros de TypeScript; Playwright no preview: posse do Flamengo mostra "Elenco real 2026: 24 jogadores · destaques Lucas Paquetá (80), Samuel Lino (79), Danilo (78)"; aba Futebol com Rossi, Léo Ortiz, Arrascaeta, Pedro, Carrascal etc.; rodada simulada; zero erros de console.
+
+**Observação de balanceamento (Ciclo 25+):** gigantes com elenco real ficam com força ~79 contra rivais de 64–75; rever a força dos rivais reais (média do elenco real em vez do prestígio) quando todos os elencos existirem.
+
+**Próximo passo exato (Ciclo 18C):** elencos reais da Série B 2026 em `src/data/realPlayersSerieB.ts` (mesmo formato `Seed` e `build`; reaproveitar `overallFromValue`/`potentialFrom` exportados), registrar no índice `src/data/realPlayers.ts`, liberar `realMarketPlayers` para puxar reais da Série B nas divisões B e C. Os 20 clubes da Série B 2026 estão em `realClubsOf('serie-b')` (Sport, Ceará, Fortaleza, Juventude, Goiás, América-MG, Ponte Preta, Guarani, Novorizontino, Avaí, CRB, Vila Nova, Paysandu, Criciúma, Atlético-GO etc. — conferir a lista oficial de 2026 e ajustar `realClubs.ts` se necessário). Busca que funcionou: "<Clube> no Brasileirão 2026: ficha, elenco, ambições e análise" (Itatiaia) e "<Clube> elenco 2026 lista completa" em modo extended.

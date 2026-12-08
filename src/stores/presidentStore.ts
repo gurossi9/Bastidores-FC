@@ -75,6 +75,7 @@ import {
   MIN_SQUAD,
   transferValue,
 } from '../data/president/squadPool'
+import { buildRealSquad, realMarketPlayers } from '../lib/realSquad'
 import { clamp, formatMoney } from '../lib/format'
 import {
   applyResult,
@@ -576,14 +577,14 @@ export const usePresidentStore = create<PresidentState>()(
             ...buildSeason(start.division, 1, real.id),
             division: start.division,
             profile,
-            squad: autoLineup(generateStartingSquad(start.division, start.squadBonus)),
+            squad: autoLineup(buildRealSquad(real.id, start.division, start.squadBonus) ?? generateStartingSquad(start.division, start.squadBonus)),
             debt: start.debt,
             debtInterest: start.debtInterest,
             stadiumLevel: start.stadiumLevel,
             ctLevel: start.ctLevel,
             membershipLevel: start.membershipLevel,
             fanBase: start.fanBase,
-            market: generateMarket(start.division, 1, [], real.id),
+            market: [...generateMarket(start.division, 1, [], real.id), ...realMarketPlayers(start.division, 1, real.id)],
             cups: seasonCups(false),
             resources: {
               ...base.resources,
@@ -1215,12 +1216,20 @@ export const usePresidentStore = create<PresidentState>()(
             division: nextDivision,
             season: s.season + 1,
             round: 1,
-            market: generateMarket(
-              nextDivision,
-              s.season + 1,
-              squad.filter((p) => p.isStar).map((p) => p.name),
-              s.profile.realClubId,
-            ),
+            market: [
+              ...generateMarket(
+                nextDivision,
+                s.season + 1,
+                squad.filter((p) => p.isStar).map((p) => p.name),
+                s.profile.realClubId,
+              ),
+              ...realMarketPlayers(
+                nextDivision,
+                s.season + 1,
+                s.profile.realClubId,
+                squad.flatMap((p) => (p.realId ? [p.realId] : [])),
+              ),
+            ],
             fanBase: Math.round(
               fanBaseFor(tierOf(nextDivision), stats.titles + stats.libertadores + stats.copasDoBrasil + stats.estaduais) *
                 prestigeFanFactor(s.profile.realClubId),

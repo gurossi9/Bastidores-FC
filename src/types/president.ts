@@ -91,6 +91,8 @@ export interface SquadPlayer extends FootballTraits {
   suspendedRounds: number
   /** Clube de origem (atletas do mercado). */
   fromClub?: string
+  /** Id do jogador real (`src/data/realPlayers.ts`) quando o atleta existe de verdade. */
+  realId?: string
 }
 
 /** Proposta de outro clube por um atleta do seu elenco. */
