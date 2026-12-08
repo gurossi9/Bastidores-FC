@@ -2,6 +2,7 @@ import { ACHIEVEMENTS } from '../data/shared/achievements'
 import { selectAgentPersisted, useAgentStore } from '../stores/agentStore'
 import { selectPresidentPersisted, usePresidentStore } from '../stores/presidentStore'
 import { selectPlayerPersisted, usePlayerCareerStore } from '../stores/playerCareerStore'
+import { selectUltrasPersisted, useUltrasStore } from '../stores/ultrasStore'
 import { useSharedStore } from '../stores/sharedStore'
 import { useToastStore } from '../stores/toastStore'
 import { recentPointer, trackPointer, useFeedbackStore, type HeadlineFlash } from '../stores/feedbackStore'
@@ -17,6 +18,7 @@ const checkAchievements = (silent: boolean): void => {
     agent: selectAgentPersisted(useAgentStore.getState()),
     president: selectPresidentPersisted(usePresidentStore.getState()),
     player: selectPlayerPersisted(usePlayerCareerStore.getState()),
+    ultras: selectUltrasPersisted(useUltrasStore.getState()),
   }
   const shared = useSharedStore.getState()
   for (const a of ACHIEVEMENTS) {
@@ -257,7 +259,35 @@ export const startGameEvents = (): (() => void) => {
     checkAchievements(false)
   })
 
+  const ULTRAS_FLOATS: FloatSpec[] = [
+    { key: 'cash', label: '', accent: 'money', money: true },
+    { key: 'respeito', label: 'Respeito', accent: 'gold' },
+    { key: 'festa', label: 'Festa', accent: 'vip' },
+    { key: 'calor', label: 'Calor', accent: 'crisis' },
+  ]
+  const unsubUltras = useUltrasStore.subscribe((s, prev) => {
+    if (s.group && prev.group) {
+      spawnFloats(floatsFor({ cash: prev.cash, ...prev.status }, { cash: s.cash, ...s.status }, ULTRAS_FLOATS))
+      if (s.lastMatch && s.lastMatch !== prev.lastMatch) {
+        const m = s.lastMatch
+        playSound('whistle')
+        window.setTimeout(() => playSound(m.festaSuccess || m.goalsFor > m.goalsAgainst ? 'cheer' : m.goalsFor < m.goalsAgainst ? 'boo' : 'click'), 550)
+      }
+      if (s.sanctions.length > prev.sanctions.length) {
+        playSound('boo')
+        flash({ style: 'urgente', kicker: 'Sanção na arquibancada', headline: `${s.group.name} é punida`, sub: 'A fiscalização apertou o cerco: material, setor ou caravana podem ficar bloqueados.', tone: 'bad' })
+      }
+      if (s.rank !== prev.rank && s.members > prev.members) {
+        playSound('fanfare')
+        flash({ style: 'jornal', kicker: 'Subiu de patamar', headline: `${s.group.name} cresce na arquibancada`, sub: 'Mais gente na sede, mais faixa no alambrado e a diretoria atendendo o telefone.', tone: 'good' })
+      }
+      if (s.pendingEvent && !prev.pendingEvent) playSound('camera')
+    }
+    checkAchievements(false)
+  })
+
   return () => {
+    unsubUltras()
     stopPointer()
     unsubAgent()
     unsubPresident()

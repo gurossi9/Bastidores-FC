@@ -590,6 +590,9 @@ export interface UltrasState {
   plannedCaravan: UltrasCaravanPlan | null
   sanctions: UltrasActiveSanction[]
   currentSeason: UltrasSeasonRecord | null
+  /** Pontos e jogos do clube apoiado na temporada atual (viram `teamCampaign` no fim do ano). */
+  teamPoints: number
+  teamGames: number
   history: UltrasSeasonRecord[]
   totals: UltrasTotals
   milestones: string[]

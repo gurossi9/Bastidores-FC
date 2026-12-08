@@ -4,9 +4,9 @@ Arquivo de rastreio entre execuções. Leia antes de começar qualquer ciclo e a
 
 ## Estado atual
 
-- **Último ciclo concluído:** Ciclo 23 — Arquitetura e dados do Modo 4 (Rei da Arquibancada) (2026-12-08)
+- **Último ciclo concluído:** Ciclo 24 — Engine e UI do Modo 4 (Rei da Arquibancada) (2026-12-08)
 - **Extra (fora da numeração):** Bastidores Phone — smartphone flutuante nos modos Empresário e Cartola (2026-12-08), ver seção no fim
-- **Próximo ciclo:** **Ciclo 24 — Engine e UI do Modo 4** (`src/stores/ultrasStore.ts`, `src/components/ultras/`, 4º card liberado no Hub, saves e conquistas)
+- **Próximo ciclo:** **Ciclos 25+ — Polimento final** (auditoria de tipos, balanceamento entre os 4 modos, conquistas cruzadas, melhorias na partida ao vivo e no mercado)
 - **Build:** `npm run build` passando sem erros de TypeScript
 
 ## Roadmap
@@ -37,7 +37,7 @@ Arquivo de rastreio entre execuções. Leia antes de começar qualquer ciclo e a
 - [x] Ciclo 21 — Arquitetura e dados do Modo 3 (Da Várzea ao Topo — Carreira de Jogador)
 - [x] Ciclo 22 — Engine e UI completa do Modo 3 (`playerCareerStore`, card liberado no Hub, saves)
 - [x] Ciclo 23 — Arquitetura e dados do Modo 4 (Rei da Arquibancada — Torcida Organizada)
-- [ ] Ciclo 24 — Engine e UI completa do Modo 4 (`ultrasStore`, 4º card no Hub, saves e conquistas)
+- [x] Ciclo 24 — Engine e UI completa do Modo 4 (`ultrasStore`, 4º card no Hub, saves e conquistas)
 - [ ] Ciclos 25+ — Polimento final & expansão (auditoria de tipos, balanceamento entre os 4 modos, conquistas cruzadas)
 
 **Redesign visual concluído (08/12):** Ciclo 20 inteiro e a parte visual do `ClubBadge` do Ciclo 19 estão feitos (ver "Redesign visual" no log). No Ciclo 19 falta só a parte de dados/mercado: usar `NamedClubBadge`/`badgeForName` (ou `ClubBadge` com cores do `REAL_CLUBS`) nas telas novas e nos clássicos do Empresário. Telas novas devem reaproveitar `src/components/ui/` (`PlayerCard`, `StatBar`, `NewsTicker`, `ClubBadge`), a classe `.glass` para cards e `font-display` (Rajdhani, caixa alta) para títulos.
@@ -552,6 +552,24 @@ O usuário pediu "mais futebol" com crime: negociação de contratos no estilo F
 **Verificação:** `npm run build` (tsc -b + vite) sem erros. Checagem no dev server via Playwright (`import('/src/data/ultras/index.ts')`): nenhum id duplicado (eventos, escolhas, ações, materiais, festas, alas); toda referência de material e de ação liberada por ala existe; as 85 cidades dos clubes escolhíveis têm coordenada; Maracanã dividido em 6 setores (78.838 lugares); rivais do Flamengo = Botafogo, Fluminense e Vasco com nome do clássico; Grêmio → Gre-Nal; distâncias Porto Alegre–Rio 1.408 km, São Paulo–Santos 69 km; caravana de 200 pessoas em ônibus fretado POA→Rio = R$ 132.720 (R$ 664 por viajante, 20 h); calendário com 38 jogos (19 em casa, 6 clássicos) e nenhum clube com calendário inválido; 9 eventos elegíveis para um bonde recém-criado e 28 para uma potência nacional; zero erros de console.
 
 **Próximo passo exato (Ciclo 24):** engine e UI do Modo 4. Criar `src/stores/ultrasStore.ts` (persistido em `bastidores-fc:ultras`, `sanitizeUltras` com migração por `version`, nomes por `sanitizeText`) com: fundação (líder, apelido, estilo, origem, clube real de `ULTRAS_CLUB_CHOICES`, nome/sigla/lema/mascote, setor inicial por `startingSectorId`, rivais por `rivalsFor`, calendário por `buildUltrasFixtures`), semana (até `actionsPerWeek` ações gastando energia, festa planejada, caravana planejada por `planCaravan`, jogo da semana com resultado simulado pela força dos clubes, presença limitada pelo setor, nota da festa por `festaScore`, uso de materiais, arrecadação = membros × mensalidade ÷ 4 × estilo + alas, recrutamento, bônus semanais das alas, queda de calor por `weeklyHeatDecay`, sanção por `sanctionForHeat`, evento por `pickUltrasEvent`), alas (fundar/subir/humor), loja de materiais, cantos em ensaio, pedido de setor (`sectorRequirements`), virada de temporada (histórico, temporadas limpas, novo calendário) e passar a liderança. UI em `src/components/ultras/` reaproveitando `ClubBadge`, `StatBar`, `NewsTicker` e `.glass`; `GAME_MODES.fans` → `available`, `case` no `App.tsx` (lazy), `SaveFile.ultras` opcional no `saveSystem` (3 slots, JSON assinado), chave nova em `SEALED_KEYS` só quando tiver conteúdo e store em `progressSealWatch.ts`, dinheiro novo em `MONEY_KEYS`, conquistas da categoria "Rei da Arquibancada" a partir de `ULTRAS_MILESTONES`.
+
+
+## Ciclo 24 — Engine e UI do Modo 4 (Rei da Arquibancada) ✅ (2026-12-08)
+
+**O que mudou para o jogador:** o 4º card do Hub está liberado ("Modo 4 · Novo"). O jogador cria um líder e uma organizada fictícios (estilo de liderança, origem, nome/sigla/lema, mascote), escolhe o clube real que ela apoia (85 clubes das Séries A–D) e comanda 44 semanas por temporada: agenda de ações, festa para os jogos em casa, caravana para os jogos fora, alas, cantos, setor do estádio, loja de materiais, eventos de arquibancada com escolhas e risco, sanções por calor e marcos que viram conquistas.
+
+**Construído:**
+- `src/lib/ultrasEngine.ts`: efeitos (`applyUltrasEffects`), economia semanal (`weeklyIncome`, `weeklyExpenses`, `weeklyRecruits`, bônus das alas), simulação do jogo por prestígio (`simulateUltrasMatch`), público, presença limitada pelo setor, marcos (`reachedUltrasMilestones`) e texto de campanha.
+- `src/stores/ultrasStore.ts` (persistido em `bastidores-fc:ultras`, `sanitizeUltras` com migração por `version`, textos por `sanitizeText`): `startGroup`, `doAction`, `planFesta`, `planCaravan`/`cancelCaravan`, `buyMaterial`, `foundWing`/`upgradeWing`, `rehearseChant`, `requestSector`, `playWeek`, `resolveEvent`, `passLeadership`, `resetGroup`, `hydrateUltras`. A semana resolve o jogo (festa e caravana, nota da festa, imprevisto na estrada, material proibido gerando calor), arrecadação, recrutamento, humor das alas (ala insatisfeita racha), ensaio de canto, sanções por calor (`sanctionForHeat`), virada de temporada (histórico, temporadas sem sanção, novo calendário, líder envelhece) e sorteio de evento por `pickUltrasEvent`. `UltrasState` ganhou `teamPoints` e `teamGames` (campanha do clube); saves sem eles entram com 0.
+- UI em `src/components/ultras/`: `UltrasMode` (setup, modais de evento e resultado, abas), `UltrasHeader`, `shared.tsx` (`GroupBadge`, `RealClubBadge`, `effectChips`), abas `WeekTab` (próximo jogo, festa, caravana com prévia de custo, agenda, último jogo, calendário), `GroupTab` (medidores, sanções, alas, cantos, rivais fictícias), `StadiumTab` (setores com exigências, estoque, loja) e `HistoryTab` (temporadas, marcos, notícias, passar a faixa).
+- Integração: `GAME_MODES.fans` disponível; `App.tsx` (lazy); Hub (status do card, ticker e contagem de carreiras); `SaveFile.ultras` opcional nos 3 slots, JSON assinado e nuvem (hash de autosave) e reset; `bastidores-fc:ultras` em `SEALED_KEYS` e a store no `progressSealWatch`; conquistas da categoria "Rei da Arquibancada" (um marco = uma conquista, mais "Passou a Faixa") e a cruzada "Rei, Cartola, Craque e Empresário"; sons, números flutuantes e manchetes em `gameEvents.ts`.
+- Regra editorial mantida: líder, organizada, rivais e coordenadores são inventados; briga e violência não existem como mecânica (só irregularidade, calor e sanção); clubes reais entram só como clube apoiado, estádio, cidade, calendário e clássicos.
+
+**Verificação:** `npm run build` sem erros de TypeScript. Playwright no dev server: fundação pelo formulário real, tela da semana (desktop e celular), abas Torcida, Estádio e Histórico sem erros de console; simulação de 3 temporadas pela store (134 jogos, 83 eventos resolvidos, festas, 52 caravanas, marcos, 3 registros de temporada, calendário e virada de ano) sem erro de ação; round-trip `sanitizeUltras` íntegro e save antigo sem o modo carrega como "sem organizada". Correção durante o teste: caixa negativo não trava mais ações/escolhas de custo zero.
+
+**Limitações conhecidas (para o Ciclo 25):** balanceamento ainda generoso para quem joga seguro (em 3 temporadas simuladas o respeito chega a 100 e o caixa passa de R$ 300 mil; falta pressão de despesas e de calor nos patamares altos); a divisão do clube apoiado não muda (sem acesso e rebaixamento na torcida); o celular (Bastidores Phone) ainda não existe nos Modos 3 e 4.
+
+**Próximo passo exato (Ciclo 25+):** polimento: (1) auditoria de tipos e de saves antigos nos 4 modos; (2) balanceamento do Modo 4 (despesas por patamar, calor, rivais) e entre os modos; (3) conquistas cruzadas novas (ex.: torcida de clube que o presidente comanda); (4) melhorias na partida ao vivo e no mercado; (5) levar o Bastidores Phone ao Modo 3 e ao Modo 4 (líder de torcida e diretoria como contatos).
 
 
 ## Extra — Bastidores Phone (smartphone flutuante) ✅ (2026-12-08)

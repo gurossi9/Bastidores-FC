@@ -4,7 +4,7 @@ import { ACHIEVEMENTS, type AchievementMode } from '../../data/shared/achievemen
 import { useSharedStore } from '../../stores/sharedStore'
 import { MiniBar } from '../shared/ui'
 
-const MODE_LABEL: Record<AchievementMode, string> = { agent: 'Empresário', president: 'Cartola', player: 'Da Várzea ao Topo', cross: 'Cruzadas' }
+const MODE_LABEL: Record<AchievementMode, string> = { agent: 'Empresário', president: 'Cartola', player: 'Da Várzea ao Topo', fans: 'Rei da Arquibancada', cross: 'Cruzadas' }
 
 export function Achievements() {
   const unlocked = useSharedStore((s) => s.achievements)
@@ -30,7 +30,7 @@ export function Achievements() {
       </button>
       {open ? (
         <div className="mt-4 space-y-4">
-          {(['agent', 'president', 'player', 'cross'] as AchievementMode[]).map((mode) => (
+          {(['agent', 'president', 'player', 'fans', 'cross'] as AchievementMode[]).map((mode) => (
             <div key={mode}>
               <h3 className="mb-2 text-[11px] font-semibold tracking-widest text-muted uppercase">{MODE_LABEL[mode]}</h3>
               <ul className="grid gap-2 sm:grid-cols-2">

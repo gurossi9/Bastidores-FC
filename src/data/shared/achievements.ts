@@ -2,14 +2,17 @@ import { getAgentRank } from '../agent/ranks'
 import type { AgentPersistedState } from '../../stores/agentStore'
 import type { PresidentPersistedState } from '../../stores/presidentStore'
 import type { PlayerCareerPersistedState } from '../../stores/playerCareerStore'
+import type { UltrasPersistedState } from '../../stores/ultrasStore'
 import { CAREER_MILESTONES } from '../playerCareer/career'
+import { ULTRAS_MILESTONES } from '../ultras/progress'
 
-export type AchievementMode = 'agent' | 'president' | 'player' | 'cross'
+export type AchievementMode = 'agent' | 'president' | 'player' | 'fans' | 'cross'
 
 export interface AchievementContext {
   agent: AgentPersistedState
   president: PresidentPersistedState
   player: PlayerCareerPersistedState
+  ultras: UltrasPersistedState
 }
 
 export interface AchievementDef {
@@ -211,6 +214,14 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     mode: 'cross',
     check: ({ president, player }) => player.profile !== null && player.tier === 'serie-a' && president.profile !== null && president.division === 'serie-a',
   },
+  {
+    id: 'quatro-modos',
+    name: 'Rei, Cartola, Craque e Empresário',
+    description: 'Tenha as quatro carreiras ativas ao mesmo tempo.',
+    mode: 'cross',
+    check: ({ agent, president, player, ultras }) =>
+      agent.profile !== null && president.profile !== null && player.profile !== null && ultras.group !== null,
+  },
   // Da Várzea ao Topo: cada marco da carreira vira conquista.
   ...CAREER_MILESTONES.map(
     (m): AchievementDef => ({
@@ -221,6 +232,23 @@ export const ACHIEVEMENTS: AchievementDef[] = [
       check: ({ player }) => player.milestones.includes(m.id),
     }),
   ),
+  // Rei da Arquibancada: cada marco da torcida vira conquista.
+  ...ULTRAS_MILESTONES.map(
+    (m): AchievementDef => ({
+      id: `torcida-${m.id}`,
+      name: m.name,
+      description: m.description,
+      mode: 'fans',
+      check: ({ ultras }) => ultras.milestones.includes(m.id),
+    }),
+  ),
+  {
+    id: 'torcida-passou-faixa',
+    name: 'Passou a Faixa',
+    description: 'Passe a liderança da organizada para a nova geração.',
+    mode: 'fans',
+    check: ({ ultras }) => ultras.group !== null && ultras.retired,
+  },
   {
     id: 'carreira-aposentou',
     name: 'Jogo de Despedida',

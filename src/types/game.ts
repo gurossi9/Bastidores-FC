@@ -36,6 +36,8 @@ export interface SaveFile {
   player?: unknown
   /** Bastidores Phone (conversas, feed e extrato). Ausente em saves anteriores ao celular. */
   phone?: unknown
+  /** Modo 4 (Rei da Arquibancada). Ausente em saves anteriores ao Ciclo 24. */
+  ultras?: unknown
   /** Selo SHA-256 de integridade (saves a partir da v0.2). */
   integrity?: { alg: 'SHA-256'; hash: string; signedAt: string }
 }

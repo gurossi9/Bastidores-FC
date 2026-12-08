@@ -88,3 +88,5 @@ export const ULTRAS_MILESTONES: UltrasMilestoneDef[] = [
   { id: 'coracao-social', name: 'Coração social', description: 'Fazer 15 ações sociais.', metric: 'socialActions', target: 15 },
   { id: 'decada', name: 'Uma década no comando', description: 'Liderar por 10 temporadas.', metric: 'seasons', target: 10 },
 ]
+
+export const getUltrasMilestoneName = (id: string): string => ULTRAS_MILESTONES.find((m) => m.id === id)?.name ?? id

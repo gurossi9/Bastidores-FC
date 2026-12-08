@@ -9,6 +9,7 @@ import {
 } from '../stores/presidentStore'
 import { PLAYER_DEFAULTS, selectPlayerPersisted, usePlayerCareerStore, type PlayerCareerPersistedState } from '../stores/playerCareerStore'
 import { getCareerTier } from '../data/playerCareer/tiers'
+import { ULTRAS_DEFAULTS, selectUltrasPersisted, useUltrasStore, type UltrasPersistedState } from '../stores/ultrasStore'
 import { PHONE_DEFAULTS, selectPhonePersisted, usePhoneStore } from '../stores/phoneStore'
 import { SHARED_DEFAULTS, useSharedStore, type SharedPersistedState } from '../stores/sharedStore'
 import type { SaveFile } from '../types/game'
@@ -56,6 +57,7 @@ export const buildSaveFile = (): SaveFile => {
     president: selectPresidentPersisted(usePresidentStore.getState()),
     player: selectPlayerPersisted(usePlayerCareerStore.getState()),
     phone: selectPhonePersisted(usePhoneStore.getState()),
+    ultras: selectUltrasPersisted(useUltrasStore.getState()),
   }
 }
 
@@ -83,6 +85,8 @@ export const describeSave = (save: SaveFile): string => {
     }
     parts.push(`${player.profile.nickname}${tier ? ` (${tier}, ${player.profile.age} anos)` : ''}`)
   }
+  const ultras = isRecord(save.ultras) ? (save.ultras as unknown as UltrasPersistedState) : null
+  if (ultras?.group) parts.push(`${ultras.group.name} (torcida, T${ultras.season})`)
   return parts.length ? parts.join(' · ') : 'Sem carreiras iniciadas'
 }
 
@@ -131,6 +135,7 @@ const applySave = (parsed: unknown): ImportResult => {
   const president = isRecord(parsed.president) ? parsed.president : {}
   const player = isRecord(parsed.player) ? parsed.player : {}
   const phone = isRecord(parsed.phone) ? parsed.phone : {}
+  const ultras = isRecord(parsed.ultras) ? parsed.ultras : {}
   const presidentData = { ...PRESIDENT_DEFAULTS, ...president } as PresidentPersistedState
   // Saves da v1 não tinham calendário: a gestão do presidente precisa recomeçar.
   if (!Array.isArray(presidentData.fixtures) || presidentData.fixtures.length === 0) presidentData.profile = null
@@ -139,6 +144,7 @@ const applySave = (parsed: unknown): ImportResult => {
   useAgentStore.getState().hydrateAgent({ ...AGENT_DEFAULTS, ...agent } as AgentPersistedState)
   usePresidentStore.getState().hydratePresident(presidentData)
   usePlayerCareerStore.getState().hydratePlayer({ ...PLAYER_DEFAULTS, ...player } as PlayerCareerPersistedState)
+  useUltrasStore.getState().hydrateUltras({ ...ULTRAS_DEFAULTS, ...ultras } as UltrasPersistedState)
   usePhoneStore.getState().hydratePhone({ ...PHONE_DEFAULTS, ...phone } as typeof PHONE_DEFAULTS)
   clearTamper()
   return { ok: true }
@@ -280,6 +286,7 @@ export const resetAllProgress = (): void => {
   useAgentStore.getState().resetCareer()
   usePresidentStore.getState().resetCareer()
   usePlayerCareerStore.getState().resetCareer()
+  useUltrasStore.getState().resetGroup()
   usePhoneStore.getState().resetPhone()
   useSharedStore.getState().hydrateShared({ ...SHARED_DEFAULTS })
   clearTamper()

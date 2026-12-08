@@ -65,11 +65,11 @@ export const GAME_MODES: GameModeDefinition[] = [
     tagline: 'Comande a torcida organizada mais festeira do país.',
     description:
       'Organize caravanas, encomende bandeirões, conquiste setores do estádio e faça a festa dos clássicos, equilibrando a paixão da massa com a fiscalização das autoridades e a política da diretoria.',
-    availability: 'locked',
-    badge: 'Em breve · Expansão 2',
+    availability: 'available',
+    badge: 'Modo 4 · Novo',
     accent: 'crisis',
     icon: 'flag',
-    highlights: ['Caravanas', 'Bandeirões', 'Setores', 'Clássicos'],
+    highlights: ['Caravanas', 'Festa e mosaicos', 'Setores do estádio', 'Clássicos'],
     mechanics: [
       { title: 'Caravanas', description: 'Leve a torcida para longe e ganhe respeito fora de casa.' },
       { title: 'Festa na arquibancada', description: 'Bandeirões, mosaicos e bateria para empurrar o time.' },

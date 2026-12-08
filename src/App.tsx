@@ -19,6 +19,7 @@ import { startProgressSealWatch } from './utils/progressSealWatch'
 const AgentMode = lazy(() => import('./components/agent/AgentMode').then((m) => ({ default: m.AgentMode })))
 const PlayerCareerMode = lazy(() => import('./components/player/PlayerCareerMode').then((m) => ({ default: m.PlayerCareerMode })))
 const PhoneHost = lazy(() => import('./components/phone/PhoneHost').then((m) => ({ default: m.PhoneHost })))
+const UltrasMode = lazy(() => import('./components/ultras/UltrasMode').then((m) => ({ default: m.UltrasMode })))
 const PresidentMode = lazy(() => import('./components/president/PresidentMode').then((m) => ({ default: m.PresidentMode })))
 
 function ModeLoading() {
@@ -56,7 +57,7 @@ export default function App() {
   return (
     <>
       <Suspense fallback={<ModeLoading />}>
-        {screen === 'agent' ? <AgentMode /> : screen === 'president' ? <PresidentMode /> : screen === 'player' ? <PlayerCareerMode /> : <Hub />}
+        {screen === 'agent' ? <AgentMode /> : screen === 'president' ? <PresidentMode /> : screen === 'player' ? <PlayerCareerMode /> : screen === 'fans' ? <UltrasMode /> : <Hub />}
       </Suspense>
       <LegalFooter className={screen === 'hub' ? 'pb-8' : 'pb-28 sm:pb-10 lg:pl-64'} />
       <Suspense fallback={null}>

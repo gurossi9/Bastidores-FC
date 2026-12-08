@@ -192,10 +192,10 @@ let lastAutosaveHash: string | null = null
 const savedAtOf = (save: SaveFile | null): string | null => (save && typeof save.exportedAt === 'string' ? save.exportedAt : null)
 
 const liveProgressHash = (): string => {
-  const { shared, agent, president, player, phone } = buildSaveFile()
+  const { shared, agent, president, player, phone, ultras } = buildSaveFile()
   const sharedRest = { ...(shared as Record<string, unknown>) }
   delete sharedRest.screen
-  return sha256HexSync(canonicalJson({ sharedRest, agent, president, player, phone }))
+  return sha256HexSync(canonicalJson({ sharedRest, agent, president, player, phone, ultras }))
 }
 
 const hasLiveCareer = (): boolean => {
@@ -203,7 +203,8 @@ const hasLiveCareer = (): boolean => {
   const a = save.agent as { profile?: unknown } | null
   const p = save.president as { profile?: unknown } | null
   const j = save.player as { profile?: unknown } | null | undefined
-  return Boolean(a?.profile || p?.profile || j?.profile)
+  const u = save.ultras as { group?: unknown } | null | undefined
+  return Boolean(a?.profile || p?.profile || j?.profile || u?.group)
 }
 
 export const useAuthStore = create<AuthState>()((set, get) => {
