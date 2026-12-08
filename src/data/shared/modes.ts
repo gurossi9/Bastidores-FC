@@ -62,9 +62,9 @@ export const GAME_MODES: GameModeDefinition[] = [
     id: 'fans',
     order: 4,
     name: 'Rei da Arquibancada',
-    tagline: 'Comande a torcida organizada mais temida do país.',
+    tagline: 'Comande a torcida organizada mais festeira do país.',
     description:
-      'Organize caravanas, encomende bandeirões, dispute setores do estádio e domine os clássicos, equilibrando a paixão da massa com a pressão da polícia e da diretoria.',
+      'Organize caravanas, encomende bandeirões, conquiste setores do estádio e faça a festa dos clássicos, equilibrando a paixão da massa com a fiscalização das autoridades e a política da diretoria.',
     availability: 'locked',
     badge: 'Em breve · Expansão 2',
     accent: 'crisis',

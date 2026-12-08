@@ -1,0 +1,10 @@
+/** Dados do Modo 4 — Rei da Arquibancada (Torcida Organizada). Store e UI chegam no Ciclo 24. */
+export * from './ranks'
+export * from './stadium'
+export * from './caravans'
+export * from './festa'
+export * from './wings'
+export * from './actions'
+export * from './rivals'
+export * from './progress'
+export * from './events'

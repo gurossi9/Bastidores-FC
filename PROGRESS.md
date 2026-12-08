@@ -4,8 +4,8 @@ Arquivo de rastreio entre execuções. Leia antes de começar qualquer ciclo e a
 
 ## Estado atual
 
-- **Último ciclo concluído:** Ciclo 22 — Engine e UI completa do Modo 3 (Da Várzea ao Topo) (2026-12-08)
-- **Próximo ciclo:** **Ciclo 23 — Arquitetura e dados do Modo 4** (Rei da Arquibancada: `src/types/ultras.ts`, `src/data/ultras/`)
+- **Último ciclo concluído:** Ciclo 23 — Arquitetura e dados do Modo 4 (Rei da Arquibancada) (2026-12-08)
+- **Próximo ciclo:** **Ciclo 24 — Engine e UI do Modo 4** (`src/stores/ultrasStore.ts`, `src/components/ultras/`, 4º card liberado no Hub, saves e conquistas)
 - **Build:** `npm run build` passando sem erros de TypeScript
 
 ## Roadmap
@@ -35,7 +35,7 @@ Arquivo de rastreio entre execuções. Leia antes de começar qualquer ciclo e a
 - [x] Ciclo 20 — Upgrade visual esportivo (`PlayerCard` estilo carta, HUD de TV na partida ao vivo, "Plantão da Bola", mobile) — feito no Redesign visual de 08/12 (ver log)
 - [x] Ciclo 21 — Arquitetura e dados do Modo 3 (Da Várzea ao Topo — Carreira de Jogador)
 - [x] Ciclo 22 — Engine e UI completa do Modo 3 (`playerCareerStore`, card liberado no Hub, saves)
-- [ ] Ciclo 23 — Arquitetura e dados do Modo 4 (Rei da Arquibancada — Torcida Organizada)
+- [x] Ciclo 23 — Arquitetura e dados do Modo 4 (Rei da Arquibancada — Torcida Organizada)
 - [ ] Ciclo 24 — Engine e UI completa do Modo 4 (`ultrasStore`, 4º card no Hub, saves e conquistas)
 - [ ] Ciclos 25+ — Polimento final & expansão (auditoria de tipos, balanceamento entre os 4 modos, conquistas cruzadas)
 
@@ -96,8 +96,9 @@ Cores do tema (classes Tailwind): `bg-bg` #07090e, `bg-card` (translúcido), `bo
 src/
   App.tsx                     roteamento por tela (sharedStore.screen)
   index.css                   tema Tailwind, fundo, animações
-  types/                      game.ts, agent.ts, president.ts, clubs.ts, football.ts, playerCareer.ts (Modo 3)
+  types/                      game.ts, agent.ts, president.ts, clubs.ts, football.ts, playerCareer.ts (Modo 3), ultras.ts (Modo 4)
   data/playerCareer/          dados do Modo 3 (patamares, origens, clubes, treinos, vida, marketing, carreira, eventos)
+  data/ultras/                dados do Modo 4 (patamares, setores, caravanas, festas, alas, ações, rivais, sanções, marcos, eventos)
   data/shared/modes.ts        definição dos 4 modos (disponível/bloqueado, mecânicas de prévia)
   data/agent/ranks.ts         patentes, recursos e atributos iniciais do Empresário
   data/president/divisions.ts divisões, recursos iniciais, cores e clubes sugeridos
@@ -527,3 +528,27 @@ O usuário pediu "mais futebol" com crime: negociação de contratos no estilo F
 **Ajustes para o Ciclo 25 (balanceamento):** quem treina sempre chega rápido à Europa e termina com caixa na casa do bilhão (salários da Europa vão a R$ 6 mi/mês); jogos por carreira ficam entre 200 e 330 porque reservas jogam pouco; a fama costuma bater 100. Vale revisar a minutagem de rodízio/reserva, o teto de salário e o ganho de fama.
 
 **Próximo passo exato (Ciclo 23):** tipos e dados do Modo 4 (Rei da Arquibancada). Criar `src/types/ultras.ts` (perfil do líder fictício, torcida organizada com nome fictício, membros/alas, caixa, respeito, relação com diretoria/polícia/imprensa, setores do estádio, caravanas, festas — bandeirão, mosaico, bateria —, materiais, eventos com escolhas e estado salvo com `version`) e `src/data/ultras/` (clubes reais que a torcida apoia via `realClubs.ts`, setores por estádio real, caravanas por distância entre cidades, materiais e festas com custo, eventos de arquibancada, rivalidades pelos clássicos de `derbyName`). Regra editorial: torcidas organizadas com nomes fictícios; violência, briga e crime só como risco evitado/punido e com personagens inventados, nunca envolvendo torcida, clube ou pessoa real. Ainda não ligar no Hub (isso é o Ciclo 24).
+
+
+## Ciclo 23 — Tipos e dados do Modo 4 (Rei da Arquibancada) ✅ (2026-12-08)
+
+**O que mudou para o jogador:** ainda nada jogável (o card do Modo 4 segue bloqueado no Hub, como previsto); só a prévia do card trocou "a torcida mais temida" por "a mais festeira", alinhada à regra editorial. Este ciclo monta toda a base de regras e conteúdo da torcida organizada para o Ciclo 24 ligar a engine e as telas.
+
+**Construído:**
+- `src/types/ultras.ts`: patamares da organizada (`UltrasRankId`: bonde, setor, organizada, estadual, nacional, lenda), estilo do líder e origem da torcida, perfil do líder e identidade da organizada (nome/sigla/lema fictícios, clube real apoiado por id, cores, mascote), 9 medidores `UltrasStatus` (energia, respeito, festa, organização, unidade, relação com diretoria/autoridades, imagem pública e **calor** = fiscalização), alas com nível/humor/coordenador, setores do estádio, transportes e plano de caravana, materiais e estoque, festas, cantos, ações semanais, organizadas rivais, calendário e relatório de jogo, sanções, efeitos, eventos com escolhas e risco, marcos, histórico por temporada e o estado salvo `UltrasState` (com `version`).
+- `src/data/ultras/` (exportado por `index.ts`):
+  - `ranks.ts`: 6 patamares (membros e respeito mínimos, mensalidade, máximo de alas e de ações por semana), `rankFor`/`rankAtLeast`; 5 estilos de líder (carismático, organizador, político, festeiro, raiz) com vantagem, desvantagem e multiplicadores de arrecadação, recrutamento e calor; 5 origens (turma do bairro, coletivo universitário, arquibancada de família, racha de uma torcida fictícia, embaixada do interior) com membros, caixa, bônus e ala inicial; `startingUltrasStatus`; 8 mascotes; sugestões de nome neutras (`suggestUltrasName`, sem cor nem apelido de clube real), lemas e 15 personagens fictícios; temporada de 44 semanas (38 com jogo), `ULTRAS_STATE_VERSION` = 1.
+  - `stadium.ts`: 6 tipos de setor (visitante, cadeiras, lateral, popular, atrás do gol, coração da arquibancada) com fatia da capacidade, preço, visibilidade na TV, festa por jogo e exigências; `stadiumFor(clubId)` divide a **capacidade real** do estádio do clube em setores genéricos Norte/Sul/Leste/Oeste (nomes oficiais de setores não são usados); `startingSectorId`, `sectorRequirements`, `sectorHoldsMembers`.
+  - `caravans.ts`: coordenadas aproximadas das 61 cidades do banco de clubes, `distanceBetweenCities`/`distanceBetweenClubs` (linha reta × 1,25; mesma cidade = 15 km), 5 transportes (vans, ônibus fretado, comboio com escolta, voo comercial, avião fretado) com lugares, custo fixo e por km, velocidade, faixa de distância, risco e patamar mínimo; `transportsFor` e `planCaravan` (custo ida e volta, preço por viajante, horas, respeito ganho, chance de imprevisto reduzida por organização e autoridades, clássico com nome via `derbyName`).
+  - `festa.ts`: 15 materiais (bandeiras, bandeirão, faixas, instrumentos, kits de mosaico, papel picado, balões, camisas; sinalizador marcado como **proibido**, sobe o calor), 8 festas (recepção ao ônibus, chuva de papel, faixaço, bateria, mosaicos, bandeirão, coreografia 3D) com custo, materiais, membros, autorização e chance de falha; `festaScore`; 8 cantos autorais inventados.
+  - `wings.ts`: 9 alas (bateria, bandeiras, mosaico, caravanas, ação social, ala jovem, comunicação, ala feminina, tesouraria) com custo, níveis, bônus semanais, renda, recrutamento e ações liberadas; `wingUpgradeCost`.
+  - `actions.ts`: 25 ações de agenda (festa, política, social, finanças, recrutamento, regularização, imprensa e folga) com energia, custo, receita, efeitos, risco, cooldown e ala exigida; `actionsAvailable`.
+  - `rivals.ts`: organizadas rivais **fictícias** ligadas aos rivais reais do clube (rivais do banco + mesma cidade), nome estável gerado por hash (`rivalUltrasName`), clássico com nome primeiro; `ULTRAS_CLUB_CHOICES` (85 clubes brasileiros das Séries A–D); `buildUltrasFixtures` (38 rodadas, turno e returno, uma por semana, determinístico por temporada).
+  - `progress.ts`: 4 sanções por calor (advertência 40, proibição de material 60, suspensão 80, banimento 100) com semanas, bloqueios e multa; `sanctionForHeat`, `weeklyHeatDecay`; 16 marcos (membros, patamar, respeito, festa, caravanas, km, festas, clássicos, alas, temporadas sem sanção, ações sociais, década no comando).
+  - `events.ts`: 28 eventos de arquibancada, diretoria, autoridades, imprensa, vida interna, rival, caravana, finanças, comunidade e time, com 2–3 escolhas, risco sorteado, condições (patamar, membros, calor, unidade, caixa, estilo, ala, semana de clássico, semana fora, bandeiras) e cooldown; `isUltrasEventEligible`, `pickUltrasEvent`, `ultrasEventCooldownAfter`.
+- Regra editorial: líder, organizada, rivais, coordenadores, dirigentes, jornalistas e empresários são inventados. Briga e violência só aparecem como escolha a evitar e sempre punida (calor, membros perdidos, sanção); o patrocínio de "consultoria" suspeita é fictício. Clubes reais entram só como clube apoiado, estádio/capacidade, cidade (distância), calendário e clássicos.
+
+**Verificação:** `npm run build` (tsc -b + vite) sem erros. Checagem no dev server via Playwright (`import('/src/data/ultras/index.ts')`): nenhum id duplicado (eventos, escolhas, ações, materiais, festas, alas); toda referência de material e de ação liberada por ala existe; as 85 cidades dos clubes escolhíveis têm coordenada; Maracanã dividido em 6 setores (78.838 lugares); rivais do Flamengo = Botafogo, Fluminense e Vasco com nome do clássico; Grêmio → Gre-Nal; distâncias Porto Alegre–Rio 1.408 km, São Paulo–Santos 69 km; caravana de 200 pessoas em ônibus fretado POA→Rio = R$ 132.720 (R$ 664 por viajante, 20 h); calendário com 38 jogos (19 em casa, 6 clássicos) e nenhum clube com calendário inválido; 9 eventos elegíveis para um bonde recém-criado e 28 para uma potência nacional; zero erros de console.
+
+**Próximo passo exato (Ciclo 24):** engine e UI do Modo 4. Criar `src/stores/ultrasStore.ts` (persistido em `bastidores-fc:ultras`, `sanitizeUltras` com migração por `version`, nomes por `sanitizeText`) com: fundação (líder, apelido, estilo, origem, clube real de `ULTRAS_CLUB_CHOICES`, nome/sigla/lema/mascote, setor inicial por `startingSectorId`, rivais por `rivalsFor`, calendário por `buildUltrasFixtures`), semana (até `actionsPerWeek` ações gastando energia, festa planejada, caravana planejada por `planCaravan`, jogo da semana com resultado simulado pela força dos clubes, presença limitada pelo setor, nota da festa por `festaScore`, uso de materiais, arrecadação = membros × mensalidade ÷ 4 × estilo + alas, recrutamento, bônus semanais das alas, queda de calor por `weeklyHeatDecay`, sanção por `sanctionForHeat`, evento por `pickUltrasEvent`), alas (fundar/subir/humor), loja de materiais, cantos em ensaio, pedido de setor (`sectorRequirements`), virada de temporada (histórico, temporadas limpas, novo calendário) e passar a liderança. UI em `src/components/ultras/` reaproveitando `ClubBadge`, `StatBar`, `NewsTicker` e `.glass`; `GAME_MODES.fans` → `available`, `case` no `App.tsx` (lazy), `SaveFile.ultras` opcional no `saveSystem` (3 slots, JSON assinado), chave nova em `SEALED_KEYS` só quando tiver conteúdo e store em `progressSealWatch.ts`, dinheiro novo em `MONEY_KEYS`, conquistas da categoria "Rei da Arquibancada" a partir de `ULTRAS_MILESTONES`.
+
