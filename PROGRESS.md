@@ -29,7 +29,7 @@ Arquivo de rastreio entre execuções. Leia antes de começar qualquer ciclo e a
 - [x] Ciclo 17 — Crime fora de campo e consequências
 - [x] Ciclo 18 — Banco de dados de times reais (Séries A–D & Libertadores) integrado ao Cartola
 - [x] Ciclo 18B — Elencos reais da Série A: `src/data/realPlayersSerieA.ts` (443 jogadores reais nos 20 clubes de 2026; Corinthians, Athletico-PR e Remo abaixo de 20 nomes, completados com gerados)
-- [x] Ciclo 18C — Elencos reais da Série B: `src/data/realPlayersSerieB.ts` (401 jogadores reais nos 20 clubes de 2026; Botafogo-SP, Cuiabá, Criciúma, Goiás e Athletic abaixo de 20 nomes, completados com gerados)
+- [x] Ciclo 18C — Elencos reais da Série B: `src/data/realPlayersSerieB.ts` (406 jogadores reais nos 20 clubes de 2026; Botafogo-SP, Cuiabá, Criciúma, Goiás e Athletic abaixo de 20 nomes, completados com gerados)
 - [ ] Ciclo 18D — Elencos reais das Séries C, D e sul-americanos: `src/data/realPlayersLowerAndSouthAmerica.ts` (14–18 por clube) + índice `src/data/realPlayers.ts` (`getPlayersByClub`, `getFreeAgents`, `searchRealPlayers`)
 - [ ] Ciclo 19 — Times reais no mercado do Empresário & clássicos (`ClubBadge` com listras, faixas e estrelas em todas as telas)
 - [x] Ciclo 20 — Upgrade visual esportivo (`PlayerCard` estilo carta, HUD de TV na partida ao vivo, "Plantão da Bola", mobile) — feito no Redesign visual de 08/12 (ver log)
@@ -416,7 +416,7 @@ O usuário pediu "mais futebol" com crime: negociação de contratos no estilo F
 **Construído:**
 - `src/data/realClubs.ts`: Série B corrigida para a temporada 2026 (lista da CBF e classificação final): Náutico, Londrina, São Bernardo e Athletic sobem para a B; Guarani, Paysandu, Amazonas e Ferroviária vão para a C (C continua com 20 clubes).
 - `src/data/realPlayerBuild.ts` (novo): `Seed`, `build`, `overallFromValue`, `potentialFrom`, contrato e salário estimados, compartilhados por todos os bancos de elencos (a Série A passou a importar daqui e reexporta `overallFromValue`/`potentialFrom`).
-- `src/data/realPlayersSerieB.ts` (novo): 401 jogadores reais dos 20 clubes da Série B 2026 (Sport 20, Ceará 23, Fortaleza 22, Juventude 20, Novorizontino 25, Goiás 18, Atlético-GO 21, Vila Nova 21, América-MG 21, Avaí 19, Criciúma 17, CRB 21, Cuiabá 16, Botafogo-SP 15, Náutico 23, Londrina 22, São Bernardo 21, Athletic 19, Operário-PR 20, Ponte Preta 21).
+- `src/data/realPlayersSerieB.ts` (novo): 406 jogadores reais dos 20 clubes da Série B 2026 (Sport 20, Ceará 23, Fortaleza 22, Juventude 20, Novorizontino 25, Goiás 18, Atlético-GO 21, Vila Nova 21, América-MG 22, Avaí 19, Criciúma 17, CRB 21, Cuiabá 16, Botafogo-SP 15, Náutico 23, Londrina 22, São Bernardo 21, Athletic 19, Operário-PR 20, Ponte Preta 21).
 - `src/data/realPlayers.ts`: índice junta Série A + Série B (`getPlayersByClub`, `getRealPlayer`, `hasRealSquad`, `getFreeAgents`, `searchRealPlayers` já cobrem a B).
 - `src/lib/realSquad.ts`: `REAL_MARKET_SOURCES` define de onde vêm os reais no mercado do Cartola: Série A = elite inteira; Série B = Série B inteira + elite com overall ≤ 70; Série C = Série B com overall ≤ 64; Série D sem reais.
 - Cartola: assumir clube da Série B começa com o elenco real (ficha da posse mostra "Elenco real 2026: N jogadores · destaques"); mercado da B traz reais de outros clubes da B e reservas da elite.
