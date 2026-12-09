@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { TOURS } from '../../data/tutorial/tours'
-import { useTutorialStore } from '../../stores/tutorialStore'
+import { COMPLETED_KEY, useTutorialStore } from '../../stores/tutorialStore'
 import type { TourId } from '../../types/tutorial'
 
 /**
@@ -8,7 +8,7 @@ import type { TourId } from '../../types/tutorial'
  * alinhada com o passo atual.
  */
 export function useTutorialTour(tour: TourId, setTab: (tab: string) => void, enabled = true): void {
-  const completed = useTutorialStore((s) => (tour === 'agent' ? s.hasCompletedAgentTutorial : s.hasCompletedPresidentTutorial))
+  const completed = useTutorialStore((s) => s[COMPLETED_KEY[tour]])
   const activeTour = useTutorialStore((s) => s.activeTour)
   const step = useTutorialStore((s) => s.currentStep)
   const startTour = useTutorialStore((s) => s.startTour)

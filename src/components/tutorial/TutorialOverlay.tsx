@@ -1,6 +1,6 @@
 import { ChevronLeft, ChevronRight, Gift, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { MENTOR, TOUR_BONUS, TOURS } from '../../data/tutorial/tours'
+import { MENTOR, TOUR_BONUS, TOUR_SCREEN, TOURS } from '../../data/tutorial/tours'
 import { usePhoneStore } from '../../stores/phoneStore'
 import { useSharedStore } from '../../stores/sharedStore'
 import { useTutorialStore } from '../../stores/tutorialStore'
@@ -46,7 +46,7 @@ const reducedMotion = (): boolean => typeof window.matchMedia === 'function' && 
 export function TutorialOverlay() {
   const activeTour = useTutorialStore((s) => s.activeTour)
   const stepIndex = useTutorialStore((s) => s.currentStep)
-  const claimed = useTutorialStore((s) => (s.activeTour === 'agent' ? s.agentBonusClaimed : s.presidentBonusClaimed))
+  const claimed = useTutorialStore((s) => (s.activeTour === 'agent' ? s.agentBonusClaimed : s.activeTour === 'president' ? s.presidentBonusClaimed : false))
   const nextStep = useTutorialStore((s) => s.nextStep)
   const prevStep = useTutorialStore((s) => s.prevStep)
   const skipTour = useTutorialStore((s) => s.skipTour)
@@ -65,7 +65,7 @@ export function TutorialOverlay() {
 
   // Saiu do modo no meio do tour: encerra sem marcar como visto.
   useEffect(() => {
-    if (activeTour && screen !== activeTour) cancelTour()
+    if (activeTour && screen !== TOUR_SCREEN[activeTour]) cancelTour()
   }, [activeTour, screen, cancelTour])
 
   useEffect(() => setConfirmSkip(false), [stepIndex, activeTour])
@@ -178,7 +178,7 @@ export function TutorialOverlay() {
     if (confirmSkip) skipRef.current?.focus()
   }, [confirmSkip])
 
-  if (!activeTour || !steps || !step || screen !== activeTour) return null
+  if (!activeTour || !steps || !step || screen !== TOUR_SCREEN[activeTour]) return null
 
   const last = stepIndex === steps.length - 1
   const bonus = TOUR_BONUS[activeTour]
@@ -231,7 +231,7 @@ export function TutorialOverlay() {
           <p className="mt-1.5 max-h-[34vh] overflow-y-auto text-sm leading-relaxed text-zinc-300">{step.body}</p>
         </div>
 
-        {last ? (
+        {last && bonus ? (
           <div className="mt-3 flex items-start gap-2 rounded-xl border border-money/40 bg-money/10 px-3 py-2 text-xs text-money">
             <Gift size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
             <span>

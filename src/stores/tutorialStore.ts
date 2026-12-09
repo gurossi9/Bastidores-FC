@@ -35,6 +35,8 @@ const initialDefaults = (): TutorialPersistedState => {
     version: TUTORIAL_VERSION,
     hasCompletedAgentTutorial: !hasStored && hadCareer('bastidores-fc:agent'),
     hasCompletedPresidentTutorial: !hasStored && hadCareer('bastidores-fc:president'),
+    hasCompletedPlayerTutorial: hadCareer('bastidores-fc:player'),
+    hasCompletedUltrasTutorial: hadCareer('bastidores-fc:ultras'),
     agentBonusClaimed: false,
     presidentBonusClaimed: false,
   }
@@ -44,19 +46,26 @@ export const TUTORIAL_DEFAULTS: TutorialPersistedState = {
   version: TUTORIAL_VERSION,
   hasCompletedAgentTutorial: false,
   hasCompletedPresidentTutorial: false,
+  hasCompletedPlayerTutorial: false,
+  hasCompletedUltrasTutorial: false,
   agentBonusClaimed: false,
   presidentBonusClaimed: false,
 }
 
 const bool = (v: unknown): boolean => v === true
 
-/** Lê qualquer valor (save antigo, JSON editado) e devolve um estado válido. */
-export const normalizeTutorial = (raw: unknown): TutorialPersistedState => {
+/**
+ * Lê qualquer valor (save antigo, JSON editado) e devolve um estado válido. Os tours dos Modos 3 e 4
+ * são posteriores aos saves antigos: sem o campo, vale `legacy` (carreira já iniciada = tour visto).
+ */
+export const normalizeTutorial = (raw: unknown, legacy?: { player?: boolean; ultras?: boolean }): TutorialPersistedState => {
   const r = typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>) : {}
   return {
     version: TUTORIAL_VERSION,
     hasCompletedAgentTutorial: bool(r.hasCompletedAgentTutorial),
     hasCompletedPresidentTutorial: bool(r.hasCompletedPresidentTutorial),
+    hasCompletedPlayerTutorial: typeof r.hasCompletedPlayerTutorial === 'boolean' ? r.hasCompletedPlayerTutorial : Boolean(legacy?.player),
+    hasCompletedUltrasTutorial: typeof r.hasCompletedUltrasTutorial === 'boolean' ? r.hasCompletedUltrasTutorial : Boolean(legacy?.ultras),
     agentBonusClaimed: bool(r.agentBonusClaimed),
     presidentBonusClaimed: bool(r.presidentBonusClaimed),
   }
@@ -66,6 +75,8 @@ export const selectTutorialPersisted = (s: TutorialPersistedState): TutorialPers
   version: TUTORIAL_VERSION,
   hasCompletedAgentTutorial: s.hasCompletedAgentTutorial,
   hasCompletedPresidentTutorial: s.hasCompletedPresidentTutorial,
+  hasCompletedPlayerTutorial: s.hasCompletedPlayerTutorial,
+  hasCompletedUltrasTutorial: s.hasCompletedUltrasTutorial,
   agentBonusClaimed: s.agentBonusClaimed,
   presidentBonusClaimed: s.presidentBonusClaimed,
 })
@@ -89,8 +100,16 @@ interface TutorialState extends TutorialPersistedState {
   resetTutorial: () => void
 }
 
-const completedKey = (tour: TourId) => (tour === 'agent' ? 'hasCompletedAgentTutorial' : 'hasCompletedPresidentTutorial')
-const claimedKey = (tour: TourId) => (tour === 'agent' ? 'agentBonusClaimed' : 'presidentBonusClaimed')
+export const COMPLETED_KEY = {
+  agent: 'hasCompletedAgentTutorial',
+  president: 'hasCompletedPresidentTutorial',
+  player: 'hasCompletedPlayerTutorial',
+  ultras: 'hasCompletedUltrasTutorial',
+} as const satisfies Record<TourId, keyof TutorialPersistedState>
+const completedKey = (tour: TourId) => COMPLETED_KEY[tour]
+/** Só os Modos 1 e 2 têm bônus de tour. */
+const claimedKey = (tour: TourId): 'agentBonusClaimed' | 'presidentBonusClaimed' | null =>
+  tour === 'agent' ? 'agentBonusClaimed' : tour === 'president' ? 'presidentBonusClaimed' : null
 
 export const useTutorialStore = create<TutorialState>()(
   persist(
@@ -116,16 +135,14 @@ export const useTutorialStore = create<TutorialState>()(
       finishTour: () => {
         const { activeTour } = get()
         if (!activeTour) return
-        const already = get()[claimedKey(activeTour)]
-        const granted = !already && grantTutorialBonus(activeTour)
-        set({
-          [completedKey(activeTour)]: true,
-          [claimedKey(activeTour)]: already || granted,
-          activeTour: null,
-          currentStep: 0,
-        } as Partial<TutorialState>)
-        if (granted) {
-          const bonus = TOUR_BONUS[activeTour]
+        const claimed = claimedKey(activeTour)
+        const bonus = TOUR_BONUS[activeTour]
+        const already = claimed ? get()[claimed] : true
+        const granted = !already && Boolean(bonus) && grantTutorialBonus(activeTour)
+        const patch: Partial<TutorialState> = { [completedKey(activeTour)]: true, activeTour: null, currentStep: 0 }
+        if (claimed) patch[claimed] = already || granted
+        set(patch)
+        if (granted && bonus) {
           useToastStore.getState().push({ kind: 'success', title: bonus.label, message: bonus.description })
         }
       },
@@ -138,7 +155,7 @@ export const useTutorialStore = create<TutorialState>()(
       name: STORAGE_KEY,
       version: TUTORIAL_VERSION,
       storage: createJSONStorage(() => localStorage),
-      migrate: (persisted) => normalizeTutorial(persisted) as TutorialState,
+      migrate: (persisted) => normalizeTutorial(persisted, { player: hadCareer('bastidores-fc:player'), ultras: hadCareer('bastidores-fc:ultras') }) as TutorialState,
       partialize: (s): TutorialPersistedState => selectTutorialPersisted(s),
     },
   ),

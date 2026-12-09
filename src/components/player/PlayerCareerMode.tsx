@@ -14,6 +14,7 @@ import { ConfirmModal } from '../shared/ConfirmModal'
 import { Modal } from '../shared/Modal'
 import { ModeTopBar } from '../shared/ModeTopBar'
 import { TabNav, type TabDef } from '../shared/TabNav'
+import { useTutorialTour } from '../tutorial/useTutorialTour'
 import { NewsTicker } from '../ui/NewsTicker'
 import { SaveSyncBadge } from '../ui/SaveSyncBadge'
 import { PlayerHeader } from './PlayerHeader'
@@ -224,6 +225,7 @@ function OutcomeModal() {
 
 function PlayerGame() {
   const [tab, setTab] = useState<PlayerTab>('carreira')
+  useTutorialTour('player', (t) => setTab(t as PlayerTab))
   const goTo = useSharedStore((s) => s.goTo)
   const resetCareer = usePlayerCareerStore((s) => s.resetCareer)
   const [confirmReset, setConfirmReset] = useState(false)
@@ -270,7 +272,7 @@ function PlayerGame() {
         }
         footer={<SaveSyncBadge subscribe={usePlayerCareerStore.subscribe} />}
       />
-      <main className="animate-fade-up mx-auto max-w-5xl px-3 py-4 sm:px-4" key={tab}>
+      <main data-tutorial="mode-main" className="animate-fade-up mx-auto max-w-5xl px-3 py-4 sm:px-4" key={tab}>
         {tab === 'carreira' ? <CareerTab /> : null}
         {tab === 'treino' ? <TrainingTab /> : null}
         {tab === 'mercado' ? <MarketTab /> : null}

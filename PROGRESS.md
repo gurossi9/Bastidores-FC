@@ -695,3 +695,14 @@ O usuário pediu "mais futebol" com crime: negociação de contratos no estilo F
 **Elencos parciais:** nova pesquisa por Ferroviária (SP) não trouxe lista de nomes verificável (só resultados misturando Ferroviário-CE e Desportiva-ES, sem nomes confirmados para o clube-alvo). Nada foi inventado; Ferroviária, Amazonas, Guarani, CSA, Juventus-SP, Santo André e Rio Branco-AC seguem completados com atletas fictícios.
 
 **Próximo passo exato (Ciclo 26E):** (1) tours curtos para os Modos 3 e 4 (exige novo `TourId`, flags em `tutorialStore`, `normalizeTutorial`, selo/hash de save); (2) revisar textos das jogadas e eventos do Modo 1; (3) completar elencos parciais só com fonte confirmada (ex.: página de elenco no site oficial do clube).
+
+
+## Ciclo 26E — Tours curtos dos Modos 3 e 4 ✅ (2026-12-09)
+
+**Para o jogador:** ao abrir pela primeira vez uma carreira no Modo 3 (Da Várzea ao Topo) ou no Modo 4 (Rei da Arquibancada), o Seu Zeca guia um tour de 6 e 5 passos com spotlight (Modo 3: carta e recursos, semana, treino, propostas/peneiras/empresário, marca, histórico; Modo 4: semana, festa/caravana/caixa, alas/cantos/Calor, setores e loja, histórico e passagem da faixa). Sem bônus de recompensa nesses dois tours (só Empresário e Cartola têm). O botão `?` agora também mostra "Rever Tutorial" dentro dos Modos 3 e 4. Quem já tinha carreira nesses modos não é incomodado.
+
+**Arquivos:** `src/types/tutorial.ts` (`TourId` com `player` e `ultras`, flags `hasCompletedPlayerTutorial`/`hasCompletedUltrasTutorial`), `src/stores/tutorialStore.ts` (`COMPLETED_KEY`, `normalizeTutorial(raw, legacy)` com migração: campo ausente vale "visto" se já existe carreira), `src/data/tutorial/tours.ts` (`PLAYER_STEPS`, `ULTRAS_STEPS`, `TOUR_SCREEN` — o Modo 4 usa a tela `fans`, `TOUR_BONUS` agora parcial), `src/lib/tutorialBonus.ts`, `src/lib/saveSystem.ts` (import de save antigo usa carreira existente como legado), `TutorialOverlay`, `QuickGuideModal`, `useTutorialTour`, `PlayerCareerMode`, `UltrasMode` (`data-tutorial="mode-main"` e hook do tour). Campos novos entram no selo/hash porque `tutorial` já era selado.
+
+**Verificação:** `npm run build` sem erros; Playwright (390 px): criação de carreira no Modo 3 abre o tour, 6 passos concluídos, sem reaparecer após recarregar, zero erros de console. O tour do Modo 4 usa o mesmo mecanismo e não foi percorrido no navegador.
+
+**Próximo passo exato (Ciclo 26F):** (1) revisar textos das jogadas e eventos do Modo 1; (2) completar elencos parciais (Ferroviária, Amazonas, Guarani, CSA, Juventus-SP, Santo André, Rio Branco-AC) só com fonte confirmada; (3) percorrer no navegador o tour do Modo 4.

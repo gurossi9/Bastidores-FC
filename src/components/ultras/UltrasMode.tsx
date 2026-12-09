@@ -19,6 +19,7 @@ import { ConfirmModal } from '../shared/ConfirmModal'
 import { Modal } from '../shared/Modal'
 import { ModeTopBar } from '../shared/ModeTopBar'
 import { TabNav, type TabDef } from '../shared/TabNav'
+import { useTutorialTour } from '../tutorial/useTutorialTour'
 import { NewsTicker } from '../ui/NewsTicker'
 import { SaveSyncBadge } from '../ui/SaveSyncBadge'
 import { GroupTab } from './tabs/GroupTab'
@@ -275,6 +276,7 @@ function OutcomeModal() {
 
 function UltrasGame() {
   const [tab, setTab] = useState<UltrasTab>('semana')
+  useTutorialTour('ultras', (t) => setTab(t as UltrasTab))
   const goTo = useSharedStore((s) => s.goTo)
   const resetGroup = useUltrasStore((s) => s.resetGroup)
   const [confirmReset, setConfirmReset] = useState(false)
@@ -313,7 +315,7 @@ function UltrasGame() {
         }
         footer={<SaveSyncBadge subscribe={useUltrasStore.subscribe} />}
       />
-      <main className="animate-fade-up mx-auto max-w-5xl px-3 py-4 sm:px-4" key={tab}>
+      <main data-tutorial="mode-main" className="animate-fade-up mx-auto max-w-5xl px-3 py-4 sm:px-4" key={tab}>
         {tab === 'semana' ? <WeekTab /> : null}
         {tab === 'torcida' ? <GroupTab /> : null}
         {tab === 'estadio' ? <StadiumTab /> : null}

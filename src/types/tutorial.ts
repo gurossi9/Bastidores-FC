@@ -1,4 +1,4 @@
-export type TourId = 'agent' | 'president'
+export type TourId = 'agent' | 'president' | 'player' | 'ultras'
 
 export type TutorialPhoneApp = 'zap' | 'bank' | 'plantao' | 'contatos' | 'resumo'
 
@@ -27,6 +27,8 @@ export interface TutorialPersistedState {
   version: number
   hasCompletedAgentTutorial: boolean
   hasCompletedPresidentTutorial: boolean
+  hasCompletedPlayerTutorial: boolean
+  hasCompletedUltrasTutorial: boolean
   agentBonusClaimed: boolean
   presidentBonusClaimed: boolean
 }

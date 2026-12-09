@@ -14,7 +14,7 @@ export function QuickGuideModal() {
   const startTour = useTutorialStore((s) => s.startTour)
   const screen = useSharedStore((s) => s.screen)
   const [openId, setOpenId] = useState<string | null>(GUIDE_SECTIONS[0]?.id ?? null)
-  const tour: TourId | null = screen === 'agent' || screen === 'president' ? screen : null
+  const tour: TourId | null = screen === 'agent' || screen === 'president' || screen === 'player' ? screen : screen === 'fans' ? 'ultras' : null
 
   return (
     <Modal open={open} title="Manual dos Bastidores" onClose={closeHelp} size="lg">
@@ -40,7 +40,7 @@ export function QuickGuideModal() {
         ) : (
           <p className="mt-4 flex items-start gap-2 rounded-xl border border-white/10 bg-white/[0.03] p-3 text-xs text-muted">
             <GraduationCap size={14} className="mt-0.5 shrink-0 text-gold" aria-hidden="true" />
-            Entre no Empresário da Bola ou no Cartola para rever o tour guiado daquele modo.
+            Entre em um dos quatro modos para rever o tour guiado daquele modo.
           </p>
         )}
 

@@ -142,6 +142,7 @@ const applySave = (parsed: unknown): ImportResult => {
   const tutorial = isRecord(parsed.tutorial)
     ? parsed.tutorial
     : { hasCompletedAgentTutorial: isRecord(agent) && Boolean(agent.profile), hasCompletedPresidentTutorial: isRecord(president) && Boolean(president.profile) }
+  const tutorialLegacy = { player: Boolean(player.profile), ultras: Boolean(ultras.group) }
   const presidentData = { ...PRESIDENT_DEFAULTS, ...president } as PresidentPersistedState
   // Saves da v1 não tinham calendário: a gestão do presidente precisa recomeçar.
   if (!Array.isArray(presidentData.fixtures) || presidentData.fixtures.length === 0) presidentData.profile = null
@@ -152,7 +153,7 @@ const applySave = (parsed: unknown): ImportResult => {
   usePlayerCareerStore.getState().hydratePlayer({ ...PLAYER_DEFAULTS, ...player } as PlayerCareerPersistedState)
   useUltrasStore.getState().hydrateUltras({ ...ULTRAS_DEFAULTS, ...ultras } as UltrasPersistedState)
   usePhoneStore.getState().hydratePhone({ ...PHONE_DEFAULTS, ...phone } as typeof PHONE_DEFAULTS)
-  useTutorialStore.getState().hydrateTutorial(normalizeTutorial(tutorial))
+  useTutorialStore.getState().hydrateTutorial(normalizeTutorial(tutorial, tutorialLegacy))
   clearTamper()
   return { ok: true }
 }

@@ -7,6 +7,7 @@ import { usePresidentStore } from '../stores/presidentStore'
 /** Aplica o bônus do tour na carreira ativa. Devolve `false` se não há carreira para receber. */
 export const grantTutorialBonus = (tour: TourId): boolean => {
   const bonus = TOUR_BONUS[tour]
+  if (!bonus) return false
   if (tour === 'agent') {
     const s = useAgentStore.getState()
     if (!s.profile) return false
@@ -20,6 +21,7 @@ export const grantTutorialBonus = (tour: TourId): boolean => {
     })
     return true
   }
+  if (tour !== 'president') return false
   const s = usePresidentStore.getState()
   if (!s.profile || s.gameOver) return false
   usePresidentStore.setState({
