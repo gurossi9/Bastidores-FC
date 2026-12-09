@@ -715,3 +715,12 @@ O usuário pediu "mais futebol" com crime: negociação de contratos no estilo F
 **Elencos parciais:** sem fonte confirmada nova; Ferroviária, Amazonas, Guarani, CSA, Juventus-SP, Santo André e Rio Branco-AC continuam completados com atletas fictícios.
 
 **Próximo passo exato (Ciclo 26G):** (1) revisar textos das jogadas e eventos do Modo 1; (2) completar elencos parciais só com fonte confirmada; (3) balanceamento fino entre os 4 modos conforme feedback do jogador.
+
+
+## Ciclo 26G — Auditoria editorial dos textos do Modo 1 ✅ (2026-12-09)
+
+**Para o jogador:** sem mudança de jogo. Auditoria de `src/data/agent/` (jogadas, notícias, regiões, staff, empresas, itens): nenhum texto de golpe, propina ou escândalo cita clube, atleta ou dirigente real. Os clubes das regiões (`regions.ts`) são paródias fictícias (ex.: "Flamenguista FC", "SE Palestrina"); as únicas menções reais são institucionais e neutras (CBF como planilha de inscritos e "jantar de cartola da confederação", sem acusação).
+
+**Elencos parciais:** sem fonte confirmada nova; Ferroviária, Amazonas, Guarani, CSA, Juventus-SP, Santo André e Rio Branco-AC seguem completados com fictícios.
+
+**Próximo passo exato (Ciclo 26H):** (1) balanceamento fino entre os 4 modos conforme feedback do jogador; (2) completar elencos parciais só com fonte confirmada; (3) novas ideias do dono entram como Ciclo 27+. Roadmap 18–26 sem itens pendentes.
