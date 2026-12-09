@@ -706,3 +706,12 @@ O usuário pediu "mais futebol" com crime: negociação de contratos no estilo F
 **Verificação:** `npm run build` sem erros; Playwright (390 px): criação de carreira no Modo 3 abre o tour, 6 passos concluídos, sem reaparecer após recarregar, zero erros de console. O tour do Modo 4 usa o mesmo mecanismo e não foi percorrido no navegador.
 
 **Próximo passo exato (Ciclo 26F):** (1) revisar textos das jogadas e eventos do Modo 1; (2) completar elencos parciais (Ferroviária, Amazonas, Guarani, CSA, Juventus-SP, Santo André, Rio Branco-AC) só com fonte confirmada; (3) percorrer no navegador o tour do Modo 4.
+
+
+## Ciclo 26F — Verificação do tour do Modo 4 ✅ (2026-12-09)
+
+**Para o jogador:** sem mudança de jogo. O roadmap 18–26 segue sem itens pendentes. Este ciclo percorreu no navegador (Playwright, 390 px, preview do Vite) o fluxo senha → termos → Hub → Modo 4 → criação da organizada → tour de 5 passos até o fim, sem erros de console. `npm run build` sem erros.
+
+**Elencos parciais:** sem fonte confirmada nova; Ferroviária, Amazonas, Guarani, CSA, Juventus-SP, Santo André e Rio Branco-AC continuam completados com atletas fictícios.
+
+**Próximo passo exato (Ciclo 26G):** (1) revisar textos das jogadas e eventos do Modo 1; (2) completar elencos parciais só com fonte confirmada; (3) balanceamento fino entre os 4 modos conforme feedback do jogador.
