@@ -47,9 +47,10 @@ export function TabNav<T extends string>({ tabs, active, onChange, accent, brand
       {/* Desktop: sidebar */}
       <aside
         aria-label="Navegação do modo"
-        className="glass-bar fixed inset-y-0 left-0 z-40 hidden w-64 flex-col border-r border-white/5 lg:flex"
+        className="glass-bar fixed inset-y-0 left-0 z-40 hidden w-64 flex-col border-r border-white/[0.06] lg:flex"
       >
-        <div className={`pointer-events-none absolute -top-20 -left-20 h-56 w-56 rounded-full blur-3xl ${a.softBg}`} />
+        <div className={`pointer-events-none absolute -top-24 -left-24 h-64 w-64 rounded-full blur-3xl ${a.softBg}`} />
+        <div className="pointer-events-none absolute inset-y-0 right-0 w-px bg-gradient-to-b from-transparent via-white/10 to-transparent" />
         {onBack ? (
           <button
             type="button"
@@ -70,8 +71,10 @@ export function TabNav<T extends string>({ tabs, active, onChange, accent, brand
                 onClick={() => onChange(t.id)}
                 data-tutorial={`tab-${t.id}`}
                 aria-current={isActive ? 'page' : undefined}
-                className={`group relative flex w-full items-center gap-3 rounded-xl px-3 py-2.5 font-display text-base font-bold tracking-wider transition ${
-                  isActive ? `bg-white/[0.06] ${a.text}` : 'text-zinc-400 hover:bg-white/[0.04] hover:text-white'
+                className={`group relative flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2.5 font-display text-[17px] font-bold tracking-[0.08em] transition duration-200 ${
+                  isActive
+                    ? `bg-gradient-to-r from-white/[0.08] to-transparent ${a.text} shadow-[inset_0_1px_0_rgb(255_255_255/0.05)]`
+                    : 'text-zinc-400 hover:bg-white/[0.04] hover:text-white'
                 }`}
               >
                 <span
@@ -91,7 +94,8 @@ export function TabNav<T extends string>({ tabs, active, onChange, accent, brand
       </aside>
 
       {/* Tablet: abas no topo */}
-      <nav aria-label="Seções" className="mx-auto hidden max-w-5xl gap-1 px-4 pt-3 sm:flex lg:hidden">
+      <nav aria-label="Seções" className="mx-auto mt-3 hidden max-w-5xl px-4 sm:block lg:hidden">
+        <div className="glass flex gap-1 rounded-2xl p-1">
         {tabs.map((t) => {
           const isActive = t.id === active
           return (
@@ -101,7 +105,7 @@ export function TabNav<T extends string>({ tabs, active, onChange, accent, brand
               onClick={() => onChange(t.id)}
               data-tutorial={`tab-${t.id}`}
               aria-current={isActive ? 'page' : undefined}
-              className={`relative flex items-center gap-2 rounded-xl px-3 py-2 font-display text-sm font-bold tracking-wider transition ${
+              className={`relative flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl px-3 py-2 font-display text-[15px] font-bold tracking-[0.08em] transition duration-200 ${
                 isActive ? `${a.softBg} ${a.text} ring-1 ring-current/30` : 'text-muted hover:bg-white/5 hover:text-white'
               }`}
             >
@@ -111,6 +115,7 @@ export function TabNav<T extends string>({ tabs, active, onChange, accent, brand
             </button>
           )
         })}
+        </div>
       </nav>
 
       {/* Celular: barra inferior fixa */}
@@ -134,7 +139,11 @@ export function TabNav<T extends string>({ tabs, active, onChange, accent, brand
                   className={`absolute top-0 h-0.5 w-8 rounded-full transition ${isActive ? `${a.bg} ${GLOW[accent]}` : 'bg-transparent'}`}
                   aria-hidden="true"
                 />
-                <span className={`relative flex h-8 w-12 items-center justify-center rounded-full transition ${isActive ? a.softBg : ''}`}>
+                <span
+                  className={`relative flex h-8 w-14 items-center justify-center rounded-full transition duration-300 ease-[var(--ease-out-expo)] ${
+                    isActive ? `${a.softBg} scale-100` : 'scale-90'
+                  }`}
+                >
                   <t.icon size={22} strokeWidth={isActive ? 2.4 : 2} aria-hidden="true" />
                   {renderBadge(t.badge)}
                 </span>

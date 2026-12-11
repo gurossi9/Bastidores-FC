@@ -1,5 +1,6 @@
 import { Lock } from 'lucide-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
+import { Wordmark } from './Wordmark'
 
 /**
  * Tela de senha para a versão de teste publicada.
@@ -66,8 +67,8 @@ export function AccessGate({ children }: { children: ReactNode }) {
         <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-gold/40 bg-gold/10">
           <Lock size={22} className="text-gold" aria-hidden="true" />
         </div>
-        <h1 className="mt-4 font-display text-5xl leading-none tracking-wide">
-          BASTIDORES <span className="text-money">FC</span>
+        <h1 className="mt-5">
+          <Wordmark size="md" />
         </h1>
         <p className="mt-2 text-sm text-muted">Versão de teste. Área VIP: só entra quem tem a senha.</p>
         <label className="mt-6 block text-left text-sm font-medium">

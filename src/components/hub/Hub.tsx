@@ -1,5 +1,7 @@
 import { HardDrive, LogOut, Trophy, Volume2, VolumeX } from 'lucide-react'
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
+import { gsap, prefersReducedMotion, useGSAP } from '../../lib/motion'
+import { Wordmark } from '../shared/Wordmark'
 import { CloudSyncBadge } from '../auth/CloudSyncBadge'
 import { HelpButton } from '../tutorial/HelpButton'
 import { lockAccess } from '../shared/AccessGate'
@@ -24,6 +26,7 @@ import { Achievements } from './Achievements'
 import { SaveControls } from './SaveControls'
 
 export function Hub() {
+  const rootRef = useRef<HTMLDivElement>(null)
   const goTo = useSharedStore((s) => s.goTo)
   const openPreview = useSharedStore((s) => s.openPreview)
   const closePreview = useSharedStore((s) => s.closePreview)
@@ -96,15 +99,39 @@ export function Hub() {
     else goTo(id)
   }
 
+  const openModes = GAME_MODES.filter((m) => m.availability !== 'locked').length
+  const stats = [
+    { label: 'Modos', value: `${openModes}/${GAME_MODES.length}` },
+    { label: 'Carreiras', value: String(saves) },
+    { label: 'Conquistas', value: String(achievements) },
+  ]
+
+  // Abertura de transmissão: selo, letras da marca, texto, placar e cards em onda.
+  useGSAP(
+    () => {
+      if (prefersReducedMotion()) return
+      gsap
+        .timeline({ defaults: { ease: 'expo.out' } })
+        .from('.hub-topbar', { y: -16, autoAlpha: 0, duration: 0.6 })
+        .from('.hub-kicker', { y: 10, autoAlpha: 0, duration: 0.5 }, 0.1)
+        .from('.wm-char', { yPercent: 110, duration: 0.9, stagger: 0.035 }, 0.15)
+        .from('.wm-badge', { scale: 0.4, rotate: -12, autoAlpha: 0, duration: 0.7, ease: 'back.out(2)' }, 0.55)
+        .from('.hub-lede > *', { y: 12, autoAlpha: 0, duration: 0.6, stagger: 0.08 }, 0.6)
+        .from('.hub-stat', { y: 14, autoAlpha: 0, duration: 0.5, stagger: 0.06 }, 0.75)
+        .from('.mode-card', { y: 28, autoAlpha: 0, scale: 0.97, duration: 0.8, stagger: { each: 0.08, grid: 'auto', from: 'start' } }, 0.8)
+    },
+    { scope: rootRef },
+  )
+
   return (
-    <div className="min-h-dvh overflow-x-hidden">
+    <div ref={rootRef} className="min-h-dvh overflow-x-hidden">
       <NewsTicker items={ticker} tag="AO VIVO" />
-      <div className="mx-auto flex min-h-[calc(100dvh-2rem)] max-w-5xl flex-col px-4 pt-4 pb-8">
+      <div className="mx-auto flex min-h-[calc(100dvh-2rem)] max-w-6xl flex-col px-4 pt-4 pb-8 sm:px-6">
       {/* Perfil e acesso rápido */}
-      <div className="glass flex items-center gap-3 rounded-2xl px-3 py-2">
-        <ClubBadge short="BFC" colors={{ primary: '#0b3b2e', secondary: '#10b981', tertiary: '#f59e0b', pattern: 'sash' }} size={26} highlight />
+      <div className="hub-topbar glass flex items-center gap-2 rounded-2xl px-3 py-2 sm:gap-3">
+        <ClubBadge short="BFC" colors={{ primary: '#0b3b2e', secondary: '#10b981', tertiary: '#f5a524', pattern: 'sash' }} size={28} highlight />
         <div className="min-w-0 flex-1">
-          <div className="truncate font-display text-sm font-bold tracking-widest text-gold">Área VIP · Camarote</div>
+          <div className="kicker truncate text-gold">Área VIP · Camarote</div>
           <div className="flex items-center gap-1.5 truncate text-[11px] text-muted">
             <HardDrive size={11} aria-hidden="true" />
             {saves > 0 ? `${saves} carreira${saves > 1 ? 's' : ''} salva${saves > 1 ? 's' : ''} no navegador` : 'Nenhuma carreira salva'}
@@ -117,11 +144,11 @@ export function Hub() {
           type="button"
           onClick={toggleSound}
           aria-label={soundEnabled ? 'Desligar som' : 'Ligar som'}
-          className="rounded-xl border border-white/10 p-2 text-muted transition hover:text-white"
+          className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 text-muted transition hover:border-white/20 hover:text-white"
         >
           {soundEnabled ? <Volume2 size={16} /> : <VolumeX size={16} />}
         </button>
-        <a href="#save" className="hidden rounded-xl border border-white/10 px-3 py-2 text-xs text-muted transition hover:text-white sm:block">
+        <a href="#save" className="hidden h-10 items-center rounded-xl border border-white/10 px-3 text-xs font-medium text-muted transition hover:border-white/20 hover:text-white sm:flex">
           Saves
         </a>
         <button
@@ -129,28 +156,52 @@ export function Hub() {
           onClick={lockAccess}
           aria-label="Sair da área VIP"
           title="Sair da área VIP (o progresso fica salvo)"
-          className="rounded-xl border border-white/10 p-2 text-muted transition hover:border-crisis/50 hover:text-crisis"
+          className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 text-muted transition hover:border-crisis/50 hover:text-crisis"
         >
           <LogOut size={16} />
         </button>
       </div>
 
-      <header className="animate-fade-up mt-8 text-center sm:mt-12">
-        <div className="mx-auto mb-4 inline-flex items-center gap-2 rounded-full border border-gold/30 bg-gold/10 px-3 py-1 font-display text-xs font-bold tracking-[0.25em] text-gold uppercase">
-          <Trophy size={12} aria-hidden="true" /> Temporada 2026 · Acesso restrito
+      <header className="relative mt-10 text-center sm:mt-16">
+        {/* Refletor atrás da marca */}
+        <div
+          className="pointer-events-none absolute top-1/2 left-1/2 -z-10 h-64 w-[min(90vw,52rem)] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(closest-side,rgb(16_185_129/0.16),transparent)] blur-2xl"
+          aria-hidden="true"
+        />
+        <div className="hub-kicker mx-auto mb-5 inline-flex items-center gap-2 rounded-full border border-gold/30 bg-gold/10 px-3.5 py-1.5 text-gold">
+          <span className="relative flex h-1.5 w-1.5" aria-hidden="true">
+            <span className="absolute inset-0 animate-ping rounded-full bg-gold/70 motion-reduce:hidden" />
+            <span className="relative h-1.5 w-1.5 rounded-full bg-gold" />
+          </span>
+          <Trophy size={12} aria-hidden="true" />
+          <span className="kicker">Temporada 2026 · Acesso restrito</span>
         </div>
-        <h1 className="font-display text-[3.4rem] leading-[0.85] font-bold tracking-tight drop-shadow-[0_4px_30px_rgb(16_185_129/0.25)] sm:text-8xl">
-          BASTIDORES <span className="bg-gradient-to-b from-emerald-300 to-money bg-clip-text text-transparent">FC</span>
+        <h1 className="drop-shadow-[0_6px_40px_rgb(16_185_129/0.22)]">
+          <Wordmark />
         </h1>
-        <p className="mx-auto mt-3 max-w-md text-sm text-muted sm:text-base">
-          O que acontece longe das câmeras decide o campeonato. Escolha de que lado do poder você vai jogar.
-        </p>
-        <p className="mx-auto mt-4 max-w-2xl rounded-2xl border border-white/5 bg-black/20 px-4 py-2 text-[11px] leading-relaxed text-muted italic">
-          {FICTION_DISCLAIMER}
-        </p>
+        <div className="hub-lede">
+          <p className="mx-auto mt-5 max-w-lg text-[15px] leading-relaxed text-zinc-300 sm:text-lg">
+            O que acontece longe das câmeras decide o campeonato. Escolha de que lado do poder você vai jogar.
+          </p>
+          <div className="rule-gold mx-auto mt-6 w-40" aria-hidden="true" />
+        </div>
+
+        <dl className="mx-auto mt-6 grid max-w-md grid-cols-3 gap-2">
+          {stats.map((s) => (
+            <div key={s.label} className="hub-stat glass rounded-2xl px-3 py-2.5">
+              <dt className="kicker text-[0.62rem] text-faint">{s.label}</dt>
+              <dd className="mt-0.5 font-display text-2xl leading-none font-extrabold text-white tabular-nums">{s.value}</dd>
+            </div>
+          ))}
+        </dl>
       </header>
 
-      <main className="mt-10 grid flex-1 gap-4 sm:grid-cols-2">
+      <div className="mt-12 mb-4 flex items-end justify-between gap-3">
+        <h2 className="font-display text-2xl font-extrabold tracking-wide sm:text-3xl">Escolha seu lado</h2>
+        <span className="kicker hidden text-faint sm:block">{GAME_MODES.length} modos de jogo</span>
+      </div>
+
+      <main className="grid flex-1 gap-4 sm:grid-cols-2 sm:gap-5">
         {GAME_MODES.map((mode, index) => (
           <ModeCard
             key={mode.id}
@@ -162,10 +213,12 @@ export function Hub() {
         ))}
       </main>
 
-      <div id="save" className="mt-6 scroll-mt-4 space-y-4">
+      <div id="save" className="mt-8 scroll-mt-4 space-y-4">
         <Achievements />
         <SaveControls />
       </div>
+
+      <p className="mx-auto mt-8 max-w-2xl text-center text-[11px] leading-relaxed text-faint italic">{FICTION_DISCLAIMER}</p>
 
 
       <LockedPreviewModal mode={previewModeId ? getModeById(previewModeId) : null} onClose={closePreview} />
