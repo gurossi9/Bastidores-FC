@@ -5,7 +5,6 @@ import { Wordmark } from '../shared/Wordmark'
 import { CloudSyncBadge } from '../auth/CloudSyncBadge'
 import { HelpButton } from '../tutorial/HelpButton'
 import { lockAccess } from '../shared/AccessGate'
-import { FICTION_DISCLAIMER } from '../../data/legal/texts'
 import { useAuthStore } from '../../stores/authStore'
 import { ClubBadge } from '../ui/ClubBadge'
 import { NewsTicker, type TickerItem } from '../ui/NewsTicker'
@@ -118,7 +117,8 @@ export function Hub() {
         .from('.wm-badge', { scale: 0.4, rotate: -12, autoAlpha: 0, duration: 0.7, ease: 'back.out(2)' }, 0.55)
         .from('.hub-lede > *', { y: 12, autoAlpha: 0, duration: 0.6, stagger: 0.08 }, 0.6)
         .from('.hub-stat', { y: 14, autoAlpha: 0, duration: 0.5, stagger: 0.06 }, 0.75)
-        .from('.mode-card', { y: 28, autoAlpha: 0, scale: 0.97, duration: 0.8, stagger: { each: 0.08, grid: 'auto', from: 'start' } }, 0.8)
+        // clearProps devolve o transform ao CSS no fim, para o hover do card voltar a funcionar.
+        .from('.mode-card', { y: 28, autoAlpha: 0, scale: 0.97, duration: 0.8, stagger: 0.08, clearProps: 'transform,opacity,visibility' }, 0.8)
     },
     { scope: rootRef },
   )
@@ -217,8 +217,6 @@ export function Hub() {
         <Achievements />
         <SaveControls />
       </div>
-
-      <p className="mx-auto mt-8 max-w-2xl text-center text-[11px] leading-relaxed text-faint italic">{FICTION_DISCLAIMER}</p>
 
 
       <LockedPreviewModal mode={previewModeId ? getModeById(previewModeId) : null} onClose={closePreview} />

@@ -66,10 +66,9 @@ function ModeArt({ accent, locked }: { accent: AccentColor; locked: boolean }) {
   )
 }
 
-export function ModeCard({ mode, status, index, onSelect }: ModeCardProps) {
+export function ModeCard({ mode, status, onSelect }: ModeCardProps) {
   const a = ACCENTS[mode.accent]
   const locked = mode.availability === 'locked'
-  const number = String(index + 1).padStart(2, '0')
 
   return (
     <button
@@ -86,9 +85,6 @@ export function ModeCard({ mode, status, index, onSelect }: ModeCardProps) {
         <ModeArt accent={mode.accent} locked={locked} />
         <div className="absolute inset-0 bg-gradient-to-t from-surface-1/90 via-transparent to-transparent" aria-hidden="true" />
 
-        <span className="absolute top-3 left-4 font-display text-xs font-bold tracking-[0.3em] text-white/50" aria-hidden="true">
-          MODO {number}
-        </span>
         <span
           className={`absolute top-3 right-3 flex items-center gap-1 rounded-full border bg-black/60 px-2.5 py-1 font-display text-[11px] font-bold tracking-[0.18em] uppercase backdrop-blur-sm ${
             locked ? 'border-white/10 text-muted' : `${a.border} ${a.text}`
