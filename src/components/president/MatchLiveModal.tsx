@@ -4,7 +4,9 @@ import { useEffect, useState } from 'react'
 import { MAX_SUBS, MENTALITIES, statsOf, type Mentality } from '../../lib/matchEngine'
 import { getDivision } from '../../data/president/divisions'
 import { LiveMatchHUD } from '../ui/LiveMatchHUD'
-import { usePresidentStore } from '../../stores/presidentStore'
+import { pickLiveDecision, type LiveDecision } from '../../data/president/liveDecisions'
+import { LiveDecisionCard } from './LiveDecisionCard'
+import { usePresidentStore, userNextMatch } from '../../stores/presidentStore'
 import { notify } from '../../stores/toastStore'
 import { Modal } from '../shared/Modal'
 import { ActionButton } from '../shared/ui'
@@ -55,6 +57,10 @@ export function MatchLiveModal() {
   const profile = usePresidentStore((s) => s.profile)
   const rivals = usePresidentStore((s) => s.rivals)
   const division = usePresidentStore((s) => s.division)
+  const phase = usePresidentStore((s) => s.phase)
+  const estadual = usePresidentStore((s) => s.estadual)
+  const fixtures = usePresidentStore((s) => s.fixtures)
+  const round = usePresidentStore((s) => s.round)
   const advance = usePresidentStore((s) => s.liveAdvance)
   const resume = usePresidentStore((s) => s.liveResume)
   const setMentality = usePresidentStore((s) => s.liveMentality)
@@ -64,8 +70,23 @@ export function MatchLiveModal() {
   const [paused, setPaused] = useState(false)
   const [speed, setSpeed] = useState(1)
   const [outId, setOutId] = useState<string | null>(null)
+  const liveDecision = usePresidentStore((s) => s.liveDecision)
+  const [decision, setDecision] = useState<LiveDecision | null>(null)
+  const [used, setUsed] = useState<string[]>([])
 
-  const running = match !== null && !paused && (match.status === 'first' || match.status === 'second')
+  const running = match !== null && !paused && !decision && (match.status === 'first' || match.status === 'second')
+
+  // Decisões rápidas: até duas por jogo, sorteadas minuto a minuto.
+  const minute = match?.minute ?? 0
+  useEffect(() => {
+    if (!match || decision || used.length >= 2 || (match.status !== 'first' && match.status !== 'second')) return
+    if (Math.random() > 0.045) return
+    const d = pickLiveDecision(match.minute, match.scoreUser, match.scoreOpp, used)
+    if (d) {
+      setDecision(d)
+      setUsed((u) => [...u, d.id])
+    }
+  }, [minute]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!running) return
@@ -79,7 +100,8 @@ export function MatchLiveModal() {
   const finished = match.status === 'finished'
   const half = match.status === 'halftime'
   const userCrest = <ClubCrest short={profile.clubShort} colors={profile.colors} size={40} />
-  const oppRival = rivals.find((r) => r.id === match.opponentId)
+  const oppRival = rivals.find((r) => r.id === match.opponentId) ?? estadual?.clubs.find((c) => c.id === match.opponentId)
+  const next = userNextMatch({ phase, estadual, fixtures, round, rivals, division })
   const derbyLabel = derbyName(profile.realClubId, oppRival?.realId)
   const oppCrest = <RivalBadge short={match.opponentShort} color={oppRival?.color ?? '#3f3f46'} colors={oppRival?.colors} size={40} />
 
@@ -98,10 +120,20 @@ export function MatchLiveModal() {
             userShort={profile.clubShort}
             userBadge={userCrest}
             oppBadge={oppCrest}
-            competition={`${getDivision(division).short} · Rodada ${match.round} · ${match.home ? 'em casa' : 'fora'}`}
+            competition={`${next?.competition === 'estadual' ? next.title.replace('Campeonato ', '') : getDivision(division).short} · ${next?.label ?? `Rodada ${match.round}`} · ${match.home ? 'em casa' : 'fora'}`}
             scorerName={name}
           />
         </div>
+
+        {decision && !finished ? (
+          <LiveDecisionCard
+            decision={decision}
+            onChoose={(o) => {
+              liveDecision(o.effect)
+              setDecision(null)
+            }}
+          />
+        ) : null}
 
         <MatchStatsBar stats={statsOf(match)} short={profile.clubShort} oppShort={match.opponentShort} />
 

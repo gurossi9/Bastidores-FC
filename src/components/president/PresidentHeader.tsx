@@ -4,6 +4,7 @@ import { ArrowLeft, Landmark, Megaphone, PiggyBank, Siren, Users, Zap } from 'lu
 import { getDivision, IMPEACHMENT_THRESHOLD, ROUNDS_PER_SEASON } from '../../data/president/divisions'
 import { formatCompactMoney, formatMoney } from '../../lib/format'
 import { usePresidentStore } from '../../stores/presidentStore'
+import { formatDay } from '../../lib/calendar'
 import { StatBar } from '../ui/StatBar'
 import { ClubCrest } from './ClubCrest'
 
@@ -13,6 +14,9 @@ export function PresidentHeader({ onBack }: { onBack: () => void }) {
   const division = usePresidentStore((s) => s.division)
   const season = usePresidentStore((s) => s.season)
   const round = usePresidentStore((s) => s.round)
+  const phase = usePresidentStore((s) => s.phase)
+  const estadual = usePresidentStore((s) => s.estadual)
+  const day = usePresidentStore((s) => s.day)
   if (!profile) return null
   const danger = res.approval < IMPEACHMENT_THRESHOLD + 10
 
@@ -32,7 +36,7 @@ export function PresidentHeader({ onBack }: { onBack: () => void }) {
           <div className="min-w-0 flex-1">
             <div className="truncate font-display text-xl leading-none font-bold tracking-wide text-gold">{profile.clubName}</div>
             <div className="truncate text-[11px] text-muted">
-              {getDivision(division).short} · Temporada {season} · Rodada {Math.min(round, ROUNDS_PER_SEASON)}/{ROUNDS_PER_SEASON}
+              {formatDay(season, day)} · {phase === 'estadual' && estadual ? estadual.name : `${getDivision(division).short} · Rodada ${Math.min(round, ROUNDS_PER_SEASON)}/${ROUNDS_PER_SEASON}`} · T{season}
             </div>
           </div>
           <HelpButton />

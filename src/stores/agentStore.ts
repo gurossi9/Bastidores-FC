@@ -126,6 +126,8 @@ interface AgentState extends AgentPersistedState {
   signPlayer: (playerId: string, share: number) => OpResult
   dismissScouted: (playerId: string) => void
   trainPlayer: (playerId: string) => OpResult
+  /** Resultado de um jogo assistido do atleta: nota mexe em forma, moral e hype. */
+  applyWatchedMatch: (playerId: string, rating: number, goals: number, assists: number, won: boolean) => OpResult
   startTalks: (playerId: string) => OpResult
   applyContract: (playerId: string, values: Record<string, number>) => OpResult
   negotiationFailed: (playerId: string, status: NegotiationStatus) => void
@@ -142,6 +144,10 @@ interface AgentState extends AgentPersistedState {
   hireStaff: (staffId: string) => OpResult
   fireStaff: (staffId: string) => OpResult
   launderManually: () => OpResult
+  /** Lavagem manual por maço: arrasta para uma empresa de fachada (taxa dela, risco por concentração) ou para a mala do doleiro. */
+  launderBundle: (targetId: string) => OpResult & { risk?: number }
+  /** Carga recente por destino (não salva): concentração demais numa empresa chama a atenção. */
+  launderLoads: Record<string, { amount: number; at: number }>
   payLawyers: () => OpResult
 }
 
@@ -722,6 +728,20 @@ export const useAgentStore = create<AgentState>()(
 
       dismissScouted: (playerId) => set((s) => ({ scouted: s.scouted.filter((sp) => sp.player.id !== playerId) })),
 
+      applyWatchedMatch: (playerId, rating, goals, assists, won) => {
+        const s = get()
+        const player = s.roster.find((p) => p.id === playerId)
+        if (!player) return fail('Atleta não encontrado.')
+        const delta = rating - 6.5
+        const hype = clamp(player.hype + delta * 4 + goals * 4 + assists * 2, 0, 100)
+        const morale = clamp(player.morale + delta * 5 + (won ? 3 : -2), 0, 100)
+        set({
+          roster: s.roster.map((p) => (p.id === playerId ? { ...p, hype, morale, form: updateForm(p.form, rating) } : p)),
+        })
+        const tone = rating >= 7.5 ? 'brilhou' : rating >= 6.5 ? 'foi bem' : rating >= 5.5 ? 'passou em branco' : 'foi mal'
+        return { ok: rating >= 6, message: `${player.nickname} ${tone} (nota ${rating.toFixed(1)}). Hype ${Math.round(hype)}, moral ${Math.round(morale)}.` }
+      },
+
       trainPlayer: (playerId) => {
         const s = get()
         const player = s.roster.find((p) => p.id === playerId)
@@ -1131,6 +1151,47 @@ export const useAgentStore = create<AgentState>()(
         return { ok: true, message: 'Contrato encerrado.' }
       },
 
+      launderLoads: {},
+
+      launderBundle: (targetId) => {
+        const s = get()
+        if (s.resources.dirtyCash < 100) return fail('Pouco Caixa 2 para esquentar.')
+        if (s.suspendedUntil) return fail('Contas bloqueadas durante a suspensão.')
+        const attrs = effectiveAttributes(s.attributes, s.items, s.staff)
+        const now = Date.now()
+        const amount = Math.min(s.resources.dirtyCash, Math.max(200, Math.round(s.resources.dirtyCash * 0.25)))
+        let fee = MANUAL_LAUNDER_FEE
+        let risk = MANUAL_LAUNDER_RISK * 0.35
+        let place = 'a mala do doleiro'
+        const prev = s.launderLoads[targetId]
+        // A carga se dissipa pela metade a cada 2 minutos.
+        const carried = prev ? prev.amount * Math.pow(0.5, (now - prev.at) / 120000) : 0
+        const load = carried + amount
+        if (targetId !== 'mala') {
+          const def = getBusiness(targetId)
+          const level = s.businesses[targetId] ?? 0
+          if (!def || level <= 0) return fail('Essa empresa ainda não existe no papel.')
+          const capacity = Math.max(1, def.launderPerMin * level * 4)
+          const concentration = load / capacity
+          fee = def.launderFee * 0.8
+          risk = Math.min(10, Math.max(0, concentration - 1) * 3)
+          place = def.name
+        }
+        risk = risk * riskReduction(attrs.frieza)
+        const clean = Math.round(amount * (1 - fee))
+        set({
+          launderLoads: { ...s.launderLoads, [targetId]: { amount: load, at: now } },
+          resources: {
+            ...s.resources,
+            dirtyCash: s.resources.dirtyCash - amount,
+            cleanCash: s.resources.cleanCash + clean,
+            risk: clamp(s.resources.risk + risk, 0, 100),
+          },
+          stats: { ...s.stats, totalLaundered: s.stats.totalLaundered + clean },
+        })
+        const warn = risk >= 3 ? ' Movimentação estranha: o banco começou a perguntar.' : ''
+        return { ok: true, message: `${formatMoney(clean)} saíram limpos por ${place}.${warn}`, risk }
+      },
       launderManually: () => {
         const s = get()
         if (s.resources.dirtyCash < 100) return fail('Pouco Caixa 2 para esquentar.')

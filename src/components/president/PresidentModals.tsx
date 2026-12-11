@@ -21,7 +21,7 @@ export function MatchReportModal() {
   return (
     <Modal open title="Fim de jogo" onClose={dismiss}>
       <div className="p-6">
-        <div className="text-[11px] font-semibold tracking-widest text-muted uppercase">Rodada {report.round} · fim de jogo</div>
+        <div className="text-[11px] font-semibold tracking-widest text-muted uppercase">{report.competition === 'estadual' ? 'Estadual' : `Rodada ${report.round}`} · fim de jogo</div>
         <div className={`mt-2 font-display text-5xl tracking-wide ${color}`}>
           {result === 'W' ? 'Vitória!' : result === 'D' ? 'Empate' : 'Derrota'}
         </div>

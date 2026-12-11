@@ -75,7 +75,21 @@ import {
   MIN_SQUAD,
   transferValue,
 } from '../data/president/squadPool'
-import { buildRealSquad, realMarketPlayers } from '../lib/realSquad'
+import { buildRealSquad, realMarketPlayers, realToSquadPlayer } from '../lib/realSquad'
+import { getRealPlayer } from '../data/realPlayers'
+import type { LiveDecisionEffect } from '../data/president/liveDecisions'
+import { COUNCIL_AGENDAS, COUNCIL_COOLDOWN_KEY, COUNCIL_COOLDOWN_ROUNDS, LOBBY, type LobbyKind } from '../data/president/council'
+import { leagueDay, SEASON_END_DAY, SEASON_START_DAY } from '../lib/calendar'
+import {
+  buildEstadual,
+  estadualClub,
+  estadualClubName,
+  estadualStrength,
+  finishEstadualWithoutUser,
+  playEstadualDay,
+  userEstadualMatch,
+  type EstadualDayResult,
+} from '../lib/estadual'
 import { clamp, formatMoney } from '../lib/format'
 import {
   applyResult,
@@ -98,6 +112,7 @@ import {
   sortTable,
   teamStrength,
   ticketPrice,
+  TRANSFER_WINDOWS,
   USER_CLUB_ID,
   wagesPerRound,
 } from '../lib/presidentEngine'
@@ -117,6 +132,8 @@ import type {
   CupId,
   CupResult,
   CupState,
+  EstadualState,
+  SeasonPhase,
   PendingSchemes,
   MatchReport,
   PresidentNews,
@@ -206,6 +223,11 @@ export interface PresidentPersistedState {
   stats: PresidentStats
   gameOver: GameOverReason | null
   seasonSummary: SeasonSummary | null
+  /** Estadual abre a temporada; depois o Brasileiro. */
+  phase: SeasonPhase
+  estadual: EstadualState | null
+  /** Dia do calendário (0 = 1º de janeiro do ano da temporada). */
+  day: number
 }
 
 interface PresidentState extends PresidentPersistedState {
@@ -216,10 +238,18 @@ interface PresidentState extends PresidentPersistedState {
   resetCareer: () => void
   hydratePresident: (data: PresidentPersistedState) => void
   playRound: (forced?: ForcedResult) => OpResult
+  /** Avança o calendário: joga (simulando) todos os seus jogos até o dia alvo. */
+  simulateDays: (days: number) => SimulationResult
+  /** Simula até um marco: próximo jogo, fim do Estadual, próxima janela, fim do turno ou da temporada. */
+  simulateUntil: (target: SimTarget) => SimulationResult
+  /** Põe um jogador real de qualquer clube na sua lista do mercado para negociar. */
+  scoutRealPlayer: (realId: string) => OpResult & { playerId?: string }
   startLiveMatch: () => OpResult
   liveAdvance: (minutes: number) => void
   liveResume: () => void
   liveMentality: (mentality: Mentality) => void
+  /** Decisão rápida no meio do jogo (VAR, bicho, retranca…). */
+  liveDecision: (effect: LiveDecisionEffect) => void
   liveSubstitute: (outId: string, inId: string) => void
   liveSimulateToEnd: () => void
   finishLiveMatch: () => OpResult
@@ -235,6 +265,10 @@ interface PresidentState extends PresidentPersistedState {
   hireCoach: (coachId: string) => OpResult
   setBonusLevel: (level: BonusLevel) => void
   doPolitics: (actionId: string) => OpResult
+  /** Paga o custo de convencer um conselheiro (energia, bolso, PF, pressão). */
+  councilLobby: (kind: LobbyKind) => OpResult
+  /** Encerra a votação da pauta: aplica o resultado e trava o conselho por algumas rodadas. */
+  councilVote: (agendaId: string, yes: number, total: number) => OpResult
   resolveCrisis: (crisisUid: string, optionIndex: number) => OpResult
   upgradeStadium: () => OpResult
   upgradeCT: () => OpResult
@@ -354,6 +388,9 @@ const blankState = (): PresidentPersistedState => ({
   stats: emptyStats(),
   gameOver: null,
   seasonSummary: null,
+  phase: 'liga',
+  estadual: null,
+  day: SEASON_START_DAY,
 })
 
 export const PRESIDENT_DEFAULTS: PresidentPersistedState = blankState()
@@ -423,9 +460,28 @@ export const sanitizePresident = (raw: unknown): PresidentPersistedState => {
   // Save anterior às copas nacionais: entra nas que ainda não começaram nesta temporada.
   if (data.cups === undefined) {
     const round = finiteOr(data.round, 1)
-    if (round <= CUPS.estadual.rounds[0]!) cups.estadual = newCupState()
     if (round <= CUPS['copa-do-brasil'].rounds[0]!) cups['copa-do-brasil'] = newCupState()
   }
+  // Estadual (Ciclo 27): saves anteriores seguem direto no Brasileiro; o Estadual entra na próxima temporada.
+  const rawEstadual = data.estadual as Partial<EstadualState> | null | undefined
+  const estadual: EstadualState | null =
+    rawEstadual && typeof rawEstadual === 'object' && Array.isArray(rawEstadual.clubs) && Array.isArray(rawEstadual.fixtures)
+      ? {
+          state: String(rawEstadual.state ?? 'SP'),
+          name: String(rawEstadual.name ?? 'Campeonato Estadual'),
+          clubs: arrayOr(rawEstadual.clubs),
+          fixtures: arrayOr(rawEstadual.fixtures),
+          table: arrayOr(rawEstadual.table),
+          matchday: intInRange(rawEstadual.matchday, 1, 30, 1),
+          stage: (['grupos', 'semi', 'final', 'encerrado'] as const).includes(rawEstadual.stage as EstadualState['stage'])
+            ? (rawEstadual.stage as EstadualState['stage'])
+            : 'encerrado',
+          knockout: arrayOr(rawEstadual.knockout),
+          champion: typeof rawEstadual.champion === 'string' ? rawEstadual.champion : null,
+          userEliminated: Boolean(rawEstadual.userEliminated),
+        }
+      : null
+  const phase: SeasonPhase = data.phase === 'estadual' && estadual && estadual.stage !== 'encerrado' ? 'estadual' : 'liga'
   const rawProfile = data.profile as PresidentProfile
   return {
     ...base,
@@ -472,6 +528,9 @@ export const sanitizePresident = (raw: unknown): PresidentPersistedState => {
     justiceLevel: intInRange(data.justiceLevel, 0, 3, 0),
     schemesBlockedUntil: intInRange(data.schemesBlockedUntil, 0, 1e7, 0),
     gameOver: data.gameOver === 'impeachment' || data.gameOver === 'saf' || data.gameOver === 'prisao' ? data.gameOver : null,
+    phase,
+    estadual,
+    day: intInRange(data.day, 0, 366, phase === 'estadual' ? SEASON_START_DAY : leagueDay(Math.max(1, finiteOr(data.round, 1) - 1))),
   }
 }
 
@@ -492,7 +551,82 @@ const crimeClubRef = (s: PresidentPersistedState): string =>
   s.profile?.realClubId ? `o time presidido por ${s.profile.presidentName}` : `o ${s.profile?.clubName ?? 'clube'}`
 
 const clubName = (s: PresidentPersistedState, id: string): string =>
-  id === USER_CLUB_ID ? (s.profile?.clubName ?? 'Seu clube') : (s.rivals.find((r) => r.id === id)?.name ?? id)
+  id === USER_CLUB_ID
+    ? (s.profile?.clubName ?? 'Seu clube')
+    : (s.rivals.find((r) => r.id === id)?.name ?? s.estadual?.clubs.find((c) => c.id === id)?.name ?? id)
+
+/** Datas do Estadual valem metade de uma rodada do Brasileiro em custos fixos e receitas recorrentes. */
+const ESTADUAL_PERIOD = 0.5
+
+export interface NextMatchInfo {
+  competition: 'estadual' | 'liga'
+  /** Nome da competição para a tela. */
+  title: string
+  /** "3ª rodada", "Semifinal", "Rodada 7"… */
+  label: string
+  opponentId: string
+  opponent: RivalClub | undefined
+  home: boolean
+  derby: boolean
+  /** Força do adversário neste jogo (com time misto dos grandes nos grupos do Estadual). */
+  strength: number
+  day: number
+  bigGame: boolean
+}
+
+/** Próximo jogo do seu clube (Estadual na abertura da temporada, depois o Brasileiro). */
+export const userNextMatch = (
+  s: Pick<PresidentPersistedState, 'phase' | 'estadual' | 'fixtures' | 'round' | 'rivals' | 'division'>,
+): NextMatchInfo | null => {
+  if (s.phase === 'estadual' && s.estadual) {
+    const m = userEstadualMatch(s.estadual)
+    if (m) {
+      const opponent = estadualClub(s.estadual, m.opponentId)
+      return {
+        competition: 'estadual',
+        title: s.estadual.name,
+        label: m.label,
+        opponentId: m.opponentId,
+        opponent,
+        home: m.home,
+        derby: Boolean(opponent?.derby),
+        strength: estadualStrength(s.estadual, m.opponentId),
+        day: m.day,
+        bigGame: m.stage === 'final' || Boolean(opponent?.derby),
+      }
+    }
+  }
+  const f = s.fixtures.find((x) => x.round === s.round && (x.home === USER_CLUB_ID || x.away === USER_CLUB_ID))
+  if (!f) return null
+  const opponentId = f.home === USER_CLUB_ID ? f.away : f.home
+  const opponent = s.rivals.find((r) => r.id === opponentId)
+  const derby = isDerby(s.rivals, opponentId)
+  return {
+    competition: 'liga',
+    title: getDivision(s.division).name,
+    label: `Rodada ${s.round}`,
+    opponentId,
+    opponent,
+    home: f.home === USER_CLUB_ID,
+    derby,
+    strength: opponent?.strength ?? 50,
+    day: leagueDay(s.round),
+    bigGame: derby,
+  }
+}
+
+export type SimTarget = 'next' | 'estadual' | 'window' | 'turno' | 'season'
+
+export interface SimulationResult {
+  ok: boolean
+  message: string
+  played: number
+  wins: number
+  draws: number
+  losses: number
+  /** Motivo da parada antes do alvo (crise, fim de temporada…). */
+  stoppedBy: string | null
+}
 
 /** Aplica efeitos de crise/política nos recursos. */
 const applyEffects = (
@@ -536,10 +670,56 @@ const youthPlayer = (division: LeagueDivisionId): SquadPlayer => {
 }
 
 /** O jogo desta rodada é clássico? (pipoqueiros sentem, raçudos crescem) */
-const nextIsBigGame = (s: PresidentPersistedState): boolean => {
-  const f = s.fixtures.find((x) => x.round === s.round && (x.home === USER_CLUB_ID || x.away === USER_CLUB_ID))
-  if (!f) return false
-  return isDerby(s.rivals, f.home === USER_CLUB_ID ? f.away : f.home)
+const nextIsBigGame = (s: PresidentPersistedState): boolean => userNextMatch(s)?.bigGame ?? false
+
+/** Rodadas em que cada janela de transferências abre. */
+const TRANSFER_WINDOW_STARTS = TRANSFER_WINDOWS.map(([a]) => a)
+
+/**
+ * Simula jogos (sem partida ao vivo) até `done` devolver verdadeiro. Para antes se surgir crise,
+ * se a gestão acabar ou se a temporada fechar (o resumo precisa ser visto).
+ */
+const runSimulation = (
+  get: () => PresidentState,
+  done: (s: PresidentState, played: number) => boolean,
+): SimulationResult => {
+  const out: SimulationResult = { ok: true, message: '', played: 0, wins: 0, draws: 0, losses: 0, stoppedBy: null }
+  for (let guard = 0; guard < 80; guard++) {
+    const s = get()
+    if (done(s, out.played)) break
+    if (s.gameOver) {
+      out.stoppedBy = 'A gestão terminou.'
+      break
+    }
+    if (s.crises.length > 0) {
+      out.stoppedBy = 'Uma crise chegou ao gabinete.'
+      break
+    }
+    if (s.seasonSummary) {
+      out.stoppedBy = 'A temporada terminou.'
+      break
+    }
+    const r = s.playRound()
+    if (!r.ok) {
+      out.stoppedBy = r.message
+      break
+    }
+    out.played += 1
+    const rep = get().lastReport
+    if (rep) {
+      if (rep.goalsFor > rep.goalsAgainst) out.wins += 1
+      else if (rep.goalsFor === rep.goalsAgainst) out.draws += 1
+      else out.losses += 1
+    }
+  }
+  const after = get()
+  if (!out.stoppedBy && after.crises.length > 0) out.stoppedBy = 'Uma crise chegou ao gabinete.'
+  if (!out.stoppedBy && after.seasonSummary) out.stoppedBy = 'A temporada terminou.'
+  out.message =
+    out.played === 0
+      ? (out.stoppedBy ?? 'Nenhum jogo no período.')
+      : `${out.played} jogo(s): ${out.wins}V ${out.draws}E ${out.losses}D${out.stoppedBy ? ` · ${out.stoppedBy}` : ''}`
+  return out
 }
 
 const SCORER_WEIGHT: Record<string, number> = { ATA: 5, PNT: 4, MEI: 3, VOL: 1, LAT: 1, ZAG: 1, GOL: 0 }
@@ -586,6 +766,9 @@ export const usePresidentStore = create<PresidentState>()(
             fanBase: start.fanBase,
             market: [...generateMarket(start.division, 1, [], real.id), ...realMarketPlayers(start.division, 1, real.id)],
             cups: seasonCups(false),
+            phase: 'estadual',
+            estadual: buildEstadual(real.state, real.id, 1),
+            day: SEASON_START_DAY,
             resources: {
               ...base.resources,
               clubVault: start.clubVault,
@@ -620,6 +803,9 @@ export const usePresidentStore = create<PresidentState>()(
           debt: STARTING_DEBT,
           market: generateMarket('serie-d', 1, []),
           cups: seasonCups(false),
+          phase: 'estadual',
+          estadual: buildEstadual(null, null, 1),
+          day: SEASON_START_DAY,
           resources: {
             ...base.resources,
             personalWealth: keepWealth ?? base.resources.personalWealth,
@@ -674,11 +860,35 @@ export const usePresidentStore = create<PresidentState>()(
         const ref = s.refereeRounds > 0 ? REFEREE_EDGE : 0
         const ps = s.pendingSchemes
 
+        // ── Estadual: abre a temporada antes do Brasileiro (sem jogo seu pendente, passa direto para a liga)
+        const estadualMatch = s.phase === 'estadual' ? userEstadualMatch(s.estadual) : null
+        if (s.phase === 'estadual' && !estadualMatch) {
+          set({ phase: 'liga', estadual: s.estadual ? finishEstadualWithoutUser(s.estadual) : null })
+          return get().playRound(forced)
+        }
+        const isEstadual = estadualMatch !== null && s.estadual !== null
+        let estadual = s.estadual
+        let estadualDay: EstadualDayResult | null = null
+        if (isEstadual && s.estadual) {
+          const e = s.estadual
+          const m = estadualMatch
+          const oppStrength = estadualStrength(e, m.opponentId)
+          const schemeEdge = (ps.fixRound === round ? FIX_EDGE : 0) - (ps.betRound === round ? THROW_EDGE : 0)
+          const userEdge = strength.total - oppStrength + ref + schemeEdge
+          const [hg, ag] = simulateScore(m.home ? userEdge + HOME_ADVANTAGE : -userEdge + HOME_ADVANTAGE)
+          const gfE = forced ? forced.gf : m.home ? hg : ag
+          const gaE = forced ? forced.ga : m.home ? ag : hg
+          const userWonPenalties = chance(clamp(0.5 + (strength.total - oppStrength) * 0.01, 0.25, 0.75))
+          estadualDay = playEstadualDay(e, { gf: gfE, ga: gaE }, userWonPenalties)
+          estadual = estadualDay.estadual
+          if (estadual.userEliminated && estadual.stage !== 'encerrado') estadual = finishEstadualWithoutUser(estadual)
+        }
+
         // ── Rodada da liga
         let table = s.table
         let userFixture: Fixture | null = null
         const fixtures = s.fixtures.map((f) => {
-          if (f.round !== round) return f
+          if (isEstadual || f.round !== round) return f
           const strengthOf = (id: string) =>
             id === USER_CLUB_ID ? strength.total : (s.rivals.find((r) => r.id === id)?.strength ?? 50)
           let edge = strengthOf(f.home) - strengthOf(f.away) + HOME_ADVANTAGE
@@ -700,13 +910,31 @@ export const usePresidentStore = create<PresidentState>()(
           if (f.home === USER_CLUB_ID || f.away === USER_CLUB_ID) userFixture = played
           return played
         })
-        if (!userFixture) return fail('Calendário inválido.')
-        const uf = userFixture as Fixture
-        const home = uf.home === USER_CLUB_ID
-        const opponentId = home ? uf.away : uf.home
-        const gf = (home ? uf.homeGoals : uf.awayGoals) ?? 0
-        const ga = (home ? uf.awayGoals : uf.homeGoals) ?? 0
-        const derby = isDerby(s.rivals, opponentId)
+        let home: boolean
+        let opponentId: string
+        let gf: number
+        let ga: number
+        let derby: boolean
+        if (isEstadual && estadualMatch && s.estadual) {
+          home = estadualMatch.home
+          opponentId = estadualMatch.opponentId
+          const mine = estadualDay?.estadual
+          const played =
+            estadualMatch.stage === 'grupos'
+              ? mine?.fixtures.find((f) => f.round === s.estadual?.matchday && (f.home === USER_CLUB_ID || f.away === USER_CLUB_ID))
+              : mine?.knockout.find((t) => t.stage === estadualMatch.stage && (t.home === USER_CLUB_ID || t.away === USER_CLUB_ID))
+          gf = (home ? played?.homeGoals : played?.awayGoals) ?? 0
+          ga = (home ? played?.awayGoals : played?.homeGoals) ?? 0
+          derby = Boolean(estadualClub(s.estadual, opponentId)?.derby)
+        } else {
+          if (!userFixture) return fail('Calendário inválido.')
+          const uf = userFixture as Fixture
+          home = uf.home === USER_CLUB_ID
+          opponentId = home ? uf.away : uf.home
+          gf = (home ? uf.homeGoals : uf.awayGoals) ?? 0
+          ga = (home ? uf.awayGoals : uf.homeGoals) ?? 0
+          derby = isDerby(s.rivals, opponentId)
+        }
         const result: 'W' | 'D' | 'L' = gf > ga ? 'W' : gf === ga ? 'D' : 'L'
 
         const highlights: string[] = []
@@ -722,7 +950,10 @@ export const usePresidentStore = create<PresidentState>()(
         }
         if (ref > 0 && chance(0.5)) highlights.push('🟨 Arbitragem "caseira" ajudou em lances capitais')
         if (derby) {
-          const label = derbyName(s.profile.realClubId, s.rivals.find((r) => r.id === opponentId)?.realId)
+          const oppRealId = isEstadual
+            ? s.estadual?.clubs.find((c) => c.id === opponentId)?.realId
+            : s.rivals.find((r) => r.id === opponentId)?.realId
+          const label = derbyName(s.profile.realClubId, oppRealId)
           highlights.push(label ? `🔥 Clássico: ${label}` : '🔥 Clássico regional')
         }
 
@@ -731,9 +962,51 @@ export const usePresidentStore = create<PresidentState>()(
         let cupPrizes = 0
         const cupLines: string[] = []
         const cupTitles: CupId[] = []
+        // Estadual em andamento: prêmios por fase e título (as copas nacionais só começam no Brasileiro).
+        const estadualTitle = Boolean(estadualDay?.userChampion)
+        if (isEstadual && estadualDay && s.estadual) {
+          const e = estadualDay.estadual
+          const name = s.estadual.name
+          const scaled = (i: number) => (CUPS.estadual.prizes[i] ?? 0) * DIVISION_SCALE[s.division]
+          if (s.estadual.stage === 'grupos' && e.stage === 'semi') {
+            if (e.userEliminated) {
+              cupLines.push(`🏆 ${name}: fora do G4, eliminado na fase de grupos`)
+              news.push(makeNews(ctx, `${name}: ${s.profile.clubName} fica fora da semifinal e o Estadual acaba em fevereiro.`, 'bad'))
+            } else {
+              cupPrizes += scaled(0)
+              cupLines.push(`🏆 ${name}: classificado para a semifinal (+${formatMoney(scaled(0))})`)
+              news.push(makeNews(ctx, `${name}: ${s.profile.clubName} garante vaga na semifinal.`, 'good'))
+            }
+          } else if (estadualDay.userAdvanced === true && !estadualDay.userChampion) {
+            cupPrizes += scaled(1)
+            cupLines.push(`🏆 ${name}: na final${estadualDay.penalties ? ' (nos pênaltis)' : ''} (+${formatMoney(scaled(1))})`)
+            news.push(makeNews(ctx, `${name}: ${s.profile.clubName} vence a semifinal${estadualDay.penalties ? ' nos pênaltis' : ''} e vai à final.`, 'good'))
+          } else if (estadualDay.userChampion) {
+            cupPrizes += scaled(2)
+            cupLines.push(`🏆 CAMPEÃO ESTADUAL${estadualDay.penalties ? ' nos pênaltis' : ''}! (+${formatMoney(scaled(2))})`)
+            news.push(makeNews(ctx, `É CAMPEÃO! ${s.profile.clubName} conquista o ${name}!`, 'good'))
+          } else if (estadualDay.eliminatedNow) {
+            const lostFinal = s.estadual.stage === 'final'
+            cupLines.push(`🏆 ${name}: ${lostFinal ? 'vice-campeão' : 'eliminado na semifinal'}${estadualDay.penalties ? ' nos pênaltis' : ''}`)
+            news.push(
+              makeNews(
+                ctx,
+                lostFinal
+                  ? `${name}: ${s.profile.clubName} perde a final${estadualDay.penalties ? ' nos pênaltis' : ''} e fica com o vice.`
+                  : `${name}: ${s.profile.clubName} cai na semifinal${estadualDay.penalties ? ', nos pênaltis' : ''}.`,
+                'bad',
+              ),
+            )
+          }
+          if (estadual && estadual.stage === 'encerrado' && !estadualDay.userChampion) {
+            const champ = estadualClubName(estadual, estadual.champion) ?? 'outro clube'
+            news.push(makeNews(ctx, `${name}: ${champ} é o campeão estadual. Começa o Brasileiro.`, 'neutral'))
+          }
+        }
         for (const id of CUP_ORDER) {
           const cup = cups[id]
           const def = CUPS[id]
+          if (isEstadual) break
           if (!cup || !cup.active || cup.eliminated || cup.champion) continue
           if (def.rounds[cup.stageIndex] !== round) continue
           const stage = def.stages[cup.stageIndex] ?? ''
@@ -801,15 +1074,18 @@ export const usePresidentStore = create<PresidentState>()(
             })
           : 0
         const sponsor = s.sponsorId && s.sponsorRoundsLeft > 0 ? getSponsor(s.sponsorId) : undefined
+        // Datas do Estadual são curtas (jan–fev): custos fixos, TV e sócios contam pela metade.
+        const period = isEstadual ? ESTADUAL_PERIOD : 1
+        const fixed = (v: number) => Math.round(v * period)
         const finance: RoundFinance = {
           round,
-          tickets: attendance * ticketPrice(s.division),
-          members: membershipRevenuePerRound(s.fanBase, s.membershipLevel, s.resources.approval),
-          tv: rules.tvPerRound,
-          sponsor: sponsor?.perRound ?? 0,
-          wages: wagesPerRound(s.squad, s.coachId),
-          maintenance: at(STADIUM_LEVELS, s.stadiumLevel).maintenance + at(TRAINING_CENTER_LEVELS, s.ctLevel).maintenance,
-          interest: Math.round(s.debt * s.debtInterest),
+          tickets: Math.round(attendance * ticketPrice(s.division) * (isEstadual ? 0.7 : 1)),
+          members: fixed(membershipRevenuePerRound(s.fanBase, s.membershipLevel, s.resources.approval)),
+          tv: fixed(rules.tvPerRound * (isEstadual ? 0.5 : 1)),
+          sponsor: fixed(sponsor?.perRound ?? 0),
+          wages: fixed(wagesPerRound(s.squad, s.coachId)),
+          maintenance: fixed(at(STADIUM_LEVELS, s.stadiumLevel).maintenance + at(TRAINING_CENTER_LEVELS, s.ctLevel).maintenance),
+          interest: fixed(s.debt * s.debtInterest),
           bonuses: result === 'W' ? s.bonusLevel * BONUS_BASE[s.division] * 11 : 0,
           other: cupPrizes,
           net: 0,
@@ -854,6 +1130,11 @@ export const usePresidentStore = create<PresidentState>()(
           if (id === 'copa-do-brasil') stats.copasDoBrasil += 1
           if (id === 'estadual') stats.estaduais += 1
           res.approval += CUPS[id].titleApproval
+          moraleDelta += 12
+        }
+        if (estadualTitle) {
+          stats.estaduais += 1
+          res.approval += CUPS.estadual.titleApproval
           moraleDelta += 12
         }
 
@@ -1011,7 +1292,9 @@ export const usePresidentStore = create<PresidentState>()(
         }
         if (late && res.clubVault < -wagesPerRound(squad, s.coachId)) addCrisis(pickCrisis('salary-late', tier, crises))
         if (losingStreak >= 3 && losingStreak % 3 === 0) addCrisis(pickCrisis('losing-streak', tier, crises))
-        const nextFixture = fixtures.find((f) => f.round === round + 1 && (f.home === USER_CLUB_ID || f.away === USER_CLUB_ID))
+        const nextFixture = isEstadual
+          ? undefined
+          : fixtures.find((f) => f.round === round + 1 && (f.home === USER_CLUB_ID || f.away === USER_CLUB_ID))
         if (nextFixture && isDerby(s.rivals, nextFixture.home === USER_CLUB_ID ? nextFixture.away : nextFixture.home) && chance(0.4)) {
           addCrisis(pickCrisis('derby', tier, crises))
         }
@@ -1021,7 +1304,7 @@ export const usePresidentStore = create<PresidentState>()(
           safOfferedSeason = s.season
           addCrisis(pickCrisis('saf', tier, crises))
         }
-        if (chance(0.12)) addCrisis(pickCrisis('random', tier, crises))
+        if (chance(isEstadual ? 0.06 : 0.12)) addCrisis(pickCrisis('random', tier, crises))
 
         // ── Aposta contra o próprio time
         if (ps.betRound === round && ps.betStake > 0) {
@@ -1142,7 +1425,7 @@ export const usePresidentStore = create<PresidentState>()(
           home,
           goalsFor: gf,
           goalsAgainst: ga,
-          competition: 'liga',
+          competition: isEstadual ? 'estadual' : 'liga',
           attendance,
           revenue: finance.net,
           highlights: reportHighlights,
@@ -1151,7 +1434,7 @@ export const usePresidentStore = create<PresidentState>()(
         // ── Fim de temporada
         let next: Partial<PresidentPersistedState> = {}
         let seasonSummary: SeasonSummary | null = null
-        if (round >= ROUNDS_PER_SEASON && !gameOver) {
+        if (!isEstadual && round >= ROUNDS_PER_SEASON && !gameOver) {
           const sorted = sortTable(table)
           const position = sorted.findIndex((r) => r.clubId === USER_CLUB_ID) + 1
           const idx = LEAGUE_ORDER.indexOf(s.division)
@@ -1240,6 +1523,9 @@ export const usePresidentStore = create<PresidentState>()(
             offers: [],
             cups: seasonCups(qualified),
             qualifiedLibertadores: qualified,
+            phase: 'estadual',
+            estadual: buildEstadual(s.profile.state, s.profile.realClubId, s.season + 1),
+            day: SEASON_START_DAY,
           }
           news.push(
             makeNews(
@@ -1278,12 +1564,71 @@ export const usePresidentStore = create<PresidentState>()(
           lastReport: report,
           finances: [finance, ...s.finances].slice(0, 12),
           news: [...news.reverse(), ...s.news].slice(0, 50),
-          round: round + 1,
+          round: isEstadual ? round : round + 1,
           totalRounds: s.totalRounds + 1,
           seasonSummary,
+          estadual,
+          phase: isEstadual && estadual && estadual.stage !== 'encerrado' ? 'estadual' : 'liga',
+          day: isEstadual && estadualMatch ? estadualMatch.day : leagueDay(round),
           ...next,
         })
         return { ok: true, message: `${result === 'W' ? 'Vitória' : result === 'D' ? 'Empate' : 'Derrota'}: ${gf} × ${ga}` }
+      },
+
+      simulateUntil: (target) => {
+        const start = get()
+        const empty: SimulationResult = { ok: false, message: '', played: 0, wins: 0, draws: 0, losses: 0, stoppedBy: null }
+        if (!start.profile) return { ...empty, message: 'Nenhuma gestão em andamento.' }
+        if (start.liveMatch) return { ...empty, message: 'Termine a partida ao vivo primeiro.' }
+        const season = start.season
+        const nextWindow = TRANSFER_WINDOW_STARTS.find((r) => start.phase === 'liga' && r > start.round) ?? null
+        const reached = (s: PresidentPersistedState, played: number): boolean => {
+          if (s.season !== season) return true
+          switch (target) {
+            case 'next':
+              return played >= 1
+            case 'estadual':
+              return s.phase !== 'estadual'
+            case 'window':
+              return s.phase === 'liga' && (nextWindow === null ? false : s.round >= nextWindow) && played > 0
+            case 'turno':
+              return s.phase === 'liga' && s.round > ROUNDS_PER_SEASON / 2
+            case 'season':
+              return false
+          }
+        }
+        return runSimulation(get, (s, played) => reached(s, played))
+      },
+
+      simulateDays: (days) => {
+        const start = get()
+        const empty: SimulationResult = { ok: false, message: '', played: 0, wins: 0, draws: 0, losses: 0, stoppedBy: null }
+        if (!start.profile) return { ...empty, message: 'Nenhuma gestão em andamento.' }
+        if (start.liveMatch) return { ...empty, message: 'Termine a partida ao vivo primeiro.' }
+        const targetDay = start.day + Math.max(1, Math.round(days))
+        const season = start.season
+        const result = runSimulation(get, (s) => {
+          if (s.season !== season) return true
+          const next = userNextMatch(s)
+          return !next || next.day > targetDay
+        })
+        const after = get()
+        if (after.season === season && !result.stoppedBy) set({ day: Math.max(after.day, Math.min(targetDay, SEASON_END_DAY)) })
+        return result
+      },
+
+      scoutRealPlayer: (realId) => {
+        const s = get()
+        if (!s.profile) return fail('Nenhuma gestão em andamento.')
+        const p = getRealPlayer(realId)
+        if (!p) return fail('Jogador não encontrado.')
+        if (s.squad.some((x) => x.realId === realId)) return fail(`${p.name} já está no seu elenco.`)
+        if (p.clubId === s.profile.realClubId) return fail(`${p.name} já é do ${s.profile.clubName}: está fora da lista de inscritos.`)
+        const existing = s.market.find((x) => x.realId === realId)
+        if (existing) return { ok: true, message: `${p.name} já está na sua lista de observação.`, playerId: existing.id }
+        const player = realToSquadPlayer(p, Math.max(0, s.season - 1), getRealClub(p.clubId)?.name)
+        set({ market: [player, ...s.market] })
+        return { ok: true, message: `${p.name} entrou na sua lista de observação.`, playerId: player.id }
       },
 
       startLiveMatch: () => {
@@ -1298,14 +1643,16 @@ export const usePresidentStore = create<PresidentState>()(
           const needed = Math.max(11 - fitCount, MIN_SQUAD - squad.length)
           squad = autoLineup([...squad, ...Array.from({ length: needed }, () => youthPlayer(s.division))])
         }
-        const fixture = s.fixtures.find((f) => f.round === s.round && (f.home === USER_CLUB_ID || f.away === USER_CLUB_ID))
-        if (!fixture) return fail('Calendário inválido.')
-        const home = fixture.home === USER_CLUB_ID
-        const opponentId = home ? fixture.away : fixture.home
-        const rival = s.rivals.find((r) => r.id === opponentId)
+        if (s.phase === 'estadual' && !userEstadualMatch(s.estadual)) {
+          set({ phase: 'liga', estadual: s.estadual ? finishEstadualWithoutUser(s.estadual) : null })
+          return get().startLiveMatch()
+        }
+        const next = userNextMatch(s)
+        if (!next) return fail('Calendário inválido.')
+        const { home, opponentId, opponent: rival } = next
         const starters = effectiveStarters(squad).map((p) => p.id)
         const bench = squad.filter((p) => isAvailable(p) && !starters.includes(p.id)).map((p) => p.id)
-        const strength = teamStrength(squad, s.coachId, s.bonusLevel, isDerby(s.rivals, opponentId))
+        const strength = teamStrength(squad, s.coachId, s.bonusLevel, next.bigGame)
         const edge =
           strength.coach +
           s.bonusLevel * 0.6 +
@@ -1322,8 +1669,8 @@ export const usePresidentStore = create<PresidentState>()(
             opponentName: rival?.name ?? 'Adversário',
             opponentShort: rival?.short ?? 'ADV',
             home,
-            derby: isDerby(s.rivals, opponentId),
-            oppStrength: rival?.strength ?? 50,
+            derby: next.derby,
+            oppStrength: next.strength,
             edge,
             starters,
             bench,
@@ -1341,6 +1688,29 @@ export const usePresidentStore = create<PresidentState>()(
       },
 
       liveResume: () => set((s) => (s.liveMatch ? { liveMatch: resumeSecondHalf(s.liveMatch) } : s)),
+
+      liveDecision: (effect) => {
+        const s = get()
+        const m = s.liveMatch
+        if (!m) return
+        let next = effect.mentality ? setLiveMentality(m, effect.mentality) : m
+        next = {
+          ...next,
+          edge: next.edge + (effect.edge ?? 0),
+          events: [...next.events, { id: `ev-dec-${Date.now()}`, minute: next.minute, kind: 'tactic', side: 'user', text: effect.narration }],
+        }
+        const r = s.resources
+        set({
+          liveMatch: next,
+          resources: {
+            ...r,
+            approval: clamp(r.approval + (effect.approval ?? 0), 0, 100),
+            mediaPressure: clamp(r.mediaPressure + (effect.pressure ?? 0), 0, 100),
+            investigation: clamp(r.investigation + (effect.investigation ?? 0), 0, 100),
+            clubVault: r.clubVault + (effect.vault ?? 0) * DIVISION_SCALE[s.division],
+          },
+        })
+      },
 
       liveMentality: (mentality) => set((s) => (s.liveMatch ? { liveMatch: setLiveMentality(s.liveMatch, mentality) } : s)),
 
@@ -1594,6 +1964,61 @@ export const usePresidentStore = create<PresidentState>()(
 
       setBonusLevel: (level) => set({ bonusLevel: level }),
 
+      councilLobby: (kind) => {
+        const s = get()
+        if (!s.profile || s.gameOver) return fail('Sua gestão terminou.')
+        const cost = LOBBY[kind]
+        const scale = scaleOf(s.division)
+        const personal = cost.personal * scale
+        if (s.resources.politicalEnergy < cost.energy) return fail('Energia política insuficiente.')
+        if (s.resources.personalWealth < personal) return fail('Seu bolso não cobre o agrado.')
+        const r = s.resources
+        set({
+          resources: {
+            ...r,
+            politicalEnergy: r.politicalEnergy - cost.energy,
+            personalWealth: r.personalWealth - personal,
+            investigation: clamp(r.investigation + cost.investigation, 0, 100),
+            mediaPressure: clamp(r.mediaPressure + cost.pressure, 0, 100),
+          },
+        })
+        return { ok: true, message: '' }
+      },
+
+      councilVote: (agendaId, yes, total) => {
+        const s = get()
+        const agenda = COUNCIL_AGENDAS.find((a) => a.id === agendaId)
+        if (!agenda || !s.profile) return fail('Pauta inválida.')
+        const readyAt = s.politicsCooldowns[COUNCIL_COOLDOWN_KEY] ?? 0
+        if (s.totalRounds < readyAt) return fail(`O conselho só se reúne de novo em ${readyAt - s.totalRounds} rodada(s).`)
+        const passed = yes > total / 2
+        const e = passed ? agenda.pass : agenda.fail
+        const p = passed ? agenda.pass : {}
+        const r = s.resources
+        const scale = scaleOf(s.division)
+        const ctx = { season: s.season, round: s.round }
+        set({
+          politicsCooldowns: { ...s.politicsCooldowns, [COUNCIL_COOLDOWN_KEY]: s.totalRounds + COUNCIL_COOLDOWN_ROUNDS },
+          resources: {
+            ...r,
+            clubVault: r.clubVault + (('vault' in p ? p.vault : 0) ?? 0) * scale,
+            approval: clamp(r.approval + (e.approval ?? 0), 0, 100),
+            mediaPressure: clamp(r.mediaPressure + (e.pressure ?? 0), 0, 100),
+            politicalEnergy: r.politicalEnergy + (('politicalEnergy' in p ? p.politicalEnergy : 0) ?? 0),
+          },
+          news: [
+            makeNews(
+              ctx,
+              passed
+                ? `Conselho aprova "${agenda.title}" por ${yes} a ${total - yes}. Presidente sai sorrindo da sessão.`
+                : `Derrota no conselho: "${agenda.title}" cai por ${total - yes} a ${yes}. Oposição comemora.`,
+              passed ? 'good' : 'bad',
+            ),
+            ...s.news,
+          ].slice(0, 50),
+        })
+        return { ok: passed, message: passed ? `Aprovado por ${yes} a ${total - yes}!` : `Rejeitado por ${total - yes} a ${yes}.` }
+      },
       doPolitics: (actionId) => {
         const s = get()
         const action = getPoliticalAction(actionId)
@@ -2084,5 +2509,8 @@ export function selectPresidentPersisted(s: PresidentPersistedState): PresidentP
     stats: s.stats,
     gameOver: s.gameOver,
     seasonSummary: s.seasonSummary,
+    phase: s.phase,
+    estadual: s.estadual,
+    day: s.day,
   }
 }

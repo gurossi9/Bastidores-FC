@@ -1,10 +1,12 @@
 import { Handshake, Minus, Plus, Siren, Skull } from 'lucide-react'
-import { useEffect, useRef } from 'react'
+import { useGSAP } from '@gsap/react'
+import gsap from 'gsap'
+import { useEffect, useRef, useState } from 'react'
 import { PERSONALITIES } from '../../lib/football'
 import { evaluateOffer, fieldSatisfaction, formatFieldValue, type NegotiationField } from '../../lib/negotiation'
 import { useNegotiationStore } from '../../stores/negotiationStore'
 import { Modal } from './Modal'
-import { ActionButton, MiniBar, Pill } from './ui'
+import { ActionButton, Pill } from './ui'
 
 const satisfactionTone = (f: NegotiationField): { cls: string; label: string } => {
   const s = fieldSatisfaction(f)
@@ -81,16 +83,76 @@ const STATUS_BANNER = {
   cancelled: { icon: Skull, cls: 'border-line bg-bg text-muted', title: 'Negociação encerrada' },
 } as const
 
+/** Cabo de guerra: o nó vai para o seu lado quando a proposta agrada; a paciência treme quando cai. */
+function TugOfWar({ climate, patience, maxPatience, counterpart }: { climate: number; patience: number; maxPatience: number; counterpart: string }) {
+  const root = useRef<HTMLDivElement>(null)
+  const prevPatience = useRef(patience)
+  useGSAP(
+    () => {
+      gsap.to('.tug-knot', { left: `${100 - climate}%`, duration: 0.6, ease: 'elastic.out(1, 0.6)' })
+      gsap.to('.tug-rope', { backgroundPositionX: `${climate * 2}px`, duration: 0.6, ease: 'power2.out' })
+      if (patience < prevPatience.current && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        gsap.fromTo('.tug-patience', { x: -6 }, { x: 0, duration: 0.5, ease: 'elastic.out(1.2, 0.25)' })
+      }
+      prevPatience.current = patience
+    },
+    { dependencies: [climate, patience], scope: root },
+  )
+  const zone = climate >= 82 ? 'Fecha!' : climate >= 65 ? 'Quase' : 'Longe'
+  return (
+    <div ref={root} className="mt-2">
+      <div className="flex justify-between text-[10px] font-semibold tracking-widest uppercase">
+        <span className="text-gold">Você</span>
+        <span className={climate >= 82 ? 'text-money' : climate >= 65 ? 'text-gold' : 'text-crisis'}>
+          {zone} · {climate}%
+        </span>
+        <span className="max-w-[40%] truncate text-muted">{counterpart}</span>
+      </div>
+      <div className="relative mt-1 h-6" role="img" aria-label={`Cabo de guerra: proposta em ${climate}% do que o outro lado aceita`}>
+        <div className="absolute top-0 bottom-0 left-0 w-[18%] rounded-l-full bg-money/15" />
+        <div
+          className="tug-rope absolute top-1/2 right-0 left-0 h-1.5 -translate-y-1/2 rounded-full"
+          style={{ backgroundImage: 'repeating-linear-gradient(110deg,#a16207 0 6px,#facc15 6px 10px)' }}
+        />
+        <div className="tug-knot absolute top-1/2 h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-crisis shadow-[0_0_12px_rgb(239_68_68/0.7)]" style={{ left: '100%' }} />
+      </div>
+      <div className="tug-patience mt-1.5 flex items-center gap-2 text-[11px]">
+        <span className="text-muted">Paciência</span>
+        <div className="flex flex-1 gap-1" aria-label={`Paciência ${patience} de ${maxPatience}`}>
+          {Array.from({ length: maxPatience }, (_, i) => (
+            <span key={i} className={`h-2 flex-1 rounded-full transition-colors ${i < patience ? (patience <= 1 ? 'bg-crisis' : 'bg-vip') : 'bg-line'}`} />
+          ))}
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export function NegotiationModal() {
   const session = useNegotiationStore((s) => s.session)
   const submit = useNegotiationStore((s) => s.submit)
   const walkAway = useNegotiationStore((s) => s.walkAway)
   const close = useNegotiationStore((s) => s.close)
   const logRef = useRef<HTMLUListElement>(null)
+  const [typingUntil, setTypingUntil] = useState(0)
+  const lastCount = useRef(0)
+  const msgCount = session?.messages.length ?? 0
+  const lastFrom = session?.messages[msgCount - 1]?.from
+  useEffect(() => {
+    // Resposta nova do outro lado: mostra "digitando…" antes de revelar.
+    if (msgCount > lastCount.current && lastCount.current > 0 && lastFrom === 'them') {
+      setTypingUntil(Date.now() + 750)
+      const id = window.setTimeout(() => setTypingUntil(0), 760)
+      lastCount.current = msgCount
+      return () => window.clearTimeout(id)
+    }
+    lastCount.current = msgCount
+  }, [msgCount, lastFrom])
+  const typing = typingUntil > 0
 
   useEffect(() => {
     logRef.current?.scrollTo({ top: logRef.current.scrollHeight })
-  }, [session?.messages.length])
+  }, [session?.messages.length, typingUntil])
 
   if (!session) return null
   const open = session.status === 'open'
@@ -116,27 +178,11 @@ export function NegotiationModal() {
             <Pill accent="vip">{persona.label}</Pill>
           </div>
           <div className="text-[11px] text-muted">{session.counterpartRole}</div>
-          <div className="mt-2 grid grid-cols-2 gap-3 text-[11px]">
-            <div>
-              <div className="flex justify-between text-muted">
-                <span>Clima da proposta</span>
-                <span className="tabular-nums">{climate}%</span>
-              </div>
-              <MiniBar value={climate} accent={climate >= 82 ? 'money' : climate >= 65 ? 'gold' : 'crisis'} />
-            </div>
-            <div>
-              <div className="text-muted">Paciência</div>
-              <div className="mt-0.5 flex gap-1" aria-label={`Paciência ${session.patience} de ${session.maxPatience}`}>
-                {Array.from({ length: session.maxPatience }, (_, i) => (
-                  <span key={i} className={`h-2 flex-1 rounded-full ${i < session.patience ? 'bg-vip' : 'bg-line'}`} />
-                ))}
-              </div>
-            </div>
-          </div>
+          <TugOfWar climate={climate} patience={session.patience} maxPatience={session.maxPatience} counterpart={session.counterpart} />
         </div>
 
         <ul ref={logRef} className="mt-3 max-h-36 space-y-1.5 overflow-y-auto pr-1" aria-live="polite">
-          {session.messages.map((m) => (
+          {(typing ? session.messages.slice(0, -1) : session.messages).map((m) => (
             <li
               key={m.id}
               className={`rounded-xl px-3 py-2 text-xs leading-snug ${
@@ -150,6 +196,11 @@ export function NegotiationModal() {
               {m.text}
             </li>
           ))}
+          {typing ? (
+            <li className="mr-6 inline-flex items-center gap-1 rounded-xl border border-line bg-card px-3 py-2 text-xs text-muted">
+              {session.counterpart} está digitando<span className="animate-pulse">…</span>
+            </li>
+          ) : null}
         </ul>
 
         {banner ? (

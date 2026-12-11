@@ -69,6 +69,8 @@ export interface RivalClub {
   stadium?: string
   /** Clássico contra o clube do usuário. */
   derby?: boolean
+  /** Prestígio (1–100); no Estadual os grandes poupam titulares na fase de grupos. */
+  prestige?: number
 }
 
 export interface SquadPlayer extends FootballTraits {
@@ -258,13 +260,46 @@ export interface CupState {
   results: CupResult[]
 }
 
+/** Fase da temporada: o Estadual abre o ano, depois vem o Brasileiro (com as copas no meio da semana). */
+export type SeasonPhase = 'estadual' | 'liga'
+
+export type EstadualStage = 'grupos' | 'semi' | 'final' | 'encerrado'
+
+export interface KnockoutTie {
+  stage: 'semi' | 'final'
+  home: string
+  away: string
+  homeGoals: number | null
+  awayGoals: number | null
+  /** Vencedor (inclusive nos pênaltis), quando o jogo já aconteceu. */
+  winner: string | null
+  penalties: boolean
+}
+
+export interface EstadualState {
+  /** UF do campeonato. */
+  state: string
+  name: string
+  /** Adversários do Estadual (ids `est-…`). */
+  clubs: RivalClub[]
+  /** Fase de grupos em turno único (rodada = data do Estadual). */
+  fixtures: Fixture[]
+  table: TableRow[]
+  /** Próxima data da fase de grupos (1…). */
+  matchday: number
+  stage: EstadualStage
+  knockout: KnockoutTie[]
+  champion: string | null
+  userEliminated: boolean
+}
+
 export interface MatchReport {
   round: number
   opponent: string
   home: boolean
   goalsFor: number
   goalsAgainst: number
-  competition: 'liga' | 'copa'
+  competition: 'liga' | 'copa' | 'estadual'
   attendance: number
   revenue: number
   highlights: string[]

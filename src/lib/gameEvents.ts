@@ -12,6 +12,7 @@ import { formatCompactMoney } from './format'
 import { isWindowOpen } from './presidentEngine'
 import { playSound } from './audio'
 import { maybeOfferFromOwnClub } from './crossMode'
+import { shakeScreen } from './screenFx'
 
 const checkAchievements = (silent: boolean): void => {
   const ctx = {
@@ -124,6 +125,7 @@ export const startGameEvents = (): (() => void) => {
     if (s.lastResult && s.lastResult !== prev.lastResult) playSound(s.lastResult.success ? 'coins' : 'boo')
     if (s.stats.playersSold > prev.stats.playersSold || s.stats.windowSales > prev.stats.windowSales) playSound('coins')
     if (s.stats.suspensions > prev.stats.suspensions) playSound('camera')
+    if (s.stats.raids > prev.stats.raids || s.stats.suspensions > prev.stats.suspensions) shakeScreen(1.2)
     if (s.stats.playersSigned > prev.stats.playersSigned) playSound('camera')
     if (s.seasonIndex > prev.seasonIndex) {
       const windowEnds = s.cycleAnchor + (s.seasonIndex * WINDOW_CYCLE_SECONDS + WINDOW_OPEN_SECONDS) * 1000
@@ -218,6 +220,9 @@ export const startGameEvents = (): (() => void) => {
       )
     }
     if (s.crises.length > prev.crises.length) playSound('camera')
+    if (s.stats.raids > prev.stats.raids || (s.gameOver && !prev.gameOver)) shakeScreen(1.4)
+    else if (s.crises.length > prev.crises.length) shakeScreen(0.5)
+    else if (s.lastReport && s.lastReport !== prev.lastReport && s.lastReport.goalsFor < s.lastReport.goalsAgainst && s.lastReport.goalsAgainst - s.lastReport.goalsFor >= 3) shakeScreen(0.8)
     if (s.stats.titles > prev.stats.titles || s.stats.promotions > prev.stats.promotions) playSound('fanfare')
     checkAchievements(false)
   })

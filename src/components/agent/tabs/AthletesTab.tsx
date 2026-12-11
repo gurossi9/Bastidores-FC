@@ -6,6 +6,7 @@ import {
   Flame,
   HandCoins,
   Inbox,
+  Radio,
   Search,
   Smile,
   UserMinus,
@@ -31,6 +32,8 @@ import { agentSaleSession, agentToClubSession } from '../../../lib/contracts'
 import { acceptOwnClubOffer } from '../../../lib/crossMode'
 import { useNegotiationStore } from '../../../stores/negotiationStore'
 import { ActionButton, EmptyState, MiniBar, Pill, Section } from '../../shared/ui'
+import { AgentMatchModal } from '../AgentMatchModal'
+import { watchCooldownLeft } from '../../../lib/agentMatch'
 
 /** Quanto menor o Olho Clínico, mais vaga a leitura do potencial. */
 const potentialLabel = (player: AgentPlayer, olhoClinico: number): string => {
@@ -114,6 +117,7 @@ export function AthletesTab({ windowOpen }: { windowOpen: boolean }) {
   const store = useAgentStore.getState
   const [releasing, setReleasing] = useState<AgentPlayer | null>(null)
   const [sheet, setSheet] = useState<AgentPlayer | null>(null)
+  const [watching, setWatching] = useState<AgentPlayer | null>(null)
   const openNegotiation = useNegotiationStore((s) => s.open)
 
   const offers = useAgentStore((s) => s.offers)
@@ -400,7 +404,20 @@ export function AthletesTab({ windowOpen }: { windowOpen: boolean }) {
                     </span>
                   </div>
 
-                  <div className="mt-3 grid grid-cols-2 gap-1.5">
+                  <ActionButton
+                    size="sm"
+                    accent="money"
+                    variant="outline"
+                    className="mt-3 w-full"
+                    disabled={watchCooldownLeft(p.id, now) > 0}
+                    onClick={() => setWatching(p)}
+                  >
+                    <Radio size={12} aria-hidden="true" />{' '}
+                    {watchCooldownLeft(p.id, now) > 0
+                      ? `Próximo jogo em ${formatDuration(Math.ceil(watchCooldownLeft(p.id, now) / 1000))}`
+                      : `Assistir jogo do ${p.club}`}
+                  </ActionButton>
+                  <div className="mt-1.5 grid grid-cols-2 gap-1.5">
                     <ActionButton
                       size="sm"
                       accent="vip"
@@ -469,6 +486,8 @@ export function AthletesTab({ windowOpen }: { windowOpen: boolean }) {
           </ul>
         )}
       </Section>
+
+      {watching ? <AgentMatchModal player={watching} onClose={() => setWatching(null)} /> : null}
 
       <PlayerSheet
         player={sheet}

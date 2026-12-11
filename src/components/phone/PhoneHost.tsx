@@ -10,6 +10,7 @@ import { useSharedStore } from '../../stores/sharedStore'
 import type { PhoneMode } from '../../types/phone'
 import { BastidoresPhone } from './BastidoresPhone'
 import { PhoneLauncher } from './PhoneLauncher'
+import { PhonePeek } from './PhonePeek'
 
 const isTyping = (el: EventTarget | null): boolean => {
   if (!(el instanceof HTMLElement)) return false
@@ -63,5 +64,12 @@ export function PhoneHost() {
   }, [mode, setOpen, toggle])
 
   if (!mode) return null
-  return open ? <BastidoresPhone mode={mode} /> : <PhoneLauncher mode={mode} />
+  return open ? (
+    <BastidoresPhone mode={mode} />
+  ) : (
+    <>
+      <PhonePeek mode={mode} />
+      <PhoneLauncher mode={mode} />
+    </>
+  )
 }

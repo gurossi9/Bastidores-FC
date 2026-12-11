@@ -8,6 +8,7 @@ import { notify } from '../../../stores/toastStore'
 import type { BusinessIcon } from '../../../types/agent'
 import { ActionButton, Pill, Section } from '../../shared/ui'
 import { at } from '../../../lib/safe'
+import { LaunderBoard } from '../LaunderBoard'
 
 const ICONS: Record<BusinessIcon, LucideIcon> = {
   school: School,
@@ -60,6 +61,7 @@ export function EmpireTab() {
           Esquentar tudo com o doleiro (−{Math.round(MANUAL_LAUNDER_FEE * 100)}%, +
           {Math.round(MANUAL_LAUNDER_RISK * riskReduction(attrs.frieza))}% risco)
         </ActionButton>
+        <LaunderBoard />
       </section>
 
       <Section title="Império de fachada" icon={<Building2 size={14} className="text-money" aria-hidden="true" />}>

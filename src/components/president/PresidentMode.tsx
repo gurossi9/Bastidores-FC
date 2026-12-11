@@ -1,4 +1,4 @@
-import { Building, Landmark, RotateCcw, Shirt, Vote, Wallet } from 'lucide-react'
+import { Building, Building2, Landmark, RotateCcw, Shirt, Vote, Wallet } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { CLUB_COLOR_PRESETS, SUGGESTED_CLUBS } from '../../data/president/divisions'
 import { usePresidentStore } from '../../stores/presidentStore'
@@ -24,12 +24,13 @@ import { useTutorialTour } from '../tutorial/useTutorialTour'
 import { PresidentHeader } from './PresidentHeader'
 import { CabinetTab } from './tabs/CabinetTab'
 import { FootballTab } from './tabs/FootballTab'
+import { ClubsTab } from './tabs/ClubsTab'
 import { PoliticsTab } from './tabs/PoliticsTab'
 import { StadiumTab } from './tabs/StadiumTab'
 import { VaultTab } from './tabs/VaultTab'
 import { at, first } from '../../lib/safe'
 
-type PresidentTab = 'gabinete' | 'futebol' | 'politica' | 'estadio' | 'cofre'
+type PresidentTab = 'gabinete' | 'futebol' | 'clubes' | 'politica' | 'estadio' | 'cofre'
 
 type SetupMode = 'real' | 'proprio'
 
@@ -309,6 +310,7 @@ function PresidentGame() {
   const tabs: TabDef<PresidentTab>[] = [
     { id: 'gabinete', label: 'Gabinete', icon: Landmark, badge: crises || undefined },
     { id: 'futebol', label: 'Futebol', icon: Shirt },
+    { id: 'clubes', label: 'Clubes', icon: Building2 },
     { id: 'politica', label: 'Política', icon: Vote },
     { id: 'estadio', label: 'Estádio', icon: Building },
     { id: 'cofre', label: 'Cofre', icon: Wallet },
@@ -349,6 +351,7 @@ function PresidentGame() {
           <main data-tutorial="mode-main" className="animate-fade-up mx-auto max-w-5xl px-3 py-4 sm:px-4" key={tab}>
             {tab === 'gabinete' ? <CabinetTab /> : null}
             {tab === 'futebol' ? <FootballTab /> : null}
+        {tab === 'clubes' ? <ClubsTab /> : null}
             {tab === 'politica' ? <PoliticsTab /> : null}
             {tab === 'estadio' ? <StadiumTab /> : null}
             {tab === 'cofre' ? <VaultTab /> : null}

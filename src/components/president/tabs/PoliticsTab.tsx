@@ -7,6 +7,7 @@ import { usePresidentStore } from '../../../stores/presidentStore'
 import { notify } from '../../../stores/toastStore'
 import type { PoliticsCategory } from '../../../types/president'
 import { ActionButton, Pill } from '../../shared/ui'
+import { CouncilSession } from '../CouncilSession'
 
 const signed = (v: number) => `${v > 0 ? '+' : ''}${v}`
 
@@ -46,6 +47,8 @@ export function PoliticsTab() {
           <div className="text-muted">rodadas de apito amigo</div>
         </div>
       </section>
+
+      <CouncilSession />
 
       <div className="-mx-3 flex gap-1.5 overflow-x-auto px-3 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
         <button type="button" className={chip(category === 'all')} onClick={() => setCategory('all')}>

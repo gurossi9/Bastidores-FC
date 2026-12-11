@@ -4,9 +4,9 @@ import { POSITION_LABELS } from '../../../data/agent/players'
 import { CUP_ORDER, CUPS } from '../../../data/president/cups'
 import { getDivision, LEAGUE_RULES } from '../../../data/president/divisions'
 import { COACHES, getCoach, salaryFor, transferValue } from '../../../data/president/squadPool'
-import { clubToPlayerSession, transferFeeSession } from '../../../lib/contracts'
+import { clubToPlayerSession } from '../../../lib/contracts'
 import { agencyAskingPrice, agencyListings, buyFromOwnAgency } from '../../../lib/crossMode'
-import { PERSONALITIES, personalityFromId } from '../../../lib/football'
+import { PERSONALITIES } from '../../../lib/football'
 import { useAgentStore } from '../../../stores/agentStore'
 import type { AgentPlayer } from '../../../types/agent'
 import { ConfirmModal } from '../../shared/ConfirmModal'
@@ -29,6 +29,8 @@ import type { BonusLevel, SquadPlayer } from '../../../types/president'
 import { PlayerSheet } from '../../shared/PlayerSheet'
 import { ActionButton, MiniBar, Pill, Section } from '../../shared/ui'
 import { PlayRoundButton } from '../PlayRoundButton'
+import { EstadualPanel } from '../EstadualPanel'
+import { usePurchase } from '../usePurchase'
 import { ClubCrest, RivalBadge } from '../ClubCrest'
 import { PlayerCard, rarityOf, type CardRarity } from '../../ui/PlayerCard'
 import { NamedClubBadge } from '../../ui/ClubBadge'
@@ -129,6 +131,7 @@ export function FootballTab() {
   const division = usePresidentStore((s) => s.division)
   const vault = usePresidentStore((s) => s.resources.clubVault)
   const cups = usePresidentStore((s) => s.cups)
+  const phase = usePresidentStore((s) => s.phase)
   const st = usePresidentStore.getState
   const [sheet, setSheet] = useState<SquadPlayer | null>(null)
   const openNegotiation = useNegotiationStore((s) => s.open)
@@ -144,47 +147,7 @@ export function FootballTab() {
   const [compareIds, setCompareIds] = useState<string[]>([])
   const [squadView, setSquadView] = useState<'lista' | 'cartas'>('lista')
 
-  /** Compra em duas etapas: passe com o clube vendedor, depois contrato com o atleta. */
-  const startPurchase = (p: SquadPlayer) => {
-    const club = p.fromClub ?? 'clube vendedor'
-    openNegotiation(
-      transferFeeSession({
-        player: p,
-        sellerClub: club,
-        marketValue: transferValue(p),
-        directorPersonality: personalityFromId(`${club}:diretor`),
-      }),
-      (fee) => {
-        if (fee.status !== 'accepted') {
-          if (fee.status !== 'cancelled') st().negotiationFailed(p.id, fee.status, (fee.values.bribe ?? 0) > 0)
-          return
-        }
-        notify({ ok: true, message: `Passe acertado com o ${club}. Agora é com o atleta.` }, 'Etapa 1 de 2')
-        window.setTimeout(() => {
-          openNegotiation(
-            clubToPlayerSession({
-              player: p,
-              baseSalary: Math.max(p.salary, salaryFor(p.overall, p.isStar)),
-              marketValue: transferValue(p),
-              renewal: false,
-              clubName: profile?.clubName ?? 'clube',
-            }),
-            (contract) => {
-              if (contract.status === 'accepted') notify(st().signFromMarket(p.id, fee.values, contract.values), 'Contratação')
-              else if (contract.status !== 'cancelled') {
-                st().negotiationFailed(
-                  p.id,
-                  contract.status,
-                  (contract.values.underTable ?? 0) + (contract.values.kickback ?? 0) > 0,
-                )
-                notify({ ok: false, message: `${p.nickname} não fechou o contrato. O acordo com o ${club} caiu.` })
-              }
-            },
-          )
-        }, 350)
-      },
-    )
-  }
+  const startPurchase = usePurchase()
 
   if (!profile) return null
   const visibleMarket = filterMarket(market, marketFilters, vault)
@@ -444,6 +407,7 @@ export function FootballTab() {
         </div>
 
         <div className="space-y-4">
+          {phase === 'estadual' ? <EstadualPanel /> : null}
           <Section
             title={`Tabela · ${getDivision(division).short}`}
             icon={<Trophy size={14} className="text-gold" aria-hidden="true" />}
@@ -526,6 +490,7 @@ export function FootballTab() {
             </div>
           </Section>
 
+          {phase !== 'estadual' ? <EstadualPanel /> : null}
           {CUP_ORDER.some((id) => cups[id]) ? (
             <Section title="Copas" icon={<Crown size={14} className="text-gold" aria-hidden="true" />}>
               <div className="space-y-3">

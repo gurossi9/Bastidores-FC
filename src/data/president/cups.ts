@@ -61,7 +61,11 @@ export const CUPS: Record<CupId, CupDef> = {
   },
 }
 
-export const CUP_ORDER: CupId[] = ['estadual', 'copa-do-brasil', 'libertadores']
+/**
+ * Copas disputadas no meio da semana do Brasileiro. Desde o Ciclo 27 o Estadual é uma fase própria
+ * no começo da temporada (`lib/estadual.ts`); a definição acima continua para prêmios e títulos.
+ */
+export const CUP_ORDER: CupId[] = ['copa-do-brasil', 'libertadores']
 
 /** Grandes genéricos (quando o estado do clube não tem gigante no banco). */
 const FALLBACK_GIANTS = RIVALS_BY_DIVISION['serie-a'].slice(0, 4)
@@ -77,7 +81,6 @@ export const newCupState = (): CupState => ({ active: true, stageIndex: 0, elimi
 
 /** Copas que o clube disputa numa temporada. */
 export const seasonCups = (qualifiedLibertadores: boolean): Partial<Record<CupId, CupState>> => ({
-  estadual: newCupState(),
   'copa-do-brasil': newCupState(),
   ...(qualifiedLibertadores ? { libertadores: newCupState() } : {}),
 })
