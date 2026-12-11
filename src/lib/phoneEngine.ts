@@ -47,6 +47,7 @@ import { generateSquadPlayer } from '../data/president/squadPool'
 import { REGIONS } from '../data/agent/regions'
 import { scoutForRegion, takenRealIds } from '../data/agent/realMarket'
 import { getAgentRank } from '../data/agent/ranks'
+import { isModePlayable } from '../data/shared/modes'
 import { useAgentStore } from '../stores/agentStore'
 import { usePhoneStore, type ThreadDraft } from '../stores/phoneStore'
 import { usePlayerCareerStore } from '../stores/playerCareerStore'
@@ -77,6 +78,8 @@ const FIRST_MESSAGE_MS = 25_000
 
 /** Qual modo o celular acompanha agora (o celular existe dentro dos quatro modos, com carreira em andamento). */
 export const phoneModeFor = (screen: string): PhoneMode | null => {
+  // Modo bloqueado no lançamento não tem celular (nem mensagens novas), mesmo com carreira salva.
+  if (!isModePlayable(screen)) return null
   if (screen === 'agent' && useAgentStore.getState().profile) return 'agent'
   if (screen === 'president' && usePresidentStore.getState().profile && !usePresidentStore.getState().gameOver) return 'president'
   if (screen === 'player') {

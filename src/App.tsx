@@ -10,7 +10,7 @@ import { FloatingNumbers } from './components/ui/FloatingNumbers'
 import { QuickGuideModal } from './components/tutorial/QuickGuideModal'
 import { TutorialOverlay } from './components/tutorial/TutorialOverlay'
 import { NewspaperModal } from './components/ui/NewspaperModal'
-import { getModeById } from './data/shared/modes'
+import { safeScreen } from './data/shared/modes'
 import { startGameEvents } from './lib/gameEvents'
 import { signLegacySlots } from './lib/saveSystem'
 import { useAuthStore } from './stores/authStore'
@@ -34,8 +34,10 @@ function ModeLoading() {
 }
 
 export default function App() {
-  const screen = useSharedStore((s) => s.screen)
+  const storedScreen = useSharedStore((s) => s.screen)
   const goTo = useSharedStore((s) => s.goTo)
+  // Trava síncrona: um modo bloqueado nunca chega a montar (nem por um quadro), seja qual for o estado salvo.
+  const screen = safeScreen(storedScreen)
 
   useEffect(() => startGameEvents(), [])
   useEffect(() => startProgressSealWatch(), [])
@@ -51,10 +53,14 @@ export default function App() {
     }
   }, [])
 
+  // Corrige também o valor guardado, para a tela bloqueada não voltar no próximo carregamento.
   useEffect(() => {
-    if (screen !== 'hub' && getModeById(screen).availability === 'locked') goTo('hub')
+    if (storedScreen !== screen) goTo('hub')
+  }, [storedScreen, screen, goTo])
+
+  useEffect(() => {
     window.scrollTo({ top: 0 })
-  }, [screen, goTo])
+  }, [screen])
 
   return (
     <>

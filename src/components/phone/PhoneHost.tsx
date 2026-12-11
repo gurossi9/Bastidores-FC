@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { safeScreen } from '../../data/shared/modes'
 import { phoneModeFor, phoneTick, startPhoneEngine } from '../../lib/phoneEngine'
 import { useAgentStore } from '../../stores/agentStore'
 import { usePlayerCareerStore } from '../../stores/playerCareerStore'
@@ -17,7 +18,7 @@ const isTyping = (el: EventTarget | null): boolean => {
 
 /** Monta o celular quando o jogador está em um dos quatro modos com carreira iniciada. */
 export function PhoneHost() {
-  const screen = useSharedStore((s) => s.screen)
+  const screen = safeScreen(useSharedStore((s) => s.screen))
   const agentStarted = useAgentStore((s) => s.profile !== null)
   const presidentStarted = usePresidentStore((s) => s.profile !== null && s.gameOver === null)
   const playerStarted = usePlayerCareerStore((s) => s.profile !== null && !s.retired)

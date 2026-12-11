@@ -1,4 +1,4 @@
-import type { GameModeDefinition } from '../../types/game'
+import type { GameModeDefinition, GameModeId, Screen } from '../../types/game'
 
 export const GAME_MODES: GameModeDefinition[] = [
   {
@@ -46,8 +46,8 @@ export const GAME_MODES: GameModeDefinition[] = [
     tagline: 'Carreira de jogador: do terrão ao Maracanã lotado.',
     description:
       'Viva a carreira de um garoto da várzea: treinos, peneiras, baladas que custam caro, contratos, marketing pessoal e a escolha entre o craque e a celebridade.',
-    availability: 'available',
-    badge: 'Modo 3 · Novo',
+    availability: 'locked',
+    badge: 'Em breve',
     accent: 'vip',
     icon: 'shirt',
     highlights: ['Peneiras em clubes reais', 'Treinos e baladas', 'Propostas e contratos', 'Seleção Brasileira'],
@@ -65,8 +65,8 @@ export const GAME_MODES: GameModeDefinition[] = [
     tagline: 'Comande a torcida organizada mais festeira do país.',
     description:
       'Organize caravanas, encomende bandeirões, conquiste setores do estádio e faça a festa dos clássicos, equilibrando a paixão da massa com a fiscalização das autoridades e a política da diretoria.',
-    availability: 'available',
-    badge: 'Modo 4 · Novo',
+    availability: 'locked',
+    badge: 'Em breve',
     accent: 'crisis',
     icon: 'flag',
     highlights: ['Caravanas', 'Festa e mosaicos', 'Setores do estádio', 'Clássicos'],
@@ -84,3 +84,13 @@ export const getModeById = (id: GameModeDefinition['id']): GameModeDefinition =>
   if (!mode) throw new Error(`Modo de jogo desconhecido: ${id}`)
   return mode
 }
+
+/**
+ * Fonte única da regra de lançamento: só modos com `availability: 'available'` podem ser abertos.
+ * Aceita qualquer valor (vindo do LocalStorage, de um save importado ou da nuvem) e nunca lança erro.
+ */
+export const isModePlayable = (id: unknown): id is GameModeId =>
+  GAME_MODES.some((m) => m.id === id && m.availability === 'available')
+
+/** Tela segura: devolve a própria tela se ela for o Hub ou um modo liberado; senão, o Hub. */
+export const safeScreen = (screen: unknown): Screen => (isModePlayable(screen) ? screen : 'hub')

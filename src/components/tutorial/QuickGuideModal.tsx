@@ -1,5 +1,6 @@
 import { ChevronDown, GraduationCap, RotateCcw } from 'lucide-react'
 import { useState } from 'react'
+import { safeScreen } from '../../data/shared/modes'
 import { GUIDE_SECTIONS } from '../../data/tutorial/guide'
 import { MENTOR, TOUR_TITLES } from '../../data/tutorial/tours'
 import { useSharedStore } from '../../stores/sharedStore'
@@ -12,7 +13,7 @@ export function QuickGuideModal() {
   const open = useTutorialStore((s) => s.isHelpModalOpen)
   const closeHelp = useTutorialStore((s) => s.closeHelp)
   const startTour = useTutorialStore((s) => s.startTour)
-  const screen = useSharedStore((s) => s.screen)
+  const screen = safeScreen(useSharedStore((s) => s.screen))
   const [openId, setOpenId] = useState<string | null>(GUIDE_SECTIONS[0]?.id ?? null)
   const tour: TourId | null = screen === 'agent' || screen === 'president' || screen === 'player' ? screen : screen === 'fans' ? 'ultras' : null
 

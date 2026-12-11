@@ -44,8 +44,9 @@ export function LockedPreviewModal({ mode, onClose }: LockedPreviewModalProps) {
             </li>
           ))}
         </ul>
-        <p className="mt-5 text-center text-xs text-muted">
-          Este modo chega depois que Empresário da Bola e Cartola estiverem completos.
+        <p className="mt-5 text-center text-xs leading-relaxed text-muted">
+          Em breve. Neste lançamento estão liberados Empresário da Bola e Cartola / Presidente. Se você já tinha uma carreira
+          neste modo, ela continua salva e volta quando o modo abrir.
         </p>
         <button
           type="button"

@@ -198,7 +198,9 @@ export function Hub() {
 
       <div className="mt-12 mb-4 flex items-end justify-between gap-3">
         <h2 className="font-display text-2xl font-extrabold tracking-wide sm:text-3xl">Escolha seu lado</h2>
-        <span className="kicker hidden text-faint sm:block">{GAME_MODES.length} modos de jogo</span>
+        <span className="kicker hidden text-faint sm:block">
+          {openModes} liberados · {GAME_MODES.length - openModes} em breve
+        </span>
       </div>
 
       <main className="grid flex-1 gap-4 sm:grid-cols-2 sm:gap-5">
